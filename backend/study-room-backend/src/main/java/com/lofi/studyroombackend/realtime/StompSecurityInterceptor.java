@@ -29,8 +29,12 @@ import java.util.regex.Pattern;
 public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Pattern ROOM_DESTINATION = Pattern.compile(
             "^/app/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(join|leave|status)$");
+    private static final Pattern CHAT_DESTINATION = Pattern.compile(
+            "^/app/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/chat/(send|history)$");
     private static final Pattern PRESENCE_TOPIC = Pattern.compile(
             "^/topic/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/presence$");
+    private static final Pattern CHAT_TOPIC = Pattern.compile(
+            "^/topic/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/chat$");
 
     private final JwtTokenProvider jwtTokenProvider;
     private final PresenceRegistry presenceRegistry;
@@ -68,12 +72,26 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         String destination = accessor.getDestination();
 
         if (command == StompCommand.SEND) {
-            if (destination == null || !ROOM_DESTINATION.matcher(destination).matches()) throw forbidden();
+            if (destination == null) throw forbidden();
+            if (ROOM_DESTINATION.matcher(destination).matches()) return message;
+            Matcher chat = CHAT_DESTINATION.matcher(destination);
+            if (!chat.matches() || !presenceRegistry.contains(sessionId, UUID.fromString(chat.group(1)))) {
+                throw forbidden();
+            }
         } else if (command == StompCommand.SUBSCRIBE) {
-            if ("/user/queue/presence".equals(destination) || "/user/queue/errors".equals(destination)) return message;
-            Matcher topic = destination == null ? null : PRESENCE_TOPIC.matcher(destination);
-            if (topic == null || !topic.matches()
-                    || !presenceRegistry.contains(sessionId, UUID.fromString(topic.group(1)))) throw forbidden();
+            if ("/user/queue/presence".equals(destination)
+                    || "/user/queue/errors".equals(destination)
+                    || "/user/queue/chat".equals(destination)) return message;
+            if (destination == null) throw forbidden();
+            Matcher presenceTopic = PRESENCE_TOPIC.matcher(destination);
+            if (presenceTopic.matches()) {
+                if (!presenceRegistry.contains(sessionId, UUID.fromString(presenceTopic.group(1)))) throw forbidden();
+                return message;
+            }
+            Matcher chatTopic = CHAT_TOPIC.matcher(destination);
+            if (!chatTopic.matches() || !presenceRegistry.contains(sessionId, UUID.fromString(chatTopic.group(1)))) {
+                throw forbidden();
+            }
         }
         return message;
     }
@@ -83,7 +101,7 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         List<String> values = accessor.getNativeHeader("Authorization");
         String authorization = values == null || values.size() != 1 ? null : values.getFirst();
         accessor.removeNativeHeader("Authorization");
-        if (sessionId == null || sessionExpirations.containsKey(sessionId) || authorization == null
+        if (sessionId == null || authorization == null
                 || !authorization.startsWith("Bearer ") || authorization.length() <= 7
                 || authorization.substring(7).isBlank()
                 || authorization.substring(7).chars().anyMatch(Character::isWhitespace)) throw unauthorized();
@@ -106,8 +124,8 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         Instant expiresAt = expiration.toInstant();
         if (!expiresAt.isAfter(Instant.now()) || accessor.getSessionAttributes() == null) throw unauthorized();
 
+        if (sessionExpirations.putIfAbsent(sessionId, expiresAt) != null) throw unauthorized();
         accessor.setUser(new UsernamePasswordAuthenticationToken(userId, null, List.of()));
-        sessionExpirations.put(sessionId, expiresAt);
     }
 
     private boolean isUnexpired(String sessionId) {

@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -107,6 +108,19 @@ public class PresenceRegistry {
     public synchronized boolean contains(String sessionId, UUID roomId) {
         Location location = sessions.get(sessionId);
         return location != null && location.roomId().equals(roomId);
+    }
+
+    public synchronized Optional<Member> member(String sessionId, UUID roomId, UUID expectedUserId) {
+        if (sessionId == null || roomId == null || expectedUserId == null) {
+            return Optional.empty();
+        }
+        Location location = sessions.get(sessionId);
+        if (location == null || !location.roomId().equals(roomId) || !location.userId().equals(expectedUserId)) {
+            return Optional.empty();
+        }
+        Map<UUID, Entry> members = rooms.get(roomId);
+        Entry entry = members == null ? null : members.get(location.userId());
+        return entry == null ? Optional.empty() : Optional.of(entry.member);
     }
 
     public synchronized boolean containsUser(UUID roomId, UUID userId) {
