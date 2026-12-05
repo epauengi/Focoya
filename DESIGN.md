@@ -92,14 +92,14 @@ Room cards: 16px; image corners: 11px; search: 12px; room actions: 11px. Filter 
 - **Search/filter:** URL-backed query and theme; selected buttons expose `aria-pressed`; unmatched search offers reset.
 - **Primary action:** minimum 48px height, blue fill, white text; hover `#1E40AF`. Focus-visible ring: 3px blue, 4px offset.
 - **Focus tools:** clock/Pomodoro switch, 25/5/15-minute modes, start/pause/reset, temporary tasks, wallpaper, tips, fullscreen. Audio remains unavailable with an honest message.
-- **Settings:** native modal dialog; theme/toggles, labelled demo statistics, temporary account name, help. Unavailable audio controls are disabled.
+- **Settings:** native modal dialog; theme/toggles/ambient volume, Pomodoro durations, read-only account summary (`profileQuery`), help. Unavailable notification chimes are omitted honestly.
 - **Motion:** card lift and short control transitions; reduced-motion disables transitions/animations within the room shell. No new animation dependency.
 
 ## Do's and Don'ts
 
 - Preserve `FE TEST/` artwork and composition; asset origin/rights documented in `frontend/public/room-assets/README.md`.
 - Keep Landing/Auth and backend independent from room styling.
-- Mark attendance/statistics as demo. Preferences and tasks are temporary client state, not synchronized user data.
+- Mark attendance placeholders honestly; tasks are temporary session state and room/Pomodoro preferences are per-browser local state, not synchronized user data.
 - Retain keyboard labels, visible focus, 44px utility targets, scrollable modal content and useful empty/not-found states.
 - Focus Room uses the supplied scene artwork, a dark legibility overlay and sparse scene-specific decoration. Reduced motion keeps only the static scene. The cloud control opens a dark popover for locally controlled ambience; nothing plays by default.
 - Focus Room shows up to three confirmed avatar seats below the clock, then a `+N` button for the full list. Each seat has a name and a written study status; the current user has a blue ring and a text label. Join/leave transitions use opacity and translate for 200 ms, absent under reduced motion.
@@ -122,3 +122,9 @@ Room cards: 16px; image corners: 11px; search: 12px; room actions: 11px. Filter 
 - Owner cards/preview expose selectable invite code and Clipboard sharing with verified success/fallback. Guest metadata hides the code. Preview distinguishes REST last-known online from confirmed realtime membership.
 - Guests validate a code explicitly then preview before entering. Metadata/credential remain room/user/auth-generation scoped in memory only. Refresh/direct private UUID shows protected code re-entry, not metadata or a focus session.
 - Admission errors offer retry, code re-entry, My Rooms and Explore. Seats/Pomodoro remain gated by confirmed JOIN; no autoplay ambience or optimistic attendance. Full behavior and tests: `frontend/src/features/rooms/PRIVATE-ROOMS.md`.
+
+## TSK-29 · Room Settings
+
+- Native dark `<dialog>` modal (`Manrope`, 220px sidebar + scrolling content on desktop, horizontal tab strip at `<=640px`, >=44px targets) with Theme, Timer, Account, and Help tabs; removes fake demo stats and unsupported notification chime controls.
+- Theme tab binds `BUNDLED_WALLPAPERS` (`Theo phòng` `''` + `roomScene` assets), browser notification toggle (explicit permission prompt only from `default`; retains necessary in-app StudySession result/error feedback), shared ambient volume slider (`focoya:room-audio:volume:v1`, default `35`, no autoplay/reinit), and safe browser-local reset (preserves active timer durations/autoStart when `timerPending`).
+- Account tab reads live `profileQuery(userId)` (`ProfileAvatar`, display name, email, bio, real level/XP when loaded) read-only, closes modal on `<Link to="/profile">` so `useBlocker` warning flow stays reachable, and keeps modal open if guarded `onSignOut` cancels.

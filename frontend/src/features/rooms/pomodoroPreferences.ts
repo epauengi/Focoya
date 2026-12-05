@@ -96,7 +96,12 @@ export function validatePomodoroPreferences(value: unknown): PomodoroPreferences
 
 function getDefaultStorage(): StorageLike | null {
   try {
-    return typeof window !== 'undefined' ? window.localStorage : null;
+    if (typeof window === 'undefined') return null;
+    const storage = window.localStorage;
+    if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
+      return null;
+    }
+    return storage;
   } catch {
     return null;
   }
@@ -133,6 +138,26 @@ export function writePomodoroPreferences(
   } catch {
     return false;
   }
+}
+
+export function resetPomodoroPreferences(
+  storage: StorageLike | null = getDefaultStorage(),
+  options?: { preserveActive?: boolean; current?: PomodoroPreferences },
+): { ok: boolean; preferences: PomodoroPreferences } {
+  const base = validatePomodoroPreferences(null);
+  const current = options?.preserveActive
+    ? (options.current ? validatePomodoroPreferences(options.current) : readPomodoroPreferences(storage))
+    : null;
+  const next: PomodoroPreferences =
+    options?.preserveActive && current
+      ? {
+          durations: current.durations,
+          autoStart: current.autoStart,
+          notifications: base.notifications,
+        }
+      : base;
+  const ok = writePomodoroPreferences(next, storage);
+  return { ok, preferences: next };
 }
 
 function getDefaultNotificationApi(): NotificationApiLike | null {
@@ -174,7 +199,11 @@ export async function requestNotificationPermission(
 export function notifyPomodoro(
   message: string,
   api: NotificationApiLike | null = getDefaultNotificationApi(),
+  enabled = true,
 ): boolean {
+  if (!enabled) {
+    return false;
+  }
   const body = message.trim();
   if (!body || !api || api.permission !== 'granted') {
     return false;

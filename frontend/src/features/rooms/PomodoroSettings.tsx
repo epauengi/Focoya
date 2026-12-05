@@ -31,6 +31,36 @@ export function PomodoroSettings(props: {
   const baseId = useId();
   const [drafts, setDrafts] = useState<Record<PomodoroMode, string>>(() => toDrafts(durations));
   const [errors, setErrors] = useState<Partial<Record<PomodoroMode, string>>>({});
+  const [prevDurations, setPrevDurations] = useState(durations);
+
+  if (
+    prevDurations.focus !== durations.focus ||
+    prevDurations.short !== durations.short ||
+    prevDurations.long !== durations.long
+  ) {
+    const changed = (['focus', 'short', 'long'] as const).filter(
+      (mode) => prevDurations[mode] !== durations[mode],
+    );
+    setPrevDurations(durations);
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const mode of changed) {
+        next[mode] = String(durations[mode]);
+      }
+      return next;
+    });
+    setErrors((current) => {
+      let mutated = false;
+      const next = { ...current };
+      for (const mode of changed) {
+        if (next[mode]) {
+          delete next[mode];
+          mutated = true;
+        }
+      }
+      return mutated ? next : current;
+    });
+  }
 
   const hasErrors = Object.values(errors).some(Boolean);
   const isAtDefault =

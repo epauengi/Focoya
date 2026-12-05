@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAmbientAudio, readAmbientVolume } from './ambientAudio.ts';
+import {
+  AMBIENT_VOLUME_KEY,
+  DEFAULT_AMBIENT_VOLUME,
+  createAmbientAudio,
+  readAmbientVolume,
+} from './ambientAudio.ts';
 
 function fakeAudio() {
   const param = () => ({ value: 0, setTargetAtTime(value) { this.value = value; } });
@@ -27,10 +32,31 @@ function fakeAudio() {
 }
 
 test('validate stored volume without restoring playback', () => {
-  for (const value of [null, '', ' ', 'NaN', 'Infinity', '-1', '101', '3.5']) {
+  assert.equal(AMBIENT_VOLUME_KEY, 'focoya:room-audio:volume:v1');
+  assert.equal(DEFAULT_AMBIENT_VOLUME, 35);
+  for (const value of [null, undefined, '', ' ', 'NaN', 'Infinity', '-1', '101', '3.5', Number.NaN, Infinity, -1, 101, 3.5, {}]) {
     assert.equal(readAmbientVolume(value), 35);
   }
-  for (const volume of [0, 35, 100]) assert.equal(readAmbientVolume(String(volume)), volume);
+  for (const volume of [0, 35, 100]) {
+    assert.equal(readAmbientVolume(String(volume)), volume);
+    assert.equal(readAmbientVolume(volume), volume);
+  }
+  assert.equal(Object.is(readAmbientVolume(-0), 0), true);
+});
+
+test('shared volume updates clamp/default safely without initializing AudioContext', () => {
+  let contextCalls = 0;
+  const states = [];
+  const audio = createAmbientAudio((state) => states.push(state), () => {
+    contextCalls++;
+    return fakeAudio().context;
+  });
+  audio.setVolume(0, false);
+  audio.setVolume(80, false);
+  audio.setVolume(Number.NaN, false);
+  assert.equal(contextCalls, 0);
+  assert.deepEqual(states, []);
+  audio.dispose();
 });
 
 test('only explicit play starts one graph; presets retune it, mute and pause silence it', async () => {

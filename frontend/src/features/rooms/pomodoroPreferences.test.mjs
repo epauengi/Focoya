@@ -11,6 +11,7 @@ import {
   parseDurationInput,
   readPomodoroPreferences,
   requestNotificationPermission,
+  resetPomodoroPreferences,
   validateDurations,
   validatePomodoroPreferences,
   writePomodoroPreferences,
@@ -209,8 +210,92 @@ test('notifyPomodoro fires native Notification only when granted and message is 
   assert.equal(notifyPomodoro('   ', FakeGrantedNotification), false);
   assert.equal(created.length, 0);
 
-  assert.equal(notifyPomodoro('Hết giờ Tập trung!', FakeGrantedNotification), true);
+  assert.equal(notifyPomodoro('Hết giờ Tập trung!', FakeGrantedNotification, true), true);
   assert.deepEqual(created, [{ title: 'Focoya', options: { body: 'Hết giờ Tập trung!' } }]);
 
+  assert.equal(notifyPomodoro('Hết giờ Tập trung!', FakeGrantedNotification, false), false);
+  assert.equal(created.length, 1);
+
   assert.equal(notifyPomodoro('Hết giờ!', ThrowingNotification), false);
+});
+
+test('resetPomodoroPreferences preserves active timer settings when requested and stays isolated from room/auth keys', () => {
+  const store = memoryStorage();
+  store.setItem('focoya:room:wallpaper:v1', '/room-assets/rainy.jpg');
+  store.setItem('focoya:room-audio:volume:v1', '10');
+  store.setItem('focoya:auth:token', 'keep');
+
+  const activeCurrent = {
+    durations: { focus: 45, short: 10, long: 20 },
+    notifications: false,
+    autoStart: true,
+  };
+  writePomodoroPreferences(activeCurrent, store);
+
+  const preserved = resetPomodoroPreferences(store, {
+    preserveActive: true,
+    current: activeCurrent,
+  });
+  assert.equal(preserved.ok, true);
+  assert.deepEqual(preserved.preferences, {
+    durations: { focus: 45, short: 10, long: 20 },
+    notifications: true,
+    autoStart: true,
+  });
+  assert.deepEqual(readPomodoroPreferences(store), preserved.preferences);
+
+  const fullReset = resetPomodoroPreferences(store, { preserveActive: false });
+  assert.equal(fullReset.ok, true);
+  assert.deepEqual(fullReset.preferences, DEFAULT_POMODORO_PREFERENCES);
+
+  assert.equal(store.getItem('focoya:room:wallpaper:v1'), '/room-assets/rainy.jpg');
+  assert.equal(store.getItem('focoya:room-audio:volume:v1'), '10');
+  assert.equal(store.getItem('focoya:auth:token'), 'keep');
+
+  const throwingStorage = {
+    getItem() {
+      throw new Error('blocked');
+    },
+    setItem() {
+      throw new Error('blocked');
+    },
+  };
+  const failed = resetPomodoroPreferences(throwingStorage, {
+    preserveActive: true,
+    current: activeCurrent,
+  });
+  assert.equal(failed.ok, false);
+  assert.deepEqual(failed.preferences, {
+    durations: { focus: 45, short: 10, long: 20 },
+    notifications: true,
+    autoStart: true,
+  });
+});
+
+test('readPomodoroPreferences handles throwing window.localStorage probe', () => {
+  const prevWindow = globalThis.window;
+  try {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      get() {
+        return {
+          get localStorage() {
+            throw new Error('SecurityError');
+          },
+        };
+      },
+    });
+    assert.deepEqual(readPomodoroPreferences(), DEFAULT_POMODORO_PREFERENCES);
+    assert.equal(writePomodoroPreferences(DEFAULT_POMODORO_PREFERENCES), false);
+  } finally {
+    if (prevWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        writable: true,
+        value: prevWindow,
+      });
+    }
+  }
 });

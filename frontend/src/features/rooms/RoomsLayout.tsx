@@ -7,14 +7,25 @@ import { profileQuery } from "../profile/profileQueries";
 import { RoomSettings, type SettingsTab } from "./RoomSettings";
 import {
   readPomodoroPreferences,
+  resetPomodoroPreferences,
   writePomodoroPreferences,
   type PomodoroDurations,
 } from "./pomodoroPreferences";
+import {
+  readRoomPreferences,
+  resetRoomPreferences,
+  validateWallpaper,
+  writeAmbientVolumePreference,
+  writeWallpaperPreference,
+} from "./roomPreferences";
+import { readAmbientVolume } from "./ambientAudio";
 import "./rooms.css";
 import { retainPrivateRoomAccessForPath } from './privateRoomAccess';
 
 export type RoomPreferences = {
   wallpaper: string;
+  ambientVolume: number;
+  setAmbientVolume: (volume: number) => void;
   displayName: string;
   notifications: boolean;
   autoStart: boolean;
@@ -35,7 +46,9 @@ export function RoomsLayout() {
   useEffect(() => { retainPrivateRoomAccessForPath(pathname); }, [pathname]);
   useEffect(() => () => { retainPrivateRoomAccessForPath(''); }, []);
   const navigate = useNavigate();
-  const [wallpaper, setWallpaper] = useState("");
+  const [initialRoomPrefs] = useState(() => readRoomPreferences());
+  const [wallpaper, setWallpaperState] = useState<string>(initialRoomPrefs.wallpaper);
+  const [ambientVolume, setAmbientVolumeState] = useState<number>(initialRoomPrefs.ambientVolume);
   const { user } = useSyncExternalStore(subscribeSession, getSession);
   // Observe saved profile changes without adding a profile request to room routes.
   const { data: profile } = useQuery({ ...profileQuery(user?.id), enabled: false });
@@ -53,6 +66,35 @@ export function RoomsLayout() {
   const menu = useRef<HTMLDetailsElement>(null);
   const inFocusRoom = /^\/rooms\/[^/]+\/?$/.test(pathname);
   const authenticated = user !== null;
+
+  const setWallpaper = useCallback((next: string) => {
+    const safe = validateWallpaper(next);
+    setWallpaperState(safe);
+    writeWallpaperPreference(safe);
+  }, []);
+
+  const setAmbientVolume = useCallback((next: number) => {
+    const safe = readAmbientVolume(next);
+    setAmbientVolumeState(safe);
+    writeAmbientVolumePreference(safe);
+  }, []);
+
+  const resetLocalSettings = useCallback(() => {
+    const roomReset = resetRoomPreferences();
+    setWallpaperState(roomReset.preferences.wallpaper);
+    setAmbientVolumeState(roomReset.preferences.ambientVolume);
+
+    const pomodoroReset = resetPomodoroPreferences(undefined, {
+      preserveActive: timerPending,
+      current: { durations, notifications, autoStart },
+    });
+    setNotifications(pomodoroReset.preferences.notifications);
+    if (!timerPending) {
+      setDurations(pomodoroReset.preferences.durations);
+      setAutoStart(pomodoroReset.preferences.autoStart);
+    }
+    return { ok: roomReset.ok && pomodoroReset.ok, preservedActive: timerPending };
+  }, [timerPending, durations, notifications, autoStart]);
 
   const notify = useCallback((message: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -108,13 +150,14 @@ export function RoomsLayout() {
   const beforeSignOut = useRef<(() => Promise<boolean>) | null>(null);
   const registerBeforeSignOut = useCallback((guard: (() => Promise<boolean>) | null) => { beforeSignOut.current = guard; }, []);
   const signingOut = useRef(false);
-  async function signOut() {
-    if (signingOut.current) return;
+  async function signOut(): Promise<boolean> {
+    if (signingOut.current) return false;
     signingOut.current = true;
     try {
-      if (beforeSignOut.current && !await beforeSignOut.current()) return;
+      if (beforeSignOut.current && !await beforeSignOut.current()) return false;
       logout();
       navigate("/login", { replace: true });
+      return true;
     } finally {
       signingOut.current = false;
     }
@@ -139,19 +182,20 @@ export function RoomsLayout() {
               <small>{user?.email}</small>
               <Link to="/my-rooms" onClick={() => { if (menu.current) menu.current.open = false; }}>My Rooms</Link>
               <button onClick={() => openSettings("theme")}>Cài đặt</button>
-              <button onClick={() => openSettings("stats")}>Thống kê</button>
               <Link to="/profile" onClick={() => { if (menu.current) menu.current.open = false; }}>Hồ sơ</Link>
               <button onClick={() => openSettings("help")}>Trợ giúp</button>
-              {authenticated ? <button className="rooms-danger" onClick={signOut}>Đăng xuất</button> : <Link to="/login">Đăng nhập</Link>}
+              {authenticated ? <button className="rooms-danger" onClick={() => { void signOut(); }}>Đăng xuất</button> : <Link to="/login">Đăng nhập</Link>}
             </div>
           </details>
         </div>
       </header>}
-      <Outlet context={{ wallpaper, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, registerBeforeSignOut } satisfies RoomPreferences} />
+      <Outlet context={{ wallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, registerBeforeSignOut } satisfies RoomPreferences} />
       {settings !== null && <RoomSettings
         initialTab={settings}
         wallpaper={wallpaper}
         onWallpaperChange={setWallpaper}
+        ambientVolume={ambientVolume}
+        onAmbientVolumeChange={setAmbientVolume}
         notifications={notifications}
         onNotificationsChange={setNotifications}
         autoStart={autoStart}
@@ -159,8 +203,13 @@ export function RoomsLayout() {
         durations={durations}
         onDurationsChange={setDurations}
         timerPending={timerPending}
+        authenticated={authenticated}
+        userId={user?.id}
+        displayName={displayName}
+        email={user?.email ?? ""}
+        avatarKey={avatarKey}
+        onResetLocalSettings={resetLocalSettings}
         onClose={closeSettings}
-        onOpenProfile={() => { closeSettings(); navigate("/profile"); }}
         onSignOut={signOut}
         notify={notify}
       />}
