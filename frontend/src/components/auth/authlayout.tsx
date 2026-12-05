@@ -1,4 +1,5 @@
 import React from "react";
+import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import "@/styles/auth.css";
 
 interface AuthLayoutProps {
@@ -15,7 +16,8 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
   return (
     <main className="auth-container">
       <a href="/" className="auth-logo">
-        Focoya
+        <FocoyaMark size={30} className="auth-logo-mark" />
+        <span>Focoya</span>
       </a>
 
       {/* Thẻ Card */}
