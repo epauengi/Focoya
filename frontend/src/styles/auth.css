@@ -15,12 +15,20 @@
 .auth-logo {
   position: absolute;
   top: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 800;
   color: #111827;
   text-decoration: none;
   margin-bottom: 24px;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.03em;
+}
+
+.auth-logo-mark {
+  color: #2563EB;
+  flex-shrink: 0;
 }
 
 /* Khung card đăng nhập */

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getSession, logout, subscribeSession } from "@/auth/session";
+import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import { ProfileAvatar } from "../profile/ProfileAvatar";
 import { profileQuery } from "../profile/profileQueries";
 import { RoomSettings, type SettingsTab } from "./RoomSettings";
@@ -184,7 +185,10 @@ export function RoomsLayout() {
     <div className={`rooms-shell${inFocusRoom ? " rooms-shell--focus" : ""}`}>
       <a className="rooms-skip" href="#room-main">Đến nội dung chính</a>
       {!inFocusRoom && <header className="rooms-header">
-        <Link to="/" className="rooms-brand" aria-label="Focoya — Trang chủ">Focoya</Link>
+        <Link to="/" className="rooms-brand" aria-label="Focoya — Trang chủ">
+          <FocoyaMark size={30} className="rooms-brand-mark" />
+          <span>Focoya</span>
+        </Link>
         <nav className="rooms-nav" aria-label="Điều hướng phòng học">
           <Link to="/">Home</Link>
           <NavLink to="/rooms">Explore</NavLink>

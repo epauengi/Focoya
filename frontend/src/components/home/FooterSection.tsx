@@ -1,103 +1,89 @@
-"use client";
+import { useSyncExternalStore, type MouseEvent } from "react";
+import { Link } from "react-router";
+import { getSession, subscribeSession } from "@/auth/session";
+import { FocoyaLogo } from "./FocoyaLogo";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+interface FooterSectionProps {
+  onScrollToSection: (hash: string) => void;
+}
 
-const columns = [
-  {
-    title: "Tính năng",
-    links: [
-      ["Đồng hồ tập trung", "#features"],
-      ["Việc cần làm", "#features"],
-      ["Thống kê", "#features"],
-      ["Giao diện", "#features"],
-      ["Âm thanh thư giãn", "#features"],
-      ["Âm nhạc", "#features"],
-      ["Đồng hồ Pomodoro", "#features"],
-    ],
-  },
-  {
-    title: "Sản phẩm",
-    links: [
-      ["Focoya Pro", "#pricing"],
-      ["Trung tâm trợ giúp", "#help"],
-      ["Bản tin", "#newsletter"],
-      ["Liên hệ", "mailto:support@example.com"],
-    ],
-  },
-  {
-    title: "Kết nối",
-    links: [
-      ["TikTok", "https://www.tiktok.com"],
-      ["Instagram", "https://www.instagram.com"],
-      ["Discord", "https://discord.com"],
-    ],
-  },
-  {
-    title: "Pháp lý",
-    links: [
-      ["Điều khoản sử dụng", "#terms"],
-      ["Chính sách quyền riêng tư", "#privacy"],
-    ],
-  },
-];
+export function FooterSection({ onScrollToSection }: FooterSectionProps) {
+  const session = useSyncExternalStore(subscribeSession, getSession);
+  const isAuthenticated = session.status === "authenticated";
 
-export function FooterSection() {
-  const [submitting, setSubmitting] = useState(false);
-  const timeoutRef = useRef<number | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
-    },
-    [],
-  );
-
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function handleAnchor(event: MouseEvent<HTMLAnchorElement>, hash: string) {
     event.preventDefault();
-    setSubmitting(true);
-    timeoutRef.current = window.setTimeout(() => setSubmitting(false), 3000);
+    onScrollToSection(hash);
   }
 
   return (
-    <footer className="footer">
-      <div className="footer-newsletter-section">
-        <h2>Bí quyết cân bằng mỗi tuần, gửi thẳng đến bạn</h2>
-        <p>Gợi ý tập trung và nghỉ ngơi từ bản tin hằng tuần của Focoya.</p>
-        <form className="newsletter-form" onSubmit={submit}>
-          <input
-            type="email"
-            name="email"
-            autoComplete="email"
-            spellCheck={false}
-            placeholder="ban@example.com"
-            aria-label="Địa chỉ email"
-            required
-          />
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            Đăng ký
-          </button>
-        </form>
-      </div>
-      <div className="footer-grid">
-        {columns.map((column) => (
-          <div className="footer-column" key={column.title}>
-            <h4>{column.title}</h4>
-            <ul>
-              {column.links.map(([label, href]) => {
-                const external = href.startsWith("http");
-                return (
-                  <li key={label}>
-                    <a href={href} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>
-                      {label}
-                    </a>
-                  </li>
-                );
-              })}
+    <footer className="landing-footer">
+      <div className="landing-shell">
+        <div className="landing-footer-grid">
+          <div>
+            <FocoyaLogo />
+            <p className="landing-footer-tagline">
+              Không gian phòng học trực tuyến ấm cúng để giữ nhịp tập trung mỗi ngày cùng bạn bè.
+            </p>
+          </div>
+
+          <div>
+            <h3 className="landing-footer-heading">Khám phá</h3>
+            <ul className="landing-footer-links">
+              <li>
+                <a href="#spaces" onClick={(e) => handleAnchor(e, "#spaces")}>
+                  Không gian phòng học
+                </a>
+              </li>
+              <li>
+                <a href="#workbench" onClick={(e) => handleAnchor(e, "#workbench")}>
+                  Bàn học thử
+                </a>
+              </li>
+              <li>
+                <a href="#features" onClick={(e) => handleAnchor(e, "#features")}>
+                  Trải nghiệm tập trung
+                </a>
+              </li>
+              <li>
+                <a href="#how-it-works" onClick={(e) => handleAnchor(e, "#how-it-works")}>
+                  Cách học và hỏi đáp
+                </a>
+              </li>
             </ul>
           </div>
-        ))}
+
+          <div>
+            <h3 className="landing-footer-heading">Ứng dụng</h3>
+            <ul className="landing-footer-links">
+              <li>
+                <Link to={isAuthenticated ? "/rooms" : "/register"}>
+                  {isAuthenticated ? "Vào phòng học trực tuyến" : "Mở phòng học miễn phí"}
+                </Link>
+              </li>
+              {!isAuthenticated ? (
+                <>
+                  <li>
+                    <Link to="/register">Tạo tài khoản mới</Link>
+                  </li>
+                  <li>
+                    <Link to="/login">Đăng nhập tài khoản</Link>
+                  </li>
+                </>
+              ) : (
+                <li>
+                  <Link to="/profile">Hồ sơ học tập</Link>
+                </li>
+              )}
+            </ul>
+          </div>
+        </div>
+
+        <div className="landing-footer-bottom">
+          <span>© {new Date().getFullYear()} Focoya.</span>
+          <span>Miễn phí · Không yêu cầu camera hoặc micro.</span>
+        </div>
       </div>
-      <div className="footer-bottom">© {new Date().getFullYear()} Focoya. Đã đăng ký bản quyền.</div>
     </footer>
   );
 }

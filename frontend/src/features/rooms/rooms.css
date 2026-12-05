@@ -24,7 +24,8 @@
 .rooms-shell [hidden] { display: none; }
 .rooms-header, .rooms-container { width: min(1152px, 100%); padding-inline: 20px; margin-inline: auto; }
 .rooms-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 26px; }
-.rooms-brand { font-size: 32px; line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+.rooms-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -.035em; }
+.rooms-brand-mark { color: var(--rooms-blue); flex-shrink: 0; }
 .rooms-nav { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #15122f0d; }
 .rooms-nav a { padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 650; }
 .rooms-nav a:hover { background: #ffffff80; }
