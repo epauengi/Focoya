@@ -54,6 +54,12 @@ Kiểm thử unit/WebMvc/realtime không cần PostgreSQL:
 .\mvnw.cmd "-Dtest=PresenceRegistryTest,RoomOnlineCountTest,RoomPresenceServiceTest,RoomApiSecurityRegressionTest,RoomServiceImplTest,StudySessionServiceImplTest,WebSocket*Test,PresenceWebSocketIntegrationTest,JwtTokenProviderTest,GamificationEventListenerTest" test
 ```
 
+## Room Chat (TSK-30)
+
+Chat dùng chung `/ws-room` và phiên Presence đã JOIN; kiểm tra membership theo socket khi gửi, subscribe và giao tin. Lịch sử chỉ lưu RAM: 50 tin/phòng, hết hạn sau 30 phút không có tin mới; tối đa 200 Unicode code points/tin, 5 tin/10 giây/user dùng chung các tab. `CHAT_ERROR` đi queue riêng, không ngắt Presence với lỗi nội dung/rate limit hợp lệ.
+
+Contract, giới hạn single-JVM, bảo mật và lệnh kiểm thử: [realtime-chat.md](../docs/realtime-chat.md).
+
 ## Private Rooms & Study Sessions (TSK-22)
 
 - `GET /api/rooms/me`: yêu cầu access token hợp lệ (`SecurityConfig` đặt trước `GET /api/rooms/{roomId}`), trả danh sách phòng `PRIVATE` đang `active = true` của chính user theo thứ tự xác định (`created_at ASC, name ASC, id ASC`), kèm `inviteCode` và header `Cache-Control: no-store`.

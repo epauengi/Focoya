@@ -7,7 +7,14 @@ import { fileURLToPath, pathToFileURL, URL } from "node:url";
 import ts from "typescript";
 
 const testDirectory = fs.mkdtempSync(path.join(path.dirname(fileURLToPath(import.meta.url)), ".realtime-test-"));
-const source = fs.readFileSync(new URL("./realtime.ts", import.meta.url), "utf8");
+const chatSource = fs.readFileSync(new URL("./roomChat.ts", import.meta.url), "utf8");
+const compiledChat = ts.transpileModule(chatSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
+}).outputText;
+fs.writeFileSync(path.join(testDirectory, "roomChat.mjs"), compiledChat);
+
+const source = fs.readFileSync(new URL("./realtime.ts", import.meta.url), "utf8")
+  .replace(/from ['"]\.\/roomChat['"]/g, "from './roomChat.mjs'");
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
 }).outputText;
@@ -79,7 +86,7 @@ class FakeWebSocket {
         let revision = 100;
         while (this.pendingCommands.length) this.message("/user/queue/presence", snapshot(revision++));
       });
-    } else if (frame.command === "SEND" && frame.headers.destination.startsWith("/app/rooms/")) {
+    } else if (frame.command === "SEND" && frame.headers.destination.startsWith("/app/rooms/") && !frame.headers.destination.includes("/chat/")) {
       this.pendingCommands.push(frame.headers.destination.split("/").at(-1));
     } else if (frame.command === "DISCONNECT" && frame.headers.receipt) {
       globalThis.queueMicrotask(() => {
@@ -137,11 +144,13 @@ function waitFor(predicate, message, timeoutMs = 800) {
 function makePresence({ autoAcknowledgeLeave = true, token = async () => "access-token", ...options } = {}) {
   const sockets = [];
   const states = [];
+  const chatStates = [];
   const presence = createRoomPresence({
     roomId: ROOM_ID,
     url: "ws://localhost:8080/ws-room",
     getToken: token,
     onChange: (state) => states.push(state),
+    onChatChange: (chatState) => chatStates.push(chatState),
     webSocketFactory: () => {
       const socket = new FakeWebSocket({ autoAcknowledgeLeave });
       sockets.push(socket);
@@ -150,7 +159,14 @@ function makePresence({ autoAcknowledgeLeave = true, token = async () => "access
     ...options,
   });
   sessions.push(presence);
-  return { presence, sockets, states, get state() { return states.at(-1); } };
+  return {
+    presence,
+    sockets,
+    states,
+    chatStates,
+    get state() { return states.at(-1); },
+    get chatState() { return chatStates.at(-1); },
+  };
 }
 
 async function waitForSocket(session, index = 0, timeoutMs = 800) {
@@ -161,8 +177,8 @@ async function waitForSocket(session, index = 0, timeoutMs = 800) {
 }
 
 async function establish(session, socket, firstRevision = 1, secondRevision = 2) {
-  await waitFor(() => socket.frames.filter((frame) => frame.command === "SUBSCRIBE").length >= 2,
-    "both user queue subscriptions sent");
+  await waitFor(() => socket.frames.filter((frame) => frame.command === "SUBSCRIBE").length >= 3,
+    "all user queue subscriptions sent");
   await waitFor(() => socket.frames.filter((frame) => frame.command === "SEND" && frame.headers.destination.endsWith("/join")).length === 1,
     "initial JOIN sent");
   socket.message("/user/queue/presence", snapshot(firstRevision));
@@ -171,7 +187,10 @@ async function establish(session, socket, firstRevision = 1, secondRevision = 2)
   await waitFor(() => socket.frames.filter((frame) => frame.command === "SEND" && frame.headers.destination.endsWith("/join")).length === 2,
     "resync JOIN sent");
   socket.message("/user/queue/presence", snapshot(secondRevision));
-  await waitFor(() => session.state?.connection === "connected", "presence ready");
+  await waitFor(() => session.state?.connection === "connected"
+    && socket.frames.some((frame) => frame.command === "SUBSCRIBE" && frame.headers.destination === `/topic/rooms/${ROOM_ID}/chat`)
+    && socket.frames.some((frame) => frame.command === "SEND" && frame.headers.destination === `/app/rooms/${ROOM_ID}/chat/history`),
+    "presence and chat ready");
 }
 
 afterEach(async () => {
@@ -209,9 +228,9 @@ describe("createRoomPresence STOMP session", () => {
 
     assert.equal(socket.frames.filter((frame) => frame.command === "CONNECT").length, 1);
     assert.equal(socket.frames.find((frame) => frame.command === "CONNECT").headers.Authorization, "Bearer access-token");
-    await waitFor(() => socket.frames.filter((frame) => frame.command === "SUBSCRIBE").length === 2, "two user subscriptions");
+    await waitFor(() => socket.frames.filter((frame) => frame.command === "SUBSCRIBE").length === 3, "three user subscriptions");
     assert.deepEqual(socket.frames.filter((frame) => frame.command === "SUBSCRIBE").map((frame) => frame.headers.destination).sort(),
-      ["/user/queue/errors", "/user/queue/presence"]);
+      ["/user/queue/chat", "/user/queue/errors", "/user/queue/presence"]);
     const userSubscribes = socket.frames.filter((frame) => frame.command === "SUBSCRIBE");
     assert.ok(userSubscribes.every((frame) => !("receipt" in frame.headers)), "simple broker subscriptions do not request unsupported receipts");
     const firstJoinIndex = socket.frames.findIndex((frame) => frame.command === "SEND" && frame.headers.destination.endsWith("/join"));
@@ -231,6 +250,11 @@ describe("createRoomPresence STOMP session", () => {
     assert.equal("receipt" in topic.headers, false);
     socket.message("/user/queue/presence", snapshot(5));
     await waitFor(() => session.state.connection === "connected", "connected after second JOIN snapshot");
+    await waitFor(() => socket.frames.some((frame) => frame.command === "SEND" && frame.headers.destination === `/app/rooms/${ROOM_ID}/chat/history`), "chat history requested after resync");
+    const chatTopic = socket.frames.find((frame) => frame.command === "SUBSCRIBE" && frame.headers.destination === `/topic/rooms/${ROOM_ID}/chat`);
+    const historySend = socket.frames.find((frame) => frame.command === "SEND" && frame.headers.destination === `/app/rooms/${ROOM_ID}/chat/history`);
+    assert.ok(chatTopic && historySend);
+    assert.ok(socket.frames.indexOf(chatTopic) < socket.frames.indexOf(historySend), "chat topic SUBSCRIBE precedes chat history request");
     assert.equal(socket.frames.filter((frame) => frame.command === "SEND" && frame.headers.destination.endsWith("/join")).length, 2);
   });
 
@@ -317,18 +341,18 @@ describe("createRoomPresence STOMP session", () => {
     const first = await waitForSocket(session);
     await establish(session, first, 98, 99);
     assert.equal(first.frames.find((frame) => frame.command === "CONNECT").headers.Authorization, "Bearer token-one");
-    assert.equal(first.frames.filter((frame) => frame.command === "SUBSCRIBE").length, 3);
+    assert.equal(first.frames.filter((frame) => frame.command === "SUBSCRIBE").length, 5);
 
     first.close(1006, "network lost");
     await waitFor(() => session.state.connection === "reconnecting", "reconnecting state");
     const second = await waitForSocket(session, 1, 2500);
     assert.equal(second.frames.find((frame) => frame.command === "CONNECT").headers.Authorization, "Bearer token-two");
-    await waitFor(() => second.frames.filter((frame) => frame.command === "SUBSCRIBE").length === 2, "fresh user subscriptions");
+    await waitFor(() => second.frames.filter((frame) => frame.command === "SUBSCRIBE").length === 3, "fresh user subscriptions");
     assert.deepEqual(second.frames.filter((frame) => frame.command === "SUBSCRIBE").map((frame) => frame.headers.destination).sort(),
-      ["/user/queue/errors", "/user/queue/presence"]);
+      ["/user/queue/chat", "/user/queue/errors", "/user/queue/presence"]);
     await establish(session, second, 1, 2);
     assert.equal(session.state.snapshot.revision, 2, "new connection accepts revisions below the previous connection");
-    assert.equal(second.frames.filter((frame) => frame.command === "SUBSCRIBE").length, 3,
+    assert.equal(second.frames.filter((frame) => frame.command === "SUBSCRIBE").length, 5,
       "each destination subscribed once for the new connection");
     const statusSends = second.frames.filter((frame) => frame.command === "SEND" && frame.headers.destination.endsWith("/status"));
     assert.equal(statusSends.length, 1);
@@ -362,7 +386,7 @@ describe("createRoomPresence STOMP session", () => {
     socket.message("/user/queue/presence", snapshot(3));
     await waitFor(() => socket.frames.some((frame) => frame.command === "DISCONNECT"), "STOMP deactivation");
     const unsubscribeIndices = socket.frames.map((frame, index) => frame.command === "UNSUBSCRIBE" ? index : -1).filter((index) => index >= 0);
-    assert.equal(unsubscribeIndices.length, 3);
+    assert.equal(unsubscribeIndices.length, 5);
     assert.ok(unsubscribeIndices.every((index) => index > leaveIndex));
     assert.ok(socket.frames.findIndex((frame) => frame.command === "DISCONNECT") > unsubscribeIndices.at(-1));
     await waitFor(() => socket.readyState === FakeWebSocket.CLOSED, "transport closed");
@@ -386,7 +410,7 @@ describe("createRoomPresence STOMP session", () => {
     socket.message("/user/queue/presence", snapshot(4));
     await waitFor(() => socket.frames.some((frame) => frame.command === "DISCONNECT"), "LEAVE acknowledgement cleanup");
     assert.equal(socket.pendingCommands.length, 0);
-    assert.equal(socket.frames.filter((frame) => frame.command === "UNSUBSCRIBE").length, 3);
+    assert.equal(socket.frames.filter((frame) => frame.command === "UNSUBSCRIBE").length, 5);
   });
 
   it("maps business errors, hides raw details, and stops reconnect attempts", async () => {
@@ -427,5 +451,275 @@ describe("createRoomPresence STOMP session", () => {
     await new Promise((resolve) => setTimeout(resolve, 1100));
     assert.equal(session.sockets.length, 1, "stopped sessions do not schedule reconnects after transport close");
     assert.equal(session.state.connection, "disconnected");
+  });
+});
+
+function chatMessage({
+  id = "11111111-1111-4111-8111-111111111111",
+  roomId = ROOM_ID,
+  senderId = OTHER_USER_ID,
+  displayName = "Bình",
+  avatarKey = null,
+  content = "Chào cả phòng",
+  sentAt = "2026-12-05T10:00:00.000Z",
+  sequence = 1,
+  clientMessageId = "22222222-2222-4222-8222-222222222222",
+} = {}) {
+  return { id, roomId, senderId, displayName, avatarKey, content, sentAt, sequence, clientMessageId };
+}
+
+describe("createRoomPresence room chat", () => {
+  it("loads history after resync, deduplicates ack + topic broadcast, enforces single pending, and tracks unread accurately", async () => {
+    const session = makePresence({ userId: USER_ID });
+    assert.equal(session.presence.sendChatMessage("Quá sớm").ok, false);
+    assert.equal(session.chatState.errorCode, "CHAT_NOT_READY");
+
+    session.presence.connect();
+    const socket = await waitForSocket(session);
+    await establish(session, socket);
+    assert.equal(session.chatState.ready, true);
+    assert.equal(session.chatState.historySynced, false);
+
+    socket.message("/user/queue/chat", {
+      type: "CHAT_HISTORY",
+      roomId: ROOM_ID,
+      messages: [
+        chatMessage({ id: "11111111-1111-4111-8111-000000000001", sequence: 1, content: "Tin cũ 1" }),
+        chatMessage({ id: "11111111-1111-4111-8111-000000000002", sequence: 2, content: "Tin cũ 2" }),
+      ],
+    });
+    assert.equal(session.chatState.historySynced, true);
+    assert.equal(session.chatState.messages.length, 2);
+    assert.equal(session.chatState.unreadCount, 0);
+    assert.equal(session.chatState.lastLiveMessage, null);
+
+    const liveOther = chatMessage({
+      id: "11111111-1111-4111-8111-000000000003",
+      sequence: 3,
+      content: "Mọi người học vui!",
+    });
+    socket.message(`/topic/rooms/${ROOM_ID}/chat`, { type: "CHAT_MESSAGE", roomId: ROOM_ID, message: liveOther });
+    assert.equal(session.chatState.unreadCount, 1);
+    assert.equal(session.chatState.lastLiveMessage?.id, liveOther.id);
+
+    // Duplicate broadcast is ignored for both message list and unread count.
+    socket.message(`/topic/rooms/${ROOM_ID}/chat`, { type: "CHAT_MESSAGE", roomId: ROOM_ID, message: liveOther });
+    assert.equal(session.chatState.messages.length, 3);
+    assert.equal(session.chatState.unreadCount, 1);
+
+    // Send own message; only one pending allowed at a time.
+    const send1 = session.presence.sendChatMessage("  Tập trung nào!  ");
+    assert.equal(send1.ok, true);
+    assert.equal(session.presence.sendChatMessage("Gửi chồng").ok, false);
+    const chatSends = socket.frames.filter((frame) => frame.command === "SEND" && frame.headers.destination === `/app/rooms/${ROOM_ID}/chat/send`);
+    assert.equal(chatSends.length, 1);
+    assert.deepEqual(JSON.parse(chatSends[0].body), { clientMessageId: send1.clientMessageId, content: "Tập trung nào!" });
+    assert.equal(session.chatState.pending?.clientMessageId, send1.clientMessageId);
+
+    const selfMsg = chatMessage({
+      id: "11111111-1111-4111-8111-000000000004",
+      senderId: USER_ID,
+      displayName: "An",
+      content: "Tập trung nào!",
+      sequence: 4,
+      clientMessageId: send1.clientMessageId,
+    });
+    socket.message("/user/queue/chat", { type: "CHAT_MESSAGE", roomId: ROOM_ID, message: selfMsg });
+    socket.message(`/topic/rooms/${ROOM_ID}/chat`, { type: "CHAT_MESSAGE", roomId: ROOM_ID, message: selfMsg });
+    assert.equal(session.chatState.pending, null);
+    assert.equal(session.chatState.lastAcceptedClientMessageId, send1.clientMessageId);
+    assert.equal(session.chatState.messages.length, 4);
+    assert.equal(session.chatState.unreadCount, 1, "own message does not increment unread");
+
+    session.presence.setChatOpen(true);
+    assert.equal(session.chatState.unreadCount, 0);
+    socket.message(`/topic/rooms/${ROOM_ID}/chat`, {
+      type: "CHAT_MESSAGE",
+      roomId: ROOM_ID,
+      message: chatMessage({ id: "11111111-1111-4111-8111-000000000005", sequence: 5, content: "Đang mở drawer" }),
+    });
+    assert.equal(session.chatState.unreadCount, 0, "live messages while open do not increment unread");
+  });
+
+  it("treats CHAT_ERROR and malformed chat frames as non-fatal and keeps presence ACK FIFO intact", async () => {
+    let clock = 1000;
+    const session = makePresence({ autoAcknowledgeLeave: false, userId: USER_ID, now: () => clock });
+    session.presence.connect();
+    const socket = await waitForSocket(session);
+    await establish(session, socket);
+
+    const sent = session.presence.sendChatMessage("Test rate limit");
+    assert.equal(sent.ok, true);
+    socket.message("/user/queue/chat", {
+      type: "CHAT_ERROR",
+      roomId: ROOM_ID,
+      clientMessageId: sent.clientMessageId,
+      code: "CHAT_RATE_LIMITED",
+      retryAfter: 3,
+    });
+    assert.equal(session.state.connection, "connected", "chat error is non-fatal to presence");
+    assert.equal(session.chatState.pending, null);
+    assert.equal(session.chatState.errorCode, "CHAT_RATE_LIMITED");
+    assert.match(session.chatState.error, /3 giây/);
+
+    // Cooldown prevents repeated STOMP send.
+    assert.equal(session.presence.sendChatMessage("Retry too fast").ok, false);
+    assert.equal(socket.frames.filter((frame) => frame.headers.destination?.endsWith("/chat/send")).length, 1);
+
+    clock += 3001;
+    assert.equal(session.presence.sendChatMessage("After cooldown").ok, true);
+
+    // Malformed payloads and wrong-roomId frames are safely ignored.
+    socket.message(`/topic/rooms/${ROOM_ID}/chat`, "{broken json");
+    socket.message("/user/queue/chat", {
+      type: "CHAT_MESSAGE",
+      roomId: OTHER_USER_ID,
+      message: chatMessage({ roomId: OTHER_USER_ID }),
+    });
+    assert.equal(session.state.connection, "connected");
+
+    // LEAVE ACK FIFO must not be shifted by earlier chat/history or chat/send commands.
+    session.presence.disconnect();
+    await waitFor(() => socket.frames.some((frame) => frame.command === "SEND" && frame.headers.destination.endsWith("/leave")), "LEAVE sent");
+    assert.deepEqual(socket.pendingCommands, ["leave"]);
+    socket.message("/user/queue/presence", snapshot(3));
+    await waitFor(() => socket.frames.some((frame) => frame.command === "DISCONNECT"), "clean LEAVE disconnect");
+  });
+
+  it("clears pending with safe notice on timeout and resets chat state across reconnect", async () => {
+    const session = makePresence({ userId: USER_ID, chatPendingTimeoutMs: 40 });
+    session.presence.connect();
+    const first = await waitForSocket(session);
+    await establish(session, first);
+
+    const sent = session.presence.sendChatMessage("Timeout test");
+    assert.equal(sent.ok, true);
+    await waitFor(() => session.chatState.pending === null && session.chatState.errorCode === "CHAT_PENDING_TIMEOUT", "pending timeout notice");
+    assert.equal(session.state.connection, "connected");
+
+    first.message("/user/queue/chat", {
+      type: "CHAT_HISTORY",
+      roomId: ROOM_ID,
+      messages: [chatMessage({ id: "11111111-1111-4111-8111-000000000009", sequence: 9, content: "Trước khi rớt mạng" })],
+    });
+    assert.equal(session.chatState.messages.length, 1);
+
+    first.close(1006, "network drop");
+    await waitFor(() => session.state.connection === "reconnecting", "reconnecting");
+    assert.equal(session.chatState.ready, false);
+    assert.equal(session.chatState.messages.length, 0);
+
+    const second = await waitForSocket(session, 1, 2500);
+    await establish(session, second, 1, 2);
+    assert.equal(session.chatState.ready, true);
+    assert.equal(session.chatState.historySynced, false);
+    second.message("/user/queue/chat", {
+      type: "CHAT_HISTORY",
+      roomId: ROOM_ID,
+      messages: [chatMessage({ id: "11111111-1111-4111-8111-000000000010", sequence: 10, content: "Sau khi vào lại" })],
+    });
+    assert.equal(session.chatState.messages.length, 1);
+    assert.equal(session.chatState.messages[0].content, "Sau khi vào lại");
+  });
+
+  it("handles unsynced history CHAT_ERROR without disconnecting presence, retries on reconnect, and clears timeout banner on late ACK", async () => {
+    const session = makePresence({ userId: USER_ID, chatPendingTimeoutMs: 30 });
+    session.presence.connect();
+    const first = await waitForSocket(session);
+    await establish(session, first);
+
+    first.message("/user/queue/chat", {
+      type: "CHAT_ERROR",
+      roomId: ROOM_ID,
+      clientMessageId: null,
+      code: "CHAT_UNAVAILABLE",
+      retryAfter: 0,
+    });
+    assert.equal(session.state.connection, "connected");
+    assert.equal(session.chatState.ready, false);
+    assert.equal(session.chatState.historySynced, true);
+    assert.equal(session.chatState.errorCode, "CHAT_UNAVAILABLE");
+    assert.equal(session.presence.sendChatMessage("Blocked").ok, false);
+
+    // Reconnect retries history and restores chat readiness.
+    first.close(1006, "network drop");
+    await waitFor(() => session.state.connection === "reconnecting", "reconnecting");
+    const second = await waitForSocket(session, 1, 2500);
+    await establish(session, second, 1, 2);
+    assert.equal(session.chatState.ready, true);
+    assert.equal(session.chatState.historySynced, false);
+
+    // Pre-sync live topic message before CHAT_HISTORY: history duplicate excluded, live-only counted on sync.
+    const liveBeforeHistory = chatMessage({
+      id: "11111111-1111-4111-8111-000000000011",
+      sequence: 11,
+      content: "Live trước history",
+    });
+    const dupHistoryMsg = chatMessage({
+      id: "11111111-1111-4111-8111-000000000010",
+      sequence: 10,
+      content: "Trùng history",
+    });
+    second.message(`/topic/rooms/${ROOM_ID}/chat`, { type: "CHAT_MESSAGE", roomId: ROOM_ID, message: dupHistoryMsg });
+    second.message(`/topic/rooms/${ROOM_ID}/chat`, { type: "CHAT_MESSAGE", roomId: ROOM_ID, message: liveBeforeHistory });
+    assert.equal(session.chatState.unreadCount, 0);
+    second.message("/user/queue/chat", { type: "CHAT_HISTORY", roomId: ROOM_ID, messages: [dupHistoryMsg] });
+    assert.equal(session.chatState.historySynced, true);
+    assert.equal(session.chatState.unreadCount, 1);
+
+    // Late self ACK after CHAT_PENDING_TIMEOUT clears the timeout banner.
+    const sent = session.presence.sendChatMessage("Late ACK message");
+    assert.equal(sent.ok, true);
+    await waitFor(() => session.chatState.pending === null && session.chatState.errorCode === "CHAT_PENDING_TIMEOUT", "pending timeout");
+    second.message("/user/queue/chat", {
+      type: "CHAT_MESSAGE",
+      roomId: ROOM_ID,
+      message: chatMessage({
+        id: "11111111-1111-4111-8111-000000000012",
+        senderId: USER_ID,
+        displayName: "An",
+        content: "Late ACK message",
+        sequence: 12,
+        clientMessageId: sent.clientMessageId,
+      }),
+    });
+    assert.equal(session.chatState.error, "");
+    assert.equal(session.chatState.errorCode, null);
+    assert.equal(session.chatState.lastAcceptedClientMessageId, sent.clientMessageId);
+  });
+
+  it("ignores stale pending timeout and stale socket callbacks across reconnect", async () => {
+    const session = makePresence({ userId: USER_ID, chatPendingTimeoutMs: 1600 });
+    session.presence.connect();
+    const first = await waitForSocket(session);
+    await establish(session, first);
+
+    const oldSend = session.presence.sendChatMessage("Old connection pending");
+    assert.equal(oldSend.ok, true);
+
+    // Drop immediately and reconnect before the 1600ms pending timer fires.
+    first.close(1006, "drop");
+    await waitFor(() => session.state.connection === "reconnecting", "reconnecting");
+    const second = await waitForSocket(session, 1, 2500);
+    await establish(session, second, 1, 2);
+
+    const newSend = session.presence.sendChatMessage("New connection pending");
+    assert.equal(newSend.ok, true);
+
+    // Wait past the old connection's 1600ms timer (while newSend's timer is still active).
+    await new Promise((resolve) => setTimeout(resolve, 650));
+
+    // Stale frame on old socket must also be ignored.
+    first.onmessage?.({
+      data: serializeFrame("MESSAGE", { subscription: "sub-0", destination: "/user/queue/chat" }, JSON.stringify({
+        type: "CHAT_HISTORY",
+        roomId: ROOM_ID,
+        messages: [chatMessage({ id: "11111111-1111-4111-8111-000000000099", sequence: 99, content: "Stale" })],
+      })),
+      target: first,
+    });
+    assert.equal(session.chatState.historySynced, false);
+    assert.equal(session.chatState.pending?.clientMessageId, newSend.clientMessageId);
+    assert.equal(session.chatState.errorCode, null);
   });
 });

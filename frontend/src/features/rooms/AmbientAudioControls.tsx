@@ -1,5 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { AMBIENT_PRESETS, AMBIENT_VOLUME_KEY, createAmbientAudio, readAmbientVolume, type AmbientPreset, type Playback } from './ambientAudio';
+import { AMBIENT_PRESETS, createAmbientAudio, readAmbientVolume, type AmbientPreset, type Playback } from './ambientAudio';
+import { readAmbientVolumePreference, writeAmbientVolumePreference } from './roomPreferences';
+import { useRoomPreferences, type RoomPreferences } from './RoomsLayout';
 import './ambient-audio.css';
 
 const playbackLabels: Record<Playback, string> = {
@@ -7,15 +9,16 @@ const playbackLabels: Record<Playback, string> = {
 };
 
 export const AmbientAudioControls = memo(function AmbientAudioControls({ defaultPreset }: { defaultPreset: AmbientPreset }) {
+  const preferences = useRoomPreferences() as RoomPreferences | null;
   const [selection, setSelection] = useState<AmbientPreset | null>(null);
   const [playback, setPlayback] = useState<Playback>('paused');
-  const [volume, setVolume] = useState(() => {
-    try { return readAmbientVolume(localStorage.getItem(AMBIENT_VOLUME_KEY)); } catch { return 35; }
-  });
+  const [localVolume, setLocalVolume] = useState(() => readAmbientVolumePreference());
   const [muted, setMuted] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
   const engine = useRef<ReturnType<typeof createAmbientAudio> | null>(null);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const preset = selection ?? defaultPreset;
+  const volume = preferences ? preferences.ambientVolume : localVolume;
   const active = playback === 'playing' || playback === 'starting';
 
   useEffect(() => {
@@ -41,7 +44,7 @@ export const AmbientAudioControls = memo(function AmbientAudioControls({ default
       </summary>
       <section className="focus-audio__panel" aria-label="Âm thanh tự nhiên">
         <h2>Âm thanh tự nhiên</h2>
-        <p role="status">{playbackLabels[playback]}</p>
+        <p role="status">{playbackLabels[playback]}{storageWarning ? ' · Không thể lưu âm lượng cục bộ' : ''}</p>
         <label>
           Âm thanh
           <select value={selection ?? ''} onChange={(event) => setSelection((event.target.value || null) as AmbientPreset | null)}>
@@ -52,9 +55,15 @@ export const AmbientAudioControls = memo(function AmbientAudioControls({ default
         <label className="focus-audio__volume">
           <span>Âm lượng <span aria-hidden="true">{volume}%</span></span>
           <input type="range" min="0" max="100" value={volume} aria-valuetext={`${volume}%`} onChange={(event) => {
-            const value = event.target.valueAsNumber;
-            setVolume(value);
-            try { localStorage.setItem(AMBIENT_VOLUME_KEY, String(value)); } catch { /* Optional preference. */ }
+            const value = readAmbientVolume(event.target.valueAsNumber);
+            if (preferences) {
+              if (!preferences.setAmbientVolume(value)) {
+                preferences.notify('Đã đổi âm lượng cho phiên hiện tại — không thể lưu cục bộ');
+              }
+            } else {
+              setLocalVolume(value);
+              setStorageWarning(!writeAmbientVolumePreference(value));
+            }
           }} />
         </label>
         <div className="focus-audio__actions">

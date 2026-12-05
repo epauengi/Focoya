@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { getAccessToken, getSession, subscribeSession } from '../../auth/session';
 import { Link } from 'react-router';
 import { rejectPrivateRoomAccess } from './privateRoomAccess';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { createRoomPresence, type PresenceState, type PresenceStatus, type PresenceUser } from './realtime';
+import { initialChatState, type ChatState } from './roomChat';
 import { projectPresence, type PresencePresentation } from './presencePresentation';
 import './room-presence.css';
 
@@ -13,6 +14,24 @@ const TimerPresenceContext = createContext<{
 }>({ ready: false, setTimerStatus: () => {} });
 
 export const useTimerPresence = () => useContext(TimerPresenceContext);
+
+export type RoomChatContextValue = {
+  chat: ChatState;
+  selfUserId?: string;
+  sendMessage: (content: string) => { ok: boolean; clientMessageId?: string };
+  setOpen: (open: boolean) => void;
+  clearError: () => void;
+};
+
+const defaultChatState = initialChatState();
+const RoomChatContext = createContext<RoomChatContextValue>({
+  chat: defaultChatState,
+  sendMessage: () => ({ ok: false }),
+  setOpen: () => {},
+  clearError: () => {},
+});
+
+export const useRoomChat = () => useContext(RoomChatContext);
 
 const initialState: PresenceState = {
   connection: 'connecting', snapshot: null, error: '', errorCode: null,
@@ -65,12 +84,16 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   const [connection, setConnection] = useState<{ session: typeof session; presence: PresenceState; members: PresencePresentation | null }>({
     session, presence: initialState, members: null,
   });
+  const [chatConnection, setChatConnection] = useState<{ session: typeof session; chat: ChatState }>({
+    session, chat: defaultChatState,
+  });
   const [motion, setMotion] = useState(noMotion);
   const [attempt, setAttempt] = useState(0);
   const [inviteCode, setInviteCode] = useState('');
   const [submittedCode, setSubmittedCode] = useState(initialInviteCode ?? '');
   const [paused, setPaused] = useState(false);
   const controller = useRef<ReturnType<typeof createRoomPresence> | null>(null);
+  const chatOpenRef = useRef(false);
   const timerIntent = useRef<PresenceStatus | null>(null);
   const [timerControlled, setTimerControlled] = useState(false);
   const setTimerStatus = useCallback((status: PresenceStatus | null) => {
@@ -111,6 +134,10 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
       client = createRoomPresence({
         roomId, userId: session.user?.id, inviteCode: submittedCode || undefined, url: endpoint.href,
         getToken: getAccessToken,
+        onChatChange: (nextChat) => {
+          if (!active) return;
+          setChatConnection({ session, chat: nextChat });
+        },
         onChange: (next) => {
           if (!active) return;
           if (initialInviteCode && next.errorCode && ['FORBIDDEN', 'INVALID_INVITE_CODE', 'ROOM_NOT_FOUND', 'UNAUTHORIZED'].includes(next.errorCode)) rejectPrivateRoomAccess(roomId, next.errorCode);
@@ -147,6 +174,7 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
         },
       });
       controller.current = client;
+      client.setChatOpen(chatOpenRef.current);
       const saved = lastStatus.current;
       if (timerIntent.current !== null) client.setTimerStatus(timerIntent.current);
       else if (saved && saved.userId === session.user?.id) client.setStatus(saved.status);
@@ -155,6 +183,7 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
       setConnection({ session, members: null, presence: {
         connection: 'error', snapshot: null, error: 'Không thể kết nối. Kiểm tra VITE_API_BASE_URL và thử lại.', errorCode: null,
       } });
+      setChatConnection({ session, chat: defaultChatState });
     }
     return () => {
       active = false;
@@ -165,12 +194,31 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   }, [roomId, submittedCode, initialInviteCode, attempt, paused, session]);
 
   const presence = connection.session === session ? connection.presence : initialState;
+  const chat = !paused && chatConnection.session === session ? chatConnection.chat : defaultChatState;
   const members = presence.connection === 'connected' && presence.snapshot ? connection.members : null;
   const users = members?.users ?? [];
   const selfId = session.user?.id.toLowerCase();
   const self = users.find((user) => identity(user) === selfId);
   const needsCode = presence.errorCode === 'FORBIDDEN' || presence.errorCode === 'INVALID_INVITE_CODE';
   const animation = reducedMotion || !members ? noMotion : motion;
+
+  const sendMessage = useCallback((content: string) => {
+    return controller.current?.sendChatMessage(content) ?? { ok: false };
+  }, []);
+  const setChatOpen = useCallback((open: boolean) => {
+    chatOpenRef.current = open;
+    controller.current?.setChatOpen(open);
+  }, []);
+  const clearChatError = useCallback(() => {
+    controller.current?.clearChatError();
+  }, []);
+  const chatContextValue = useMemo<RoomChatContextValue>(() => ({
+    chat,
+    selfUserId: session.user?.id,
+    sendMessage,
+    setOpen: setChatOpen,
+    clearError: clearChatError,
+  }), [chat, session.user?.id, sendMessage, setChatOpen, clearChatError]);
 
   function showMembers() {
     if (panel.current) panel.current.open = true;
@@ -179,6 +227,7 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
 
   function reconnect() {
     setConnection({ session, presence: initialState, members: null });
+    setChatConnection({ session, chat: defaultChatState });
     setMotion(noMotion);
     setPaused(false);
     setAttempt((value) => value + 1);
@@ -264,13 +313,15 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   ) : null;
 
   return <TimerPresenceContext.Provider value={{ ready: Boolean(self && members), setTimerStatus }}>
-    {presence.connection === 'error' && <section className="focus-admission-error" role="alert" aria-label="Chưa được vào phòng">
-      <h1>Chưa thể vào phòng</h1><p>{presence.error || 'Kết nối chưa xác nhận quyền vào phòng.'}</p>
-      {!needsCode && <button type="button" onClick={reconnect}>Thử lại</button>}
-      <Link to="/my-rooms">Nhập lại mã · Quay về My Rooms</Link>
-      <Link to="/rooms">Chọn phòng khác</Link>
-      {presence.errorCode === 'UNAUTHORIZED' && <Link to="/login">Đăng nhập lại</Link>}
-    </section>}
-    {children(details, seats)}
+    <RoomChatContext.Provider value={chatContextValue}>
+      {presence.connection === 'error' && <section className="focus-admission-error" role="alert" aria-label="Chưa được vào phòng">
+        <h1>Chưa thể vào phòng</h1><p>{presence.error || 'Kết nối chưa xác nhận quyền vào phòng.'}</p>
+        {!needsCode && <button type="button" onClick={reconnect}>Thử lại</button>}
+        <Link to="/my-rooms">Nhập lại mã · Quay về My Rooms</Link>
+        <Link to="/rooms">Chọn phòng khác</Link>
+        {presence.errorCode === 'UNAUTHORIZED' && <Link to="/login">Đăng nhập lại</Link>}
+      </section>}
+      {children(details, seats)}
+    </RoomChatContext.Provider>
   </TimerPresenceContext.Provider>;
 }

@@ -8,11 +8,18 @@ export const AMBIENT_PRESETS = {
 export type AmbientPreset = keyof typeof AMBIENT_PRESETS;
 export type Playback = 'paused' | 'starting' | 'playing' | 'error';
 export const AMBIENT_VOLUME_KEY = 'focoya:room-audio:volume:v1';
+export const DEFAULT_AMBIENT_VOLUME = 35;
 
-export function readAmbientVolume(value: string | null) {
-  if (value === null || !value.trim()) return 35;
-  const volume = Number(value);
-  return Number.isInteger(volume) && volume >= 0 && volume <= 100 ? volume : 35;
+export function readAmbientVolume(value: unknown): number {
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value) || value < 0 || value > 100) return DEFAULT_AMBIENT_VOLUME;
+    return value === 0 ? 0 : value;
+  }
+  if (typeof value !== 'string') return DEFAULT_AMBIENT_VOLUME;
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return DEFAULT_AMBIENT_VOLUME;
+  const volume = Number(trimmed);
+  return Number.isInteger(volume) && volume >= 0 && volume <= 100 ? volume : DEFAULT_AMBIENT_VOLUME;
 }
 
 export function createAmbientAudio(
@@ -25,7 +32,7 @@ export function createAmbientAudio(
   let wantsPlayback = false;
   let playing = false;
   let disposed = false;
-  let volume = 35;
+  let volume = DEFAULT_AMBIENT_VOLUME;
   let muted = false;
 
   function setOutput() {
@@ -44,7 +51,7 @@ export function createAmbientAudio(
 
   return {
     setVolume(value: number, isMuted: boolean) {
-      volume = value;
+      volume = Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value))) : DEFAULT_AMBIENT_VOLUME;
       muted = isMuted;
       setOutput();
     },

@@ -23,7 +23,7 @@ function toDrafts(durations: PomodoroDurations): Record<PomodoroMode, string> {
 
 export function PomodoroSettings(props: {
   durations: PomodoroDurations;
-  onDurationsChange: (next: PomodoroDurations) => void;
+  onDurationsChange: (next: PomodoroDurations) => boolean | void;
   disabled?: boolean;
   onStatus?: (message: string) => void;
 }) {
@@ -31,6 +31,36 @@ export function PomodoroSettings(props: {
   const baseId = useId();
   const [drafts, setDrafts] = useState<Record<PomodoroMode, string>>(() => toDrafts(durations));
   const [errors, setErrors] = useState<Partial<Record<PomodoroMode, string>>>({});
+  const [prevDurations, setPrevDurations] = useState(durations);
+
+  if (
+    prevDurations.focus !== durations.focus ||
+    prevDurations.short !== durations.short ||
+    prevDurations.long !== durations.long
+  ) {
+    const changed = (['focus', 'short', 'long'] as const).filter(
+      (mode) => prevDurations[mode] !== durations[mode],
+    );
+    setPrevDurations(durations);
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const mode of changed) {
+        next[mode] = String(durations[mode]);
+      }
+      return next;
+    });
+    setErrors((current) => {
+      let mutated = false;
+      const next = { ...current };
+      for (const mode of changed) {
+        if (next[mode]) {
+          delete next[mode];
+          mutated = true;
+        }
+      }
+      return mutated ? next : current;
+    });
+  }
 
   const hasErrors = Object.values(errors).some(Boolean);
   const isAtDefault =
@@ -61,15 +91,22 @@ export function PomodoroSettings(props: {
       return next;
     });
     if (result.value !== durations[mode]) {
-      onDurationsChange({ ...durations, [mode]: result.value });
+      const persisted = onDurationsChange({ ...durations, [mode]: result.value });
+      if (persisted === false) {
+        onStatus?.('Đã cập nhật thời lượng cho phiên hiện tại — không thể lưu cục bộ');
+      }
     }
   }
 
   function handleReset() {
     const defaults = { ...DEFAULT_DURATIONS };
-    onDurationsChange(defaults);
+    const persisted = onDurationsChange(defaults);
     setDrafts(toDrafts(defaults));
     setErrors({});
+    if (persisted === false) {
+      onStatus?.('Đã khôi phục thời lượng mặc định (25 / 5 / 15 phút) cho phiên hiện tại — không thể lưu cục bộ');
+      return;
+    }
     onStatus?.('Đã khôi phục thời lượng mặc định (25 / 5 / 15 phút)');
   }
 
@@ -84,7 +121,7 @@ export function PomodoroSettings(props: {
 
       {disabled && (
         <p className="room-settings-truth-note" role="status">
-          Bộ hẹn giờ đang cập nhật hoặc đang chạy — tạm khóa chỉnh sửa thời lượng để tránh xung đột.
+          Đang có phiên hẹn giờ hoạt động hoặc chưa kết thúc — tạm khóa chỉnh sửa thời lượng để tránh mất dữ liệu phiên.
         </p>
       )}
 
