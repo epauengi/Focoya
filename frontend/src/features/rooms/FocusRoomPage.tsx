@@ -53,7 +53,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
   const { mode: timerMode, remaining: timerRemaining, message: completionNotice } = timer.state;
   const isRunning = timer.state.phase === 'running';
   useEffect(() => { setTimerStatus(timer.intent); }, [setTimerStatus, timer.intent]);
-  useEffect(() => { setTimerPending(timer.busy); return () => setTimerPending(false); }, [setTimerPending, timer.busy]);
+  useEffect(() => { setTimerPending(timer.busy || timer.hasUnfinished); return () => setTimerPending(false); }, [setTimerPending, timer.busy, timer.hasUnfinished]);
   const blocker = useBlocker(() => timer.hasUnfinished && getSession().status === 'authenticated');
   useEffect(() => {
     registerBeforeSignOut(async () => {
@@ -483,7 +483,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
         <div className="focus-tools">
           <div className="focus-tools__dock">
             <AmbientAudioControls key={room.id} defaultPreset={scene.preset} />
-            <RoomChat key={room.id} />
+            <RoomChat key={`chat-${room.id}`} />
             <Link
               to="/rooms"
               className="focus-tool"

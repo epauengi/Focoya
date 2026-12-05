@@ -14,6 +14,7 @@ export const AmbientAudioControls = memo(function AmbientAudioControls({ default
   const [playback, setPlayback] = useState<Playback>('paused');
   const [localVolume, setLocalVolume] = useState(() => readAmbientVolumePreference());
   const [muted, setMuted] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
   const engine = useRef<ReturnType<typeof createAmbientAudio> | null>(null);
   const disclosure = useRef<HTMLDetailsElement>(null);
   const preset = selection ?? defaultPreset;
@@ -43,7 +44,7 @@ export const AmbientAudioControls = memo(function AmbientAudioControls({ default
       </summary>
       <section className="focus-audio__panel" aria-label="Âm thanh tự nhiên">
         <h2>Âm thanh tự nhiên</h2>
-        <p role="status">{playbackLabels[playback]}</p>
+        <p role="status">{playbackLabels[playback]}{storageWarning ? ' · Không thể lưu âm lượng cục bộ' : ''}</p>
         <label>
           Âm thanh
           <select value={selection ?? ''} onChange={(event) => setSelection((event.target.value || null) as AmbientPreset | null)}>
@@ -56,10 +57,12 @@ export const AmbientAudioControls = memo(function AmbientAudioControls({ default
           <input type="range" min="0" max="100" value={volume} aria-valuetext={`${volume}%`} onChange={(event) => {
             const value = readAmbientVolume(event.target.valueAsNumber);
             if (preferences) {
-              preferences.setAmbientVolume(value);
+              if (!preferences.setAmbientVolume(value)) {
+                preferences.notify('Đã đổi âm lượng cho phiên hiện tại — không thể lưu cục bộ');
+              }
             } else {
               setLocalVolume(value);
-              writeAmbientVolumePreference(value);
+              setStorageWarning(!writeAmbientVolumePreference(value));
             }
           }} />
         </label>

@@ -6,7 +6,7 @@
 - Tùy chọn cục bộ theo trình duyệt (`localStorage` với fallback an toàn khi bị chặn/sai định dạng):
   - `focoya:room:wallpaper:v1`: mặc định `''` (Theo phòng) và chỉ chấp nhận asset đóng gói khớp `roomScene.ts`.
   - `focoya:room-audio:volume:v1`: mặc định `35`, bảo toàn giá trị `0`, dùng chung giữa `RoomSettings` và `AmbientAudioControls` mà không tự phát hay khởi tạo lại Web Audio.
-  - `focoya:pomodoro:preferences:v1`: mặc định `25/5/15` phút, `notifications: true`, `autoStart: false`; khi `timerPending` đang bật, reset cục bộ giữ nguyên `durations` và `autoStart`.
+  - `focoya:pomodoro:preferences:v1`: mặc định `25/5/15` phút, `notifications: true`, `autoStart: false`; khi `timerPending` (`timer.busy || timer.hasUnfinished`) đang bật, chỉnh sửa thời lượng/tự động chuyển phiên được khóa và reset cục bộ giữ nguyên `durations` cùng `autoStart`. Khi `localStorage` bị chặn, UI giữ tùy chọn trong phiên hiện tại và cảnh báo rõ không thể lưu cục bộ.
 - Thông báo trình duyệt: đồng bộ trạng thái quyền thực tế khi mở modal và khi focus cửa sổ; chỉ gọi `requestNotificationPermission()` khi người dùng bật công tắc từ trạng thái `default`. Tắt công tắc chỉ tắt thông báo hệ thống trình duyệt, vẫn giữ phản hồi kết quả/XP và lỗi StudySession trong phòng.
 - Mục **Tài khoản**: đọc chỉ-đọc từ `profileQuery(userId)` (`ProfileAvatar`, tên, email, giới thiệu, cấp/XP thật nếu đã tải); `<Link to="/profile">` đóng modal để luồng cảnh báo `useBlocker` hoạt động bình thường; `onSignOut` giữ modal mở nếu bị hủy bởi guard phiên học.
 - Kiểm thử: `node --test src/features/rooms/roomPreferences.test.mjs src/features/rooms/ambientAudio.test.mjs src/features/rooms/pomodoroPreferences.test.mjs`

@@ -260,6 +260,7 @@ test('resetPomodoroPreferences preserves active timer settings when requested an
       throw new Error('blocked');
     },
   };
+  assert.equal(writePomodoroPreferences(activeCurrent, throwingStorage), false);
   const failed = resetPomodoroPreferences(throwingStorage, {
     preserveActive: true,
     current: activeCurrent,
@@ -270,6 +271,19 @@ test('resetPomodoroPreferences preserves active timer settings when requested an
     notifications: true,
     autoStart: true,
   });
+
+  const readOnlyStorage = {
+    getItem(key) {
+      return store.getItem(key);
+    },
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  assert.equal(writePomodoroPreferences({ ...activeCurrent, notifications: false }, readOnlyStorage), false);
+  assert.equal(writePomodoroPreferences({ ...activeCurrent, autoStart: false }, readOnlyStorage), false);
+  assert.equal(writePomodoroPreferences({ ...activeCurrent, durations: { focus: 50, short: 5, long: 15 } }, readOnlyStorage), false);
+  assert.deepEqual(readPomodoroPreferences(readOnlyStorage), DEFAULT_POMODORO_PREFERENCES);
 });
 
 test('readPomodoroPreferences handles throwing window.localStorage probe', () => {

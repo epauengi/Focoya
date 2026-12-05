@@ -8,8 +8,10 @@ import { RoomSettings, type SettingsTab } from "./RoomSettings";
 import {
   readPomodoroPreferences,
   resetPomodoroPreferences,
+  validateDurations,
   writePomodoroPreferences,
   type PomodoroDurations,
+  type PomodoroPreferences,
 } from "./pomodoroPreferences";
 import {
   readRoomPreferences,
@@ -25,7 +27,7 @@ import { retainPrivateRoomAccessForPath } from './privateRoomAccess';
 export type RoomPreferences = {
   wallpaper: string;
   ambientVolume: number;
-  setAmbientVolume: (volume: number) => void;
+  setAmbientVolume: (volume: number) => boolean;
   displayName: string;
   notifications: boolean;
   autoStart: boolean;
@@ -58,8 +60,8 @@ export function RoomsLayout() {
   const [durations, setDurations] = useState<PomodoroDurations>(initialPrefs.durations);
   const [notifications, setNotifications] = useState<boolean>(initialPrefs.notifications);
   const [autoStart, setAutoStart] = useState<boolean>(initialPrefs.autoStart);
+  const pomodoroRef = useRef<PomodoroPreferences>(initialPrefs);
   const [timerPending, setTimerPending] = useState(false);
-  const didMountPrefs = useRef(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -70,13 +72,35 @@ export function RoomsLayout() {
   const setWallpaper = useCallback((next: string) => {
     const safe = validateWallpaper(next);
     setWallpaperState(safe);
-    writeWallpaperPreference(safe);
+    return writeWallpaperPreference(safe);
   }, []);
 
   const setAmbientVolume = useCallback((next: number) => {
     const safe = readAmbientVolume(next);
     setAmbientVolumeState(safe);
-    writeAmbientVolumePreference(safe);
+    return writeAmbientVolumePreference(safe);
+  }, []);
+
+  const updateNotifications = useCallback((next: boolean) => {
+    const updated = { ...pomodoroRef.current, notifications: next };
+    pomodoroRef.current = updated;
+    setNotifications(next);
+    return writePomodoroPreferences(updated);
+  }, []);
+
+  const updateAutoStart = useCallback((next: boolean) => {
+    const updated = { ...pomodoroRef.current, autoStart: next };
+    pomodoroRef.current = updated;
+    setAutoStart(next);
+    return writePomodoroPreferences(updated);
+  }, []);
+
+  const updateDurations = useCallback((next: PomodoroDurations) => {
+    const safe = validateDurations(next);
+    const updated = { ...pomodoroRef.current, durations: safe };
+    pomodoroRef.current = updated;
+    setDurations(safe);
+    return writePomodoroPreferences(updated);
   }, []);
 
   const resetLocalSettings = useCallback(() => {
@@ -86,15 +110,16 @@ export function RoomsLayout() {
 
     const pomodoroReset = resetPomodoroPreferences(undefined, {
       preserveActive: timerPending,
-      current: { durations, notifications, autoStart },
+      current: pomodoroRef.current,
     });
+    pomodoroRef.current = pomodoroReset.preferences;
     setNotifications(pomodoroReset.preferences.notifications);
     if (!timerPending) {
       setDurations(pomodoroReset.preferences.durations);
       setAutoStart(pomodoroReset.preferences.autoStart);
     }
     return { ok: roomReset.ok && pomodoroReset.ok, preservedActive: timerPending };
-  }, [timerPending, durations, notifications, autoStart]);
+  }, [timerPending]);
 
   const notify = useCallback((message: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -105,14 +130,6 @@ export function RoomsLayout() {
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
-
-  useEffect(() => {
-    if (!didMountPrefs.current) {
-      didMountPrefs.current = true;
-      return;
-    }
-    writePomodoroPreferences({ durations, notifications, autoStart });
-  }, [durations, notifications, autoStart]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -197,11 +214,11 @@ export function RoomsLayout() {
         ambientVolume={ambientVolume}
         onAmbientVolumeChange={setAmbientVolume}
         notifications={notifications}
-        onNotificationsChange={setNotifications}
+        onNotificationsChange={updateNotifications}
         autoStart={autoStart}
-        onAutoStartChange={setAutoStart}
+        onAutoStartChange={updateAutoStart}
         durations={durations}
-        onDurationsChange={setDurations}
+        onDurationsChange={updateDurations}
         timerPending={timerPending}
         authenticated={authenticated}
         userId={user?.id}

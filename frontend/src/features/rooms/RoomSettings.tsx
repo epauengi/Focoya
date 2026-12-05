@@ -26,15 +26,15 @@ const formatNumber = new Intl.NumberFormat('vi-VN').format;
 export function RoomSettings(props: {
   initialTab: SettingsTab;
   wallpaper: string;
-  onWallpaperChange: (src: string) => void;
+  onWallpaperChange: (src: string) => boolean | void;
   ambientVolume: number;
-  onAmbientVolumeChange: (volume: number) => void;
+  onAmbientVolumeChange: (volume: number) => boolean | void;
   notifications: boolean;
-  onNotificationsChange: (value: boolean) => void;
+  onNotificationsChange: (value: boolean) => boolean | void;
   autoStart: boolean;
-  onAutoStartChange: (value: boolean) => void;
+  onAutoStartChange: (value: boolean) => boolean | void;
   durations: PomodoroDurations;
-  onDurationsChange: (next: PomodoroDurations) => void;
+  onDurationsChange: (next: PomodoroDurations) => boolean | void;
   timerPending?: boolean;
   authenticated: boolean;
   userId?: string;
@@ -111,9 +111,14 @@ export function RoomSettings(props: {
   async function handleNotificationsToggle() {
     if (requestingPermission) return;
     const next = !notifications;
-    onNotificationsChange(next);
+    const persisted = onNotificationsChange(next);
+    const localOnlySuffix = persisted === false ? ' (chỉ áp dụng phiên hiện tại — không thể lưu cục bộ)' : '';
     if (!next) {
-      pushStatus('Đã tắt thông báo trình duyệt; kết quả phiên học trong phòng vẫn hiển thị');
+      pushStatus(
+        persisted === false
+          ? 'Đã tắt thông báo trình duyệt cho phiên hiện tại — không thể lưu cục bộ; kết quả phiên học trong phòng vẫn hiển thị'
+          : 'Đã tắt thông báo trình duyệt; kết quả phiên học trong phòng vẫn hiển thị',
+      );
       return;
     }
 
@@ -125,11 +130,11 @@ export function RoomSettings(props: {
         const nextPermission = await requestNotificationPermission();
         setNotificationPermission(nextPermission);
         if (nextPermission === 'granted') {
-          pushStatus('Đã bật thông báo trình duyệt và giữ phản hồi trong phòng');
+          pushStatus(`Đã bật thông báo trình duyệt và giữ phản hồi trong phòng${localOnlySuffix}`);
         } else if (nextPermission === 'denied') {
-          pushStatus('Quyền thông báo trình duyệt bị chặn; chỉ hiển thị phản hồi trong phòng');
+          pushStatus(`Quyền thông báo trình duyệt bị chặn; chỉ hiển thị phản hồi trong phòng${localOnlySuffix}`);
         } else {
-          pushStatus('Đã bật tùy chọn thông báo trình duyệt (chưa cấp quyền hệ thống)');
+          pushStatus(`Đã bật tùy chọn thông báo trình duyệt (chưa cấp quyền hệ thống)${localOnlySuffix}`);
         }
       } finally {
         setRequestingPermission(false);
@@ -138,16 +143,16 @@ export function RoomSettings(props: {
     }
 
     if (current === 'denied') {
-      pushStatus('Quyền thông báo trình duyệt đang bị chặn; chỉ hiển thị phản hồi trong phòng');
+      pushStatus(`Quyền thông báo trình duyệt đang bị chặn; chỉ hiển thị phản hồi trong phòng${localOnlySuffix}`);
       return;
     }
 
     if (current === 'unsupported') {
-      pushStatus('Trình duyệt không hỗ trợ thông báo hệ thống; phản hồi trong phòng vẫn hoạt động');
+      pushStatus(`Trình duyệt không hỗ trợ thông báo hệ thống; phản hồi trong phòng vẫn hoạt động${localOnlySuffix}`);
       return;
     }
 
-    pushStatus('Đã bật thông báo trình duyệt');
+    pushStatus(`Đã bật thông báo trình duyệt${localOnlySuffix}`);
   }
 
   const notificationGuidance =
@@ -219,12 +224,17 @@ export function RoomSettings(props: {
   function handleResetAllLocal() {
     const result = onResetLocalSettings();
     setNotificationPermission(getNotificationPermissionState());
+    const preserved = Boolean(result?.preservedActive || timerPending);
     if (result && result.ok === false) {
-      pushStatus('Đã đặt lại cài đặt cho phiên hiện tại (trình duyệt chặn lưu bộ nhớ cục bộ)');
+      pushStatus(
+        preserved
+          ? 'Đã đặt lại cài đặt cho phiên hiện tại (trình duyệt chặn lưu cục bộ); giữ thời lượng và tự động chuyển phiên vì phiên hẹn giờ đang hoạt động'
+          : 'Đã đặt lại cài đặt cho phiên hiện tại — trình duyệt chặn lưu bộ nhớ cục bộ',
+      );
       return;
     }
-    if (result?.preservedActive || timerPending) {
-      pushStatus('Đã đặt lại hình nền, âm lượng và thông báo; giữ thời lượng vì bộ hẹn giờ đang hoạt động');
+    if (preserved) {
+      pushStatus('Đã đặt lại hình nền, âm lượng và thông báo; giữ thời lượng và tự động chuyển phiên vì phiên hẹn giờ đang hoạt động');
       return;
     }
     pushStatus('Đã đặt lại toàn bộ tùy chọn cục bộ trên trình duyệt về mặc định');
@@ -337,8 +347,12 @@ export function RoomSettings(props: {
                       aria-pressed={selected}
                       className={`room-settings-wall-btn ${selected ? 'room-settings-wall-btn--active' : ''}`}
                       onClick={() => {
-                        onWallpaperChange(item.src);
-                        pushStatus(`Đã chuyển hình nền: ${item.name}`);
+                        const persisted = onWallpaperChange(item.src);
+                        if (persisted === false) {
+                          pushStatus(`Đã chọn hình nền (${item.name}) cho phiên hiện tại — không thể lưu cục bộ`);
+                        } else {
+                          pushStatus(`Đã chuyển hình nền: ${item.name}`);
+                        }
                       }}
                     >
                       {item.preview ? (
@@ -394,7 +408,7 @@ export function RoomSettings(props: {
                     <span className="room-settings-toggle-label">Bộ hẹn giờ tự động</span>
                     <span className="room-settings-toggle-hint">
                       {timerPending
-                        ? 'Đang tạm khóa khi bộ hẹn giờ đang xử lý.'
+                        ? 'Đang tạm khóa khi phiên hẹn giờ đang hoạt động hoặc chưa kết thúc.'
                         : 'Tự động bắt đầu phiên tiếp theo khi kết thúc phân đoạn'}
                     </span>
                   </div>
@@ -407,8 +421,16 @@ export function RoomSettings(props: {
                     onClick={() => {
                       if (timerPending) return;
                       const next = !autoStart;
-                      onAutoStartChange(next);
-                      pushStatus(next ? 'Đã bật tự động chuyển phiên' : 'Đã tắt tự động chuyển phiên');
+                      const persisted = onAutoStartChange(next);
+                      if (persisted === false) {
+                        pushStatus(
+                          next
+                            ? 'Đã bật tự động chuyển phiên cho phiên hiện tại — không thể lưu cục bộ'
+                            : 'Đã tắt tự động chuyển phiên cho phiên hiện tại — không thể lưu cục bộ',
+                        );
+                      } else {
+                        pushStatus(next ? 'Đã bật tự động chuyển phiên' : 'Đã tắt tự động chuyển phiên');
+                      }
                     }}
                     aria-label="Bật hoặc tắt tự động bắt đầu phiên kế tiếp"
                   >
@@ -442,7 +464,10 @@ export function RoomSettings(props: {
                     aria-valuetext={`${ambientVolume}%`}
                     onChange={(e) => {
                       const next = readAmbientVolume(e.target.valueAsNumber);
-                      onAmbientVolumeChange(next);
+                      const persisted = onAmbientVolumeChange(next);
+                      if (persisted === false) {
+                        pushStatus('Đã đổi âm lượng cho phiên hiện tại — không thể lưu cục bộ');
+                      }
                     }}
                     className="room-settings-range"
                   />
@@ -459,7 +484,7 @@ export function RoomSettings(props: {
                 <div className="room-settings-reset-text">
                   <h4 className="room-settings-subheading">Đặt lại tùy chọn trình duyệt</h4>
                   <p className="room-settings-field-hint">
-                    Khôi phục hình nền (Theo phòng), âm lượng nền (35%), thông báo trình duyệt và thời lượng Pomodoro mặc định trên trình duyệt này. Không thay đổi dữ liệu tài khoản hay phiên học đang chạy.
+                    Khôi phục hình nền (Theo phòng), âm lượng nền (35%), thông báo trình duyệt và cài đặt Pomodoro mặc định trên trình duyệt này. Khi đang có phiên học chưa kết thúc, thời lượng và tự động chuyển phiên được giữ nguyên để không làm gián đoạn phiên.
                   </p>
                 </div>
                 <button
@@ -563,7 +588,7 @@ export function RoomSettings(props: {
                       <dt>Giới thiệu</dt>
                       <dd>
                         {profile
-                          ? profile.bio || 'Chưa có giới thiệu.'
+                          ? profile.bio?.trim() || 'Chưa có giới thiệu.'
                           : accountQuery.isPending
                             ? 'Đang tải…'
                             : 'Chưa có dữ liệu giới thiệu.'}

@@ -127,6 +127,18 @@ test('roomPreferences reads/writes safely on missing, malformed, zero-volume, an
   assert.deepEqual(readRoomPreferences(throwingStorage), DEFAULT_ROOM_PREFERENCES);
   assert.equal(writeWallpaperPreference('/room-assets/sunset.jpg', throwingStorage), false);
   assert.equal(writeAmbientVolumePreference(80, throwingStorage), false);
+
+  const readOnlyStorage = {
+    getItem(key) {
+      return store.getItem(key);
+    },
+    setItem() {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  assert.equal(writeWallpaperPreference('/room-assets/sunset.jpg', readOnlyStorage), false);
+  assert.equal(writeAmbientVolumePreference(65, readOnlyStorage), false);
+  assert.equal(readWallpaperPreference(readOnlyStorage), '');
 });
 
 test('getDefaultStorage probe handles throwing window.localStorage getter safely', () => {

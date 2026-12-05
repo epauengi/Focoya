@@ -23,7 +23,7 @@ function toDrafts(durations: PomodoroDurations): Record<PomodoroMode, string> {
 
 export function PomodoroSettings(props: {
   durations: PomodoroDurations;
-  onDurationsChange: (next: PomodoroDurations) => void;
+  onDurationsChange: (next: PomodoroDurations) => boolean | void;
   disabled?: boolean;
   onStatus?: (message: string) => void;
 }) {
@@ -91,15 +91,22 @@ export function PomodoroSettings(props: {
       return next;
     });
     if (result.value !== durations[mode]) {
-      onDurationsChange({ ...durations, [mode]: result.value });
+      const persisted = onDurationsChange({ ...durations, [mode]: result.value });
+      if (persisted === false) {
+        onStatus?.('Đã cập nhật thời lượng cho phiên hiện tại — không thể lưu cục bộ');
+      }
     }
   }
 
   function handleReset() {
     const defaults = { ...DEFAULT_DURATIONS };
-    onDurationsChange(defaults);
+    const persisted = onDurationsChange(defaults);
     setDrafts(toDrafts(defaults));
     setErrors({});
+    if (persisted === false) {
+      onStatus?.('Đã khôi phục thời lượng mặc định (25 / 5 / 15 phút) cho phiên hiện tại — không thể lưu cục bộ');
+      return;
+    }
     onStatus?.('Đã khôi phục thời lượng mặc định (25 / 5 / 15 phút)');
   }
 
@@ -114,7 +121,7 @@ export function PomodoroSettings(props: {
 
       {disabled && (
         <p className="room-settings-truth-note" role="status">
-          Bộ hẹn giờ đang cập nhật hoặc đang chạy — tạm khóa chỉnh sửa thời lượng để tránh xung đột.
+          Đang có phiên hẹn giờ hoạt động hoặc chưa kết thúc — tạm khóa chỉnh sửa thời lượng để tránh mất dữ liệu phiên.
         </p>
       )}
 
