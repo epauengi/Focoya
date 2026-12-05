@@ -123,6 +123,12 @@ Room cards: 16px; image corners: 11px; search: 12px; room actions: 11px. Filter 
 - Guests validate a code explicitly then preview before entering. Metadata/credential remain room/user/auth-generation scoped in memory only. Refresh/direct private UUID shows protected code re-entry, not metadata or a focus session.
 - Admission errors offer retry, code re-entry, My Rooms and Explore. Seats/Pomodoro remain gated by confirmed JOIN; no autoplay ambience or optimistic attendance. Full behavior and tests: `frontend/src/features/rooms/PRIVATE-ROOMS.md`.
 
+## TSK-30 · Room Chat
+
+- Bottom-dock chat toggle opens a compact dark `#1b1e26` panel; mobile uses a fixed drawer within the viewport. Manrope, existing blue actions, `ProfileAvatar`, readable sender/time/content; plain text only.
+- One existing STOMP lifecycle. History is not unread activity; only live messages from others increment the badge. New-message control preserves scroll position while reading older messages; live announcements exclude history replay.
+- Enter sends, Shift+Enter inserts newline, IME composition never submits; Escape restores toggle focus. Pending confirmation, validation, cooldown, unavailable/reconnecting and empty states remain separate from Presence/Pomodoro errors. Draft survives rejected/uncertain send; no optimistic accepted message or automatic retry.
+
 ## TSK-29 · Room Settings
 
 - Native dark `<dialog>` modal (`Manrope`, 220px sidebar + scrolling content on desktop, horizontal tab strip at `<=640px`, >=44px targets) with Theme, Timer, Account, and Help tabs; removes fake demo stats and unsupported notification chime controls.
