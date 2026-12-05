@@ -17,6 +17,7 @@ import { PrivateRoomGate } from './PrivateRoomGate';
 import { ApiError } from '../../auth/session';
 import { RoomQueryState } from './RoomQueryState';
 import { RoomPresence, useTimerPresence } from './RoomPresence';
+import { RoomChat } from './RoomChatPanel';
 import { RoomScene } from './RoomSceneLayer';
 import { AmbientAudioControls } from './AmbientAudioControls';
 import { resolveRoomScene } from './roomScene';
@@ -482,6 +483,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
         <div className="focus-tools">
           <div className="focus-tools__dock">
             <AmbientAudioControls key={room.id} defaultPreset={scene.preset} />
+            <RoomChat key={room.id} />
             <Link
               to="/rooms"
               className="focus-tool"

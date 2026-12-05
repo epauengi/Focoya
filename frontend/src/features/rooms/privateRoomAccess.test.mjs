@@ -292,6 +292,7 @@ const profileAvatarUrl = transpileModule("../profile/ProfileAvatar.tsx", [
   [/(from\s+["'])\.\/profile(["'])/g, profileUrl],
 ]);
 const presencePresentationUrl = transpileModule("./presencePresentation.ts");
+const roomChatUrl = transpileModule("./roomChat.ts");
 
 const realtimeStubSource = `
 export function createRoomPresence(options) {
@@ -308,6 +309,7 @@ export function createRoomPresence(options) {
     },
     setStatus(s) { this.statuses.push(s); },
     setTimerStatus(s) { this.timerStatuses.push(s); },
+    setChatOpen() {},
     emit(state) { options.onChange(state); },
   };
   globalThis.__ACCESS_TEST_PRESENCE_INSTANCES__.push(controller);
@@ -325,6 +327,7 @@ const roomPresenceUrl = transpileModule("./RoomPresence.tsx", [
   [/(from\s+["'])\.\.\/profile\/ProfileAvatar(["'])/g, profileAvatarUrl],
   [/(from\s+["'])\.\/realtime(["'])/g, realtimeStubUrl],
   [/(from\s+["'])\.\/presencePresentation(["'])/g, presencePresentationUrl],
+  [/(from\s+["'])\.\/roomChat(["'])/g, roomChatUrl],
 ]);
 
 // Spy RoomPresence module for FocusRoomPage integration test to capture initialInviteCode without running FocusRoomExperience effects.
@@ -408,6 +411,7 @@ const focusRoomPageUrl = transpileModule("./FocusRoomPage.tsx", [
   [/(from\s+["'])\.\/RoomPresence(["'])/g, roomPresenceSpyUrl],
   [/(from\s+["'])\.\/RoomSceneLayer(["'])/g, roomSceneLayerStubUrl],
   [/(from\s+["'])\.\/AmbientAudioControls(["'])/g, ambientAudioStubUrl],
+  [/(from\s+["'])\.\/RoomChatPanel(["'])/g, stubSimpleSource('export function RoomChat() { return null; }')],
   [/(from\s+["'])\.\/roomScene(["'])/g, roomSceneStubUrl],
 ]);
 

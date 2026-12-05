@@ -33,12 +33,22 @@ CONNECTED → subscribe hai user queues → JOIN ACK → subscribe room topic �
 
 LEAVE chờ ACK rồi unsubscribe/deactivate; timeout 10 giây đóng cưỡng bức. Disconnect mạng dựa vào heartbeat backend. Đóng trang đột ngột không bảo đảm gửi LEAVE; backend cleanup socket.
 
+## TSK-30 · Room Chat
+
+- Dùng chung duy nhất kết nối STOMP của `realtime.ts`; không mở kết nối thứ hai và không đẩy lệnh chat vào hàng đợi ACK FIFO của presence.
+- Sau khi resync JOIN xác nhận vào phòng (`ready`), client subscribe `/topic/rooms/{roomId}/chat` (cùng `/user/queue/chat` đã subscribe khi CONNECT) rồi gửi `/app/rooms/{roomId}/chat/history` (`{}`) để đồng bộ tối đa 50 tin nhắn gần nhất.
+- Gửi tin nhắn qua `/app/rooms/{roomId}/chat/send` với `{ clientMessageId, content }` (tối đa 200 Unicode codepoint sau trim, cho phép xuống dòng LF, từ chối ký tự điều khiển khác và unpaired surrogate). Mỗi lần chỉ giữ một `pending`; bản nháp được giữ nguyên cho tới khi server xác nhận đúng `clientMessageId`. Timeout 10 giây hoặc rớt mạng chuyển sang thông báo an toàn, không tự gửi lại; `CHAT_RATE_LIMITED` áp dụng cooldown `retryAfter` (0–10 giây).
+- Lỗi `CHAT_ERROR` hoặc payload chat lỗi chỉ ảnh hưởng `ChatState` qua `useRoomChat()`, không làm ngắt presence, Pomodoro hay âm thanh. Trạng thái chat được xóa sạch khi đổi phòng, đổi tài khoản, ngắt kết nối hoặc reconnect (tải lại lịch sử sau resync).
+- `RoomChat` đóng mặc định trong thanh công cụ dưới cùng, tái sử dụng `ProfileAvatar`, chỉ đếm unread cho tin nhắn mới của người khác sau khi đồng bộ lịch sử khi drawer đang đóng, hỗ trợ IME `Enter`/`Shift+Enter`, `Escape` trả focus và `aria-live` chỉ đọc tin nhắn mới.
+
 ## Kiểm thử
 
 Trong `frontend`:
 
 ```sh
 npm run test:realtime
+node --experimental-strip-types --test src/features/rooms/roomChat.test.mjs
+```
 node --experimental-strip-types src/auth/session.test.mjs
 npm run test:rooms
 node --test src/features/rooms/roomQueries.test.mjs src/features/rooms/RoomPreviewPage.test.mjs
