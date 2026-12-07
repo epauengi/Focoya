@@ -18,6 +18,7 @@ export function RoomPreviewPage() {
     {(!guest && (result.isPending || result.isError)) || !room ? <RoomQueryState pending={result.isPending} error={result.error} retry={() => { void result.refetch(); }} /> : <div className="rooms-preview">
       <div className="rooms-scene">
         {failedImage === room.image ? <p className="rooms-scene-fallback" role="status">Không tải được ảnh không gian. Bạn vẫn có thể vào phòng.</p> : <img key={room.image} src={room.image} alt={`Không gian ${room.name}`} width="960" height="800" decoding="async" fetchPriority="high" onError={() => setFailedImage(room.image)} />}
+        <div className="rooms-scene-sheen" aria-hidden="true" />
         <span className="rooms-tag">{room.theme}</span>
       </div>
       <section className="rooms-preview-info" aria-labelledby="preview-title">
@@ -29,6 +30,12 @@ export function RoomPreviewPage() {
           <div><dt>Tối đa</dt><dd>{room.maxSlots}<span className="rooms-sr-only"> người</span></dd></div>
           <div><dt>Chỗ trống gần nhất</dt><dd>{Math.max(0, room.maxSlots - room.online)}</dd></div>
         </dl>
+        <div className="rooms-occupancy" aria-hidden="true">
+          <div
+            className="rooms-occupancy-fill"
+            style={{ width: `${Math.min(100, Math.round((room.online / room.maxSlots) * 100))}%` }}
+          />
+        </div>
         <p className="rooms-demo-note" id="room-presence-note">Số online là lần ghi nhận từ máy chủ, không giữ chỗ. Kết nối realtime xác nhận quyền vào phòng và số người thực tế; phòng có thể đầy trước khi bạn vào.</p>
         {!guest && room.inviteCode && <InviteCodeShare inviteCode={room.inviteCode} />}
         <div className="rooms-join">

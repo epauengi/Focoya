@@ -115,13 +115,13 @@ export function PomodoroSettings(props: {
       <div className="room-settings-panel-header">
         <h3 className="room-settings-title">Bộ hẹn giờ Pomodoro</h3>
         <p className="room-settings-desc">
-          Điều chỉnh thời lượng các phiên tập trung và nghỉ ngơi theo phút.
+          Chỉnh thời lượng học và nghỉ theo phút.
         </p>
       </div>
 
       {disabled && (
         <p className="room-settings-truth-note" role="status">
-          Đang có phiên hẹn giờ hoạt động hoặc chưa kết thúc — tạm khóa chỉnh sửa thời lượng để tránh mất dữ liệu phiên.
+          Kết thúc phiên hiện tại để thay đổi thời lượng.
         </p>
       )}
 
@@ -171,7 +171,7 @@ export function PomodoroSettings(props: {
 
       <div className="room-settings-timer-actions">
         <span className="room-settings-field-hint">
-          Tùy chọn được lưu cục bộ trên trình duyệt này.
+          Tự động lưu trên trình duyệt này.
         </span>
         <button
           type="button"

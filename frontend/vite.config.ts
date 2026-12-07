@@ -25,6 +25,7 @@ export default defineConfig({
           "vendor-three": ["three"],
           "vendor-gsap": ["gsap", "@gsap/react"],
           "vendor-lenis": ["lenis"],
+          "vendor-motion": ["motion"],
         },
       },
     },

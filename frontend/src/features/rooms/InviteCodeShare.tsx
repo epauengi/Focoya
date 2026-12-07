@@ -83,26 +83,36 @@ export function InviteCodeShare({
         />
         <button
           type="button"
-          className="prooms-secondary prooms-button-sm"
+          className={`prooms-secondary prooms-button-sm prooms-copy-btn${copyState === "copied" ? " prooms-copy-btn--copied" : ""}`}
           onClick={() => {
             void handleCopy();
           }}
         >
-          {copyState === "copied" ? "Đã sao chép" : "Sao chép mã"}
+          {copyState === "copied" ? (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          ) : (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+            </svg>
+          )}
+          <span>{copyState === "copied" ? "Đã sao chép" : "Sao chép mã"}</span>
         </button>
       </div>
       {copyState === "copied" && (
         <p className="prooms-share-feedback" role="status">
-          Đã sao chép mã mời vào bộ nhớ tạm.
+          Đã sao chép mã mời.
         </p>
       )}
       {copyState === "fallback" && (
         <p className="prooms-share-feedback prooms-share-feedback--fallback" role="status">
-          Không thể tự sao chép. Hãy chọn ô mã mời phía trên và nhấn Ctrl+C để sao chép.
+          Hãy chọn ô mã và nhấn Ctrl+C để sao chép.
         </p>
       )}
       <p id={hintId} className="prooms-privacy-hint">
-        Chỉ chia sẻ mã mời với người bạn tin tưởng — bất kỳ ai có mã đều có thể vào phòng riêng này.
+        Bất kỳ ai có mã này đều có thể vào phòng.
       </p>
     </div>
   );

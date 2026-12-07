@@ -51,7 +51,7 @@ function OwnedRoomCard({ room }: { room: Room }) {
 
         <dl className="prooms-card-stats">
           <div>
-            <dt>Online (lần tải gần nhất)</dt>
+            <dt>Đang học</dt>
             <dd>{room.online}</dd>
           </div>
           <div>
@@ -104,10 +104,9 @@ export function MyRoomsPage() {
     >
       <header className="prooms-header">
         <div>
-          <h1 id="my-rooms-title">Phòng của tôi</h1>
+          <h1 id="my-rooms-title" className="rooms-display-title">Phòng của tôi</h1>
           <p>
-            Tạo phòng học riêng tư bằng mã mời, tham gia phòng của bạn bè hoặc mở lại các phòng bạn
-            đã tạo. Mỗi tài khoản tạo tối đa {MAX_OWNED_ROOMS} phòng riêng.
+            Tạo không gian riêng cho nhóm bạn hoặc nhập mã mời để tham gia.
           </p>
         </div>
 
@@ -133,13 +132,13 @@ export function MyRoomsPage() {
 
       {limitReached && !showCreateForm && (
         <p id="my-rooms-limit-note" className="prooms-limit-note" role="status">
-          Bạn đã tạo đủ {MAX_OWNED_ROOMS}/{MAX_OWNED_ROOMS} phòng riêng. Bạn có thể chia sẻ mã mời
-          của các phòng bên dưới hoặc tham gia phòng khác bằng mã mời.
+          Bạn đã tạo đủ {MAX_OWNED_ROOMS}/{MAX_OWNED_ROOMS} phòng riêng. Chia sẻ mã mời bên dưới hoặc
+          tham gia phòng khác bằng mã.
         </p>
       )}
 
       {showCreateForm && (
-        <section className="prooms-panel" aria-label="Biểu mẫu tạo phòng riêng">
+        <section className="prooms-panel prooms-panel--reveal" aria-label="Biểu mẫu tạo phòng riêng">
           <CreatePrivateRoomForm
             key={userId ?? "anon"}
             userId={userId}
@@ -159,9 +158,6 @@ export function MyRoomsPage() {
         <div className="prooms-section-head">
           <div>
             <h2 id="owned-rooms-heading">Phòng riêng bạn đã tạo</h2>
-            <p>
-              Số lượng online hiển thị theo dữ liệu máy chủ ở lần tải gần nhất.
-            </p>
           </div>
           {ownedKnown && (
             <span className="prooms-count">
@@ -199,8 +195,7 @@ export function MyRoomsPage() {
           <section className="rooms-empty" aria-labelledby="owned-empty-title">
             <h3 id="owned-empty-title">Bạn chưa tạo phòng riêng nào</h3>
             <p>
-              Tạo tối đa {MAX_OWNED_ROOMS} phòng riêng để học cùng nhóm bạn qua mã mời, hoặc nhập mã
-              mời ở trên để tham gia phòng khác.
+              Tạo phòng riêng để học cùng nhóm bạn, hoặc nhập mã mời ở trên.
             </p>
             {!showCreateForm && (
               <button type="button" className="rooms-button" onClick={openCreateForm}>
@@ -218,9 +213,9 @@ export function MyRoomsPage() {
       </section>
 
       <section className="prooms-explore-strip" aria-label="Phòng học công khai">
-        <p>Muốn tham gia các không gian học tập mở dành cho cộng đồng?</p>
+        <p>Muốn học cùng cộng đồng?</p>
         <Link className="prooms-secondary prooms-button-sm" to="/rooms">
-          Khám phá phòng công khai
+          Khám phá phòng học
         </Link>
       </section>
     </main>

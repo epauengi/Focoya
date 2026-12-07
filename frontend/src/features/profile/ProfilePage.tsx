@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useBlocker } from "react-router";
+import { motion } from "motion/react";
+import { Award, Clock, Flame, Pencil, Trophy } from "lucide-react";
 import { ApiError, getSession, getSessionGeneration, subscribeSession } from "@/auth/session";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { avatarChoices, profileUpdate, validateProfile, xpProgress, type ProfileUpdate, type UserProfile } from "./profile";
@@ -11,6 +13,35 @@ const formatNumber = new Intl.NumberFormat("vi-VN").format;
 
 function StudyProgress({ profile }: { profile: UserProfile }) {
   const { xpIntoLevel, xpRequiredForLevel, progress, remainingXp } = xpProgress(profile.totalXp, profile.level);
+  const clampedRatio = Math.min(1, Math.max(0, progress / 100));
+
+  const stats = [
+    {
+      label: "Chuỗi hiện tại",
+      value: `${formatNumber(profile.currentStreak)} ngày`,
+      icon: Flame,
+      tone: "warm",
+    },
+    {
+      label: "Chuỗi dài nhất",
+      value: `${formatNumber(profile.longestStreak)} ngày`,
+      icon: Trophy,
+      tone: "blue",
+    },
+    {
+      label: "Tổng thời gian học",
+      value: `${formatNumber(profile.totalStudyHours)} giờ`,
+      icon: Clock,
+      tone: "indigo",
+    },
+    {
+      label: "Huy hiệu đã mở khóa",
+      value: formatNumber(profile.badgesCount),
+      icon: Award,
+      tone: "mint",
+    },
+  ] as const;
+
   return (
     <section className="profile-panel profile-study" aria-labelledby="profile-study-title">
       <h2 id="profile-study-title">Tiến độ học tập</h2>
@@ -19,26 +50,46 @@ function StudyProgress({ profile }: { profile: UserProfile }) {
           <h3>Cấp {formatNumber(profile.level)}</h3>
           <p><strong>{formatNumber(profile.totalXp)} XP</strong> tích lũy</p>
         </div>
-        <progress aria-label="Tiến độ lên cấp tiếp theo" value={progress} max={100} />
+        <div
+          className="profile-xp-bar"
+          role="progressbar"
+          aria-label="Tiến độ lên cấp tiếp theo"
+          aria-valuenow={Math.round(progress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <motion.div
+            className="profile-xp-fill"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: clampedRatio }}
+            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+          />
+        </div>
         <div className="profile-xp-line profile-muted">
           <span>{formatNumber(Math.max(0, xpIntoLevel))} / {formatNumber(xpRequiredForLevel)} XP</span>
           <span>Còn {formatNumber(remainingXp)} XP lên cấp {formatNumber(profile.level + 1)}</span>
         </div>
       </div>
-      <h3 className="profile-stats-title">Thống kê học tập</h3>
-      <dl className="profile-stats">
-        <div><dt>Chuỗi hiện tại</dt><dd>{formatNumber(profile.currentStreak)} ngày</dd></div>
-        <div><dt>Chuỗi dài nhất</dt><dd>{formatNumber(profile.longestStreak)} ngày</dd></div>
-        <div><dt>Tổng thời gian học</dt><dd>{formatNumber(profile.totalStudyHours)} giờ</dd></div>
-        <div><dt>Huy hiệu đã mở khóa</dt><dd>{formatNumber(profile.badgesCount)}</dd></div>
+      <h3 className="profile-stats-title">Tổng quan</h3>
+      <dl className="profile-stats-grid">
+        {stats.map(({ label, value, icon: Icon, tone }) => (
+          <div key={label} className="profile-stat-card">
+            <span className={`profile-stat-icon profile-stat-icon--${tone}`} aria-hidden="true">
+              <Icon size={16} strokeWidth={2} />
+            </span>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );
 }
 
-function EditProfileForm({ profile, generation, onClose }: {
+function EditProfileForm({ profile, generation, onDraftChange, onClose }: {
   profile: UserProfile;
   generation: number;
+  onDraftChange: (draft: ProfileUpdate) => void;
   onClose: (saved?: boolean) => void;
 }) {
   const [initial] = useState(() => profileUpdate(profile));
@@ -58,6 +109,9 @@ function EditProfileForm({ profile, generation, onClose }: {
   );
 
   useEffect(() => { nameRef.current?.focus(); }, []);
+  useEffect(() => {
+    onDraftChange(draft);
+  }, [draft, onDraftChange]);
   useEffect(() => {
     if (blocker.state !== "blocked") return;
     if (!saving.current && window.confirm("Bỏ các thay đổi chưa lưu?")) blocker.proceed();
@@ -133,7 +187,7 @@ function EditProfileForm({ profile, generation, onClose }: {
           }}>Hủy</button>
         </div>
       </fieldset>
-      <p className="profile-muted" role="status">{mutation.isPending ? "Đang lưu thay đổi…" : ""}</p>
+      <p className="profile-muted" role="status">{mutation.isPending ? "Đang lưu…" : ""}</p>
       {mutation.isError && <p className="profile-error" role="alert">
         Không thể lưu hồ sơ. {mutation.error instanceof ApiError && mutation.error.status === 400
           ? "Kiểm tra lại thông tin rồi thử lại." : "Vui lòng thử lại."}
@@ -145,38 +199,51 @@ function EditProfileForm({ profile, generation, onClose }: {
 function ProfileOverview({ profile, generation }: { profile: UserProfile; generation: number }) {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [previewDraft, setPreviewDraft] = useState<ProfileUpdate | null>(null);
   const restoreFocus = useRef(false);
+  const liveAvatarKey = editing && previewDraft ? previewDraft.avatarKey : profile.avatarKey;
+  const liveDisplayName = editing && previewDraft ? (previewDraft.displayName.trim() || profile.displayName) : profile.displayName;
+
   return (
     <section className="profile-panel profile-overview" aria-labelledby="profile-overview-title">
       <div className="profile-cover" aria-hidden="true" />
       <div className="profile-identity">
-        <ProfileAvatar className="profile-portrait" avatarKey={profile.avatarKey} displayName={profile.displayName} />
+        <ProfileAvatar className="profile-portrait" avatarKey={liveAvatarKey} displayName={liveDisplayName} />
         <div className="profile-identity-line">
           <div>
-            <h2 id="profile-overview-title">{profile.displayName}</h2>
+            <h2 id="profile-overview-title">{liveDisplayName}</h2>
             <p className="profile-muted">{profile.email}</p>
           </div>
           <span className="profile-level">Cấp {formatNumber(profile.level)}</span>
         </div>
         <div className="profile-bio">
           <h3>Giới thiệu</h3>
-          <p className="profile-muted">{profile.bio?.trim() || "Chưa có giới thiệu. Hãy thêm vài dòng về bạn."}</p>
+          <p className="profile-muted">{profile.bio?.trim() || "Chưa có giới thiệu."}</p>
         </div>
         {editing ? (
-          <EditProfileForm profile={profile} generation={generation} onClose={(updated) => {
-            restoreFocus.current = true;
-            setSaved(Boolean(updated));
-            setEditing(false);
-          }} />
+          <EditProfileForm
+            profile={profile}
+            generation={generation}
+            onDraftChange={setPreviewDraft}
+            onClose={(updated) => {
+              restoreFocus.current = true;
+              setPreviewDraft(null);
+              setSaved(Boolean(updated));
+              setEditing(false);
+            }}
+          />
         ) : (
           <button className="rooms-button" type="button" ref={(button) => {
             if (button && restoreFocus.current) {
               restoreFocus.current = false;
               button.focus();
             }
-          }} onClick={() => { setSaved(false); setEditing(true); }}>Chỉnh sửa hồ sơ</button>
+          }} onClick={() => { setSaved(false); setEditing(true); }}>
+            <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+            <span>Chỉnh sửa hồ sơ</span>
+          </button>
         )}
-        <p className="profile-success" role="status">{saved ? "Đã lưu thay đổi hồ sơ." : ""}</p>
+        <p className="profile-success" role="status">{saved ? "Đã lưu hồ sơ." : ""}</p>
       </div>
     </section>
   );
@@ -189,7 +256,10 @@ export function ProfilePage() {
   return (
     <main className="rooms-container profile-page" id="room-main" tabIndex={-1} aria-labelledby="profile-title" aria-busy={result.isPending}>
       <header className="rooms-intro">
-        <div><h1 id="profile-title">Hồ sơ của tôi</h1><p>Thông tin cá nhân và tiến độ học tập của bạn.</p></div>
+        <div>
+          <h1 id="profile-title" className="rooms-display-title">Hồ sơ của tôi</h1>
+          <p>Quản lý thông tin cá nhân và theo dõi tiến độ học tập.</p>
+        </div>
       </header>
       {result.data ? (
         <div className="profile-grid">

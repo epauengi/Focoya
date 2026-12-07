@@ -387,13 +387,13 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
         phase = 'uncertain';
         const warning = toErrorMessage(
           error,
-          'Chưa xác nhận được kết quả phiên học với máy chủ. Không tự thử lại; hãy bỏ qua hoặc rời phòng nếu muốn tiếp tục.'
+          'Chưa lưu được kết quả phiên học. Bạn có thể bỏ qua hoặc rời phòng.'
         );
         message = warning;
         emit();
         if (options.fromCompletion) {
           sendNotifications(
-            'Hết giờ tập trung nhưng chưa xác nhận được với máy chủ. Không tự thử lại.',
+            'Hết giờ tập trung nhưng chưa lưu được kết quả.',
             'Hết giờ tập trung!'
           );
         }
@@ -401,11 +401,11 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
       }
 
       phase = 'paused';
-      const errMsg = toErrorMessage(error, 'Không thể kết thúc phiên tập trung. Vui lòng thử lại.');
+      const errMsg = toErrorMessage(error, 'Chưa thể kết thúc phiên học. Vui lòng thử lại.');
       message = errMsg;
       emit();
       if (options.fromCompletion) {
-        sendNotifications('Hết giờ tập trung nhưng không thể gửi kết quả. Hãy thử kết thúc lại.', 'Hết giờ tập trung!');
+        sendNotifications('Hết giờ tập trung nhưng chưa lưu được kết quả. Hãy thử kết thúc lại.', 'Hết giờ tập trung!');
       }
       return false;
     }
@@ -431,8 +431,8 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
     const isCompleted = finished.status === 'COMPLETED';
     const minutes = finished.durationMinutes ?? 0;
     const inAppMsg = isCompleted
-      ? `Hoàn thành phiên tập trung! +${finished.xpEarned} XP (${minutes} phút).`
-      : `Phiên tập trung đã kết thúc (${minutes} phút, +0 XP — dưới 5 phút chưa được tính XP).`;
+      ? `Hoàn thành ${minutes} phút (+${finished.xpEarned} XP).`
+      : `Đã kết thúc (${minutes} phút, +0 XP — cần ít nhất 5 phút để nhận XP).`;
     const browserMsg = isCompleted
       ? `Hoàn thành phiên tập trung! +${finished.xpEarned} XP.`
       : 'Hết giờ tập trung!';
@@ -481,7 +481,7 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
       remainingMs = focusSec * 1000;
       remaining = focusSec;
       if (!presenceReady) {
-        message = 'Đã chuyển sang Tập trung. Cần kết nối phòng học để tự động bắt đầu.';
+        message = 'Đã chuyển sang Tập trung. Đang chờ kết nối phòng để bắt đầu.';
         emit();
         return;
       }
@@ -516,7 +516,7 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
     }
 
     if (!presenceReady) {
-      message = 'Cần kết nối phòng học trước khi bắt đầu phiên tập trung.';
+      message = 'Đang kết nối vào phòng, vui lòng đợi một chút.';
       emit();
       return false;
     }
@@ -558,7 +558,7 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
       remaining = Math.ceil(remainingMs / 1000);
       message = toErrorMessage(
         error,
-        'Không thể bắt đầu phiên tập trung vì đang có phiên khác hoặc trình duyệt không hỗ trợ khóa phiên.'
+        'Đang có phiên học mở ở tab khác.'
       );
       emit();
       return false;
@@ -591,7 +591,7 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
         phase = 'uncertain';
         message = toErrorMessage(
           error,
-          'Không rõ phiên tập trung đã bắt đầu trên máy chủ chưa. Không tự thử lại; hãy bỏ qua hoặc rời phòng nếu muốn đặt lại.'
+          'Chưa xác nhận được phiên học đã bắt đầu. Hãy bỏ qua hoặc rời phòng để đặt lại.'
         );
         emit();
         return false;

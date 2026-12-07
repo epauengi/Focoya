@@ -62,9 +62,26 @@
 
 .prooms-panel {
   border: 1px solid var(--rooms-line);
-  border-radius: 16px;
-  background: #ffffffd6;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(21, 27, 41, 0.05);
   padding: clamp(20px, 3vw, 28px);
+}
+
+.prooms-panel--reveal {
+  animation: prooms-reveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes prooms-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .prooms-panel + .prooms-panel,
@@ -152,14 +169,28 @@
 }
 
 .prooms-join-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
+  display: block;
 }
 
-.prooms-join-row .prooms-field {
-  flex: 1 1 240px;
+.prooms-join-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.prooms-join-control .prooms-input {
+  flex: 1 1 220px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.prooms-join-control .prooms-input::placeholder {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
 }
 
 .prooms-join-actions {
@@ -200,13 +231,21 @@
   min-width: 0;
   min-height: 46px;
   padding: 10px 13px;
-  border: 1px solid #7987a5;
+  border: 1px solid #c4cfe3;
   border-radius: 12px;
   background: #ffffff;
   color: var(--rooms-ink);
   font: inherit;
-  font-size: 16px;
+  font-size: 14px;
   caret-color: var(--rooms-blue);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.prooms-input:focus,
+.prooms-select:focus,
+.prooms-textarea:focus {
+  border-color: var(--rooms-blue);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.1);
 }
 
 .prooms-input--tabular {
@@ -314,6 +353,7 @@
 }
 
 .prooms-image-option {
+  position: relative;
   display: grid;
   gap: 6px;
   padding: 6px;
@@ -322,6 +362,18 @@
   background: #ffffffd6;
   cursor: pointer;
   transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.prooms-image-option:has(input:checked)::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--rooms-blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.35);
 }
 
 .prooms-image-option:hover {
@@ -384,14 +436,20 @@
   min-width: 0;
   min-height: 44px;
   padding: 9px 12px;
-  border: 1px solid #96a5c4;
+  border: 1px dashed #9bb0d4;
   border-radius: 10px;
-  background: #f8faff;
+  background: #f5f8ff;
   color: var(--rooms-ink);
   font-size: 14px;
   font-weight: 750;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   font-variant-numeric: tabular-nums;
+}
+
+.prooms-copy-btn--copied {
+  background: #ecfdf5 !important;
+  border-color: #6ee7b7 !important;
+  color: #065f46 !important;
 }
 
 .prooms-share-feedback {
@@ -424,14 +482,17 @@
   min-width: 0;
   padding: 14px;
   border: 1px solid var(--rooms-line);
-  border-radius: 16px;
-  background: #ffffffc9;
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px rgba(21, 27, 41, 0.05);
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .prooms-card:hover {
   transform: translateY(-2px);
-  background: #ffffffeb;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 32px rgba(21, 27, 41, 0.08);
 }
 
 .prooms-card-thumb {
@@ -584,13 +645,13 @@
   justify-self: start;
 }
 
-.prooms-access .prooms-join-row {
+.prooms-access .prooms-join-control {
   flex-direction: column;
   align-items: stretch;
-  gap: 14px;
+  gap: 12px;
 }
 
-.prooms-access .prooms-join-row .prooms-field {
+.prooms-access .prooms-join-control .prooms-input {
   flex: none;
 }
 
@@ -618,6 +679,17 @@
 }
 
 @media (max-width: 640px) {
+  .prooms-input,
+  .prooms-select,
+  .prooms-textarea {
+    font-size: 16px;
+  }
+
+  .prooms-join-control .prooms-join-actions,
+  .prooms-join-control .prooms-join-actions .rooms-button {
+    width: 100%;
+  }
+
   .prooms-header h1 {
     font-size: 34px;
   }
