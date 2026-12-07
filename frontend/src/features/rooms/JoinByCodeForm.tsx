@@ -118,7 +118,7 @@ export function JoinByCodeForm({
         <div className="prooms-panel-head">
           <div>
             <h2 id={internalHeadingId}>Tham gia phòng bằng mã mời</h2>
-            <p>Nhập mã mời nhận từ chủ phòng để xem trước và vào phòng riêng.</p>
+            <p>Nhập mã 6 ký tự từ chủ phòng để vào học cùng nhau.</p>
           </div>
         </div>
       )}
@@ -129,47 +129,48 @@ export function JoinByCodeForm({
             <label className="prooms-label" htmlFor={inputId}>
               Mã mời
             </label>
-            <input
-              id={inputId}
-              ref={inputRef}
-              className="prooms-input"
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={12}
-              placeholder="Ví dụ: AB12CD"
-              value={code}
-              aria-invalid={Boolean(fieldError)}
-              aria-describedby={describedBy}
-              onChange={(event) => {
-                setCode(event.target.value);
-                if (fieldError) setFieldError("");
-                if (serverError) setServerError("");
-              }}
-            />
+            <div className="prooms-join-control">
+              <input
+                id={inputId}
+                ref={inputRef}
+                className="prooms-input"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={12}
+                placeholder="Ví dụ: AB12CD"
+                value={code}
+                aria-invalid={Boolean(fieldError)}
+                aria-describedby={describedBy}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                  if (fieldError) setFieldError("");
+                  if (serverError) setServerError("");
+                }}
+              />
+              <div className="prooms-join-actions">
+                <button className="rooms-button" type="submit">
+                  {pending ? "Đang kiểm tra…" : "Tham gia"}
+                </button>
+                {onCancel && (
+                  <button
+                    className="prooms-secondary"
+                    type="button"
+                    disabled={pending}
+                    onClick={onCancel}
+                  >
+                    Hủy
+                  </button>
+                )}
+              </div>
+            </div>
             <p id={hintId} className="prooms-hint">
-              Gồm 6 ký tự chữ A–Z hoặc số 0–9; chuẩn hóa khi bấm Tham gia.
+              Mã gồm 6 ký tự chữ và số.
             </p>
             {fieldError && (
               <p id={errorId} className="prooms-error" role="alert">
                 {fieldError}
               </p>
-            )}
-          </div>
-
-          <div className="prooms-join-actions">
-            <button className="rooms-button" type="submit">
-              {pending ? "Đang kiểm tra…" : "Tham gia"}
-            </button>
-            {onCancel && (
-              <button
-                className="prooms-secondary"
-                type="button"
-                disabled={pending}
-                onClick={onCancel}
-              >
-                Hủy
-              </button>
             )}
           </div>
         </div>

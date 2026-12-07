@@ -8,6 +8,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowDown, MessageCircle, Send, X } from 'lucide-react';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { useRoomChat } from './RoomPresence';
 import {
@@ -48,21 +50,7 @@ class ChatErrorBoundary extends Component<{ children: ReactNode }, { hasError: b
 }
 
 function ChatIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-  );
+  return <MessageCircle size={20} strokeWidth={1.85} aria-hidden="true" />;
 }
 
 const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
@@ -265,160 +253,166 @@ function RoomChatInner() {
         )}
       </button>
 
-      {isOpen && (
-        <section
-          id={panelId}
-          className="focus-chat__panel"
-          aria-label="Trò chuyện trong phòng"
-        >
-          <header className="focus-chat__header">
-            <div className="focus-chat__title-group">
-              <h2 className="focus-chat__title">Trò chuyện</h2>
-              <span className="focus-chat__status" data-ready={chat.ready}>
-                {chat.ready
-                  ? chat.historySynced
-                    ? 'Đã kết nối'
-                    : 'Đang tải lịch sử…'
-                  : chat.historySynced
-                    ? 'Tạm không khả dụng'
-                    : 'Chờ kết nối phòng'}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="focus-chat__close"
-              aria-label="Đóng trò chuyện"
-              onClick={closeDrawer}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </header>
-
-          {activeError && (
-            <p className="focus-chat__error" role="alert">
-              {activeError}
-            </p>
-          )}
-
-          <div className="focus-chat__body">
-            {chat.messages.length === 0 ? (
-              <p className="focus-chat__empty">
-                {chat.historySynced
-                  ? chat.ready
-                    ? 'Chưa có tin nhắn nào. Hãy gửi lời chào!'
-                    : 'Trò chuyện tạm thời không khả dụng.'
-                  : 'Đang đồng bộ tin nhắn…'}
-              </p>
-            ) : (
-              <ul
-                ref={listRef}
-                className="focus-chat__list"
-                aria-label="Tin nhắn phòng"
-                onScroll={(event) => {
-                  const near = isNearBottom(event.currentTarget);
-                  nearBottomRef.current = near;
-                  if (near) setHasNewBelow(false);
-                }}
-              >
-                {chat.messages.map((msg) => {
-                  const isSelf =
-                    Boolean(selfUserId) &&
-                    msg.senderId.toLowerCase() === selfUserId!.toLowerCase();
-                  return (
-                    <li key={msg.id} className="focus-chat__item" data-self={isSelf}>
-                      <ProfileAvatar
-                        className="focus-chat__avatar"
-                        avatarKey={msg.avatarKey}
-                        displayName={msg.displayName}
-                      />
-                      <div className="focus-chat__bubble">
-                        <div className="focus-chat__meta">
-                          <span className="focus-chat__author">
-                            {isSelf ? `Bạn · ${msg.displayName}` : msg.displayName}
-                          </span>
-                          <time className="focus-chat__time" dateTime={msg.sentAt}>
-                            {formatSentTime(msg.sentAt)}
-                          </time>
-                        </div>
-                        <p className="focus-chat__content">{msg.content}</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-
-            {hasNewBelow && (
-              <button type="button" className="focus-chat__jump" onClick={jumpToLatest}>
-                Tin nhắn mới
-              </button>
-            )}
-          </div>
-
-          <form
-            className="focus-chat__composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              handleSubmit();
-            }}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.section
+            key="chat-panel"
+            id={panelId}
+            className="focus-chat__panel"
+            aria-label="Trò chuyện trong phòng"
+            initial={{ opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
           >
-            <label htmlFor={inputId} className="focus-sr-only">
-              Nội dung tin nhắn
-            </label>
-            <div className="focus-chat__input-row">
-              <textarea
-                ref={inputRef}
-                id={inputId}
-                rows={1}
-                className="focus-chat__input"
-                placeholder={
-                  chat.ready ? 'Nhắn với phòng… (Enter gửi)' : 'Chờ kết nối phòng…'
-                }
-                value={draft}
-                onCompositionStart={() => {
-                  composingRef.current = true;
-                }}
-                onCompositionEnd={() => {
-                  composingRef.current = false;
-                }}
-                onKeyDown={handleComposerKeyDown}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                  if (localError) setLocalError('');
-                  if (chat.error) clearError();
-                }}
-              />
+            <header className="focus-chat__header">
+              <div className="focus-chat__title-group">
+                <h2 className="focus-chat__title">Trò chuyện</h2>
+                {!(chat.ready && chat.historySynced) && (
+                  <span className="focus-chat__status" data-ready={chat.ready}>
+                    {chat.ready
+                      ? 'Đang tải…'
+                      : chat.historySynced
+                        ? 'Tạm không khả dụng'
+                        : 'Chờ kết nối'}
+                  </span>
+                )}
+              </div>
               <button
-                type="submit"
-                className="focus-chat__send"
-                disabled={!canSend}
-                aria-label="Gửi tin nhắn"
+                type="button"
+                className="focus-chat__close"
+                aria-label="Đóng trò chuyện"
+                onClick={closeDrawer}
               >
-                {chat.pending ? 'Đang gửi' : cooldownSeconds > 0 ? `${cooldownSeconds}s` : 'Gửi'}
+                <X size={16} strokeWidth={2} aria-hidden="true" />
               </button>
+            </header>
+
+            {activeError && (
+              <p className="focus-chat__error" role="alert">
+                {activeError}
+              </p>
+            )}
+
+            <div className="focus-chat__body">
+              {chat.messages.length === 0 ? (
+                <p className="focus-chat__empty">
+                  {chat.historySynced
+                    ? chat.ready
+                      ? 'Chưa có tin nhắn nào. Gửi lời chào đến mọi người nhé.'
+                      : 'Trò chuyện tạm thời chưa sẵn sàng.'
+                    : 'Đang tải tin nhắn…'}
+                </p>
+              ) : (
+                <ul
+                  ref={listRef}
+                  className="focus-chat__list"
+                  aria-label="Tin nhắn phòng"
+                  onScroll={(event) => {
+                    const near = isNearBottom(event.currentTarget);
+                    nearBottomRef.current = near;
+                    if (near) setHasNewBelow(false);
+                  }}
+                >
+                  {chat.messages.map((msg) => {
+                    const isSelf =
+                      Boolean(selfUserId) &&
+                      msg.senderId.toLowerCase() === selfUserId!.toLowerCase();
+                    return (
+                      <li key={msg.id} className="focus-chat__item" data-self={isSelf}>
+                        <ProfileAvatar
+                          className="focus-chat__avatar"
+                          avatarKey={msg.avatarKey}
+                          displayName={msg.displayName}
+                        />
+                        <div className="focus-chat__bubble">
+                          <div className="focus-chat__meta">
+                            <span className="focus-chat__author">
+                              {isSelf ? 'Bạn' : msg.displayName}
+                            </span>
+                            <time className="focus-chat__time" dateTime={msg.sentAt}>
+                              {formatSentTime(msg.sentAt)}
+                            </time>
+                          </div>
+                          <p className="focus-chat__content">{msg.content}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {hasNewBelow && (
+                <button type="button" className="focus-chat__jump" onClick={jumpToLatest}>
+                  <ArrowDown size={13} strokeWidth={2.2} aria-hidden="true" />
+                  <span>Tin nhắn mới</span>
+                </button>
+              )}
             </div>
-            <div className="focus-chat__footer">
-              <span className="focus-chat__hint">Shift+Enter để xuống dòng</span>
-              <span className="focus-chat__counter" data-over={overLimit}>
-                {trimmedCodepoints}/{MAX_CHAT_CODEPOINTS}
-              </span>
-            </div>
-          </form>
-        </section>
-      )}
+
+            <form
+              className="focus-chat__composer"
+              onSubmit={(event) => {
+                event.preventDefault();
+                handleSubmit();
+              }}
+            >
+              <label htmlFor={inputId} className="focus-sr-only">
+                Nội dung tin nhắn
+              </label>
+              <div className="focus-chat__input-row">
+                <textarea
+                  ref={inputRef}
+                  id={inputId}
+                  rows={1}
+                  className="focus-chat__input"
+                  placeholder={
+                    chat.ready ? 'Nhắn với mọi người…' : 'Đang kết nối…'
+                  }
+                  value={draft}
+                  onCompositionStart={() => {
+                    composingRef.current = true;
+                  }}
+                  onCompositionEnd={() => {
+                    composingRef.current = false;
+                  }}
+                  onKeyDown={handleComposerKeyDown}
+                  onChange={(event) => {
+                    setDraft(event.target.value);
+                    if (localError) setLocalError('');
+                    if (chat.error) clearError();
+                  }}
+                />
+                <button
+                  type="submit"
+                  className="focus-chat__send"
+                  disabled={!canSend}
+                  aria-label="Gửi tin nhắn"
+                >
+                  {chat.pending ? (
+                    '…'
+                  ) : cooldownSeconds > 0 ? (
+                    `${cooldownSeconds}s`
+                  ) : (
+                    <>
+                      <Send size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>Gửi</span>
+                    </>
+                  )}
+                </button>
+              </div>
+              <div className="focus-chat__footer">
+                <span className="focus-chat__hint">Shift+Enter xuống dòng</span>
+                {trimmedCodepoints > 0 && (
+                  <span className="focus-chat__counter" data-over={overLimit}>
+                    {trimmedCodepoints}/{MAX_CHAT_CODEPOINTS}
+                  </span>
+                )}
+              </div>
+            </form>
+          </motion.section>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

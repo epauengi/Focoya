@@ -1,4 +1,4 @@
-/* Scoped room chat drawer — matches Focoya dark night surface (#1b1e26) */
+/* Scoped room chat drawer — unified smoked-glass tokens */
 .focus-chat {
   position: relative;
 }
@@ -8,7 +8,7 @@
 }
 
 .focus-chat__toggle[aria-expanded='true'] {
-  background: #31446d;
+  background: var(--room-accent-soft, rgba(91, 110, 245, 0.22));
 }
 
 .focus-chat__badge {
@@ -18,11 +18,11 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
-  background: #3b82f6;
+  border-radius: 9999px;
+  background: var(--room-accent, #5b6ef5);
   color: #ffffff;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 18px;
   text-align: center;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
@@ -38,11 +38,12 @@
   height: min(440px, calc(100dvh - 140px));
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: #1b1e26;
-  color: #f1f5f9;
-  box-shadow: 0 18px 42px rgba(8, 11, 18, 0.65);
+  border-radius: 18px;
+  border: 1px solid var(--room-border, rgba(255, 255, 255, 0.13));
+  background: var(--room-surface, rgba(18, 21, 31, 0.92));
+  backdrop-filter: blur(22px);
+  color: var(--room-ink, #f5f6fa);
+  box-shadow: 0 18px 44px rgba(5, 7, 14, 0.62);
   overflow: hidden;
   text-align: left;
   font-size: 13px;
@@ -53,8 +54,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   flex-shrink: 0;
 }
 
@@ -68,19 +69,19 @@
 .focus-chat__title {
   margin: 0;
   font-size: 15px;
-  font-weight: 750;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--room-ink, #f5f6fa);
 }
 
 .focus-chat__status {
   font-size: 11px;
-  color: #fcd34d;
+  color: var(--room-warm, #fcd34d);
   white-space: nowrap;
 }
 
 .focus-chat__status[data-ready='true'] {
-  color: #86efac;
+  color: var(--room-live, #6ee7b7);
 }
 
 .focus-chat__close {
@@ -92,7 +93,7 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: #cbd5e1;
+  color: var(--room-ink-soft, rgba(235, 238, 248, 0.78));
   cursor: pointer;
 }
 
@@ -103,7 +104,7 @@
 
 .focus-chat__error {
   margin: 0;
-  padding: 8px 14px;
+  padding: 8px 16px;
   background: rgba(239, 68, 68, 0.14);
   border-bottom: 1px solid rgba(248, 113, 113, 0.3);
   color: #fecaca;
@@ -124,7 +125,8 @@
   margin: auto;
   padding: 20px;
   text-align: center;
-  color: #94a3b8;
+  line-height: 1.5;
+  color: var(--room-ink-muted, rgba(214, 220, 238, 0.62));
   font-size: 13px;
 }
 
@@ -139,7 +141,7 @@
   gap: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: #68758e #1b1e26;
+  scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
   scrollbar-width: thin;
 }
 
@@ -158,7 +160,7 @@
   height: 28px;
   border-radius: 50%;
   overflow: hidden;
-  background: #303a52;
+  background: #27324b;
   font-size: 12px;
   font-weight: 700;
 }
@@ -166,14 +168,14 @@
 .focus-chat__bubble {
   flex: 1;
   min-width: 0;
-  padding: 7px 10px;
+  padding: 8px 11px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--room-surface-elevated, rgba(255, 255, 255, 0.06));
 }
 
 .focus-chat__item[data-self='true'] .focus-chat__bubble {
-  background: rgba(59, 130, 246, 0.16);
-  border: 1px solid rgba(96, 165, 250, 0.24);
+  background: var(--room-accent-soft, rgba(91, 110, 245, 0.22));
+  border: 1px solid rgba(147, 165, 255, 0.28);
 }
 
 .focus-chat__meta {
@@ -187,7 +189,7 @@
 .focus-chat__author {
   font-size: 12px;
   font-weight: 700;
-  color: #e2e8f0;
+  color: var(--room-ink, #f5f6fa);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -195,14 +197,14 @@
 
 .focus-chat__time {
   font-size: 10px;
-  color: #94a3b8;
+  color: var(--room-ink-muted, rgba(214, 220, 238, 0.62));
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .focus-chat__content {
   margin: 0;
-  color: #f8fafc;
+  color: var(--room-ink, #f5f6fa);
   font-size: 13px;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -214,11 +216,14 @@
   bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 36px;
   padding: 6px 14px;
-  border: 1px solid rgba(147, 197, 253, 0.45);
-  border-radius: 999px;
-  background: #1d4ed8;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
+  background: var(--room-accent, #5b6ef5);
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
@@ -227,7 +232,7 @@
 }
 
 .focus-chat__jump:hover {
-  background: #2563eb;
+  background: var(--room-accent-hover, #4b5ee8);
 }
 
 .focus-chat__composer {
@@ -235,8 +240,8 @@
   flex-direction: column;
   gap: 6px;
   padding: 10px 12px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: #161922;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(11, 14, 22, 0.65);
   flex-shrink: 0;
 }
 
@@ -252,10 +257,10 @@
   min-height: 44px;
   max-height: 96px;
   padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #12151e;
-  color: #ffffff;
+  border-radius: 12px;
+  border: 1px solid var(--room-border, rgba(255, 255, 255, 0.13));
+  background: rgba(11, 14, 22, 0.72);
+  color: var(--room-ink, #f5f6fa);
   font-family: inherit;
   font-size: 13px;
   line-height: 1.4;
@@ -264,31 +269,36 @@
 
 .focus-chat__input:focus {
   outline: none;
-  border-color: #60a5fa;
+  border-color: #93c5fd;
 }
 
 .focus-chat__send {
-  min-width: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 68px;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: none;
-  border-radius: 10px;
-  background: #3b82f6;
+  border-radius: 12px;
+  background: var(--room-accent, #5b6ef5);
   color: #ffffff;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background 0.15s ease;
 }
 
 .focus-chat__send:hover:not(:disabled) {
-  background: #2563eb;
+  background: var(--room-accent-hover, #4b5ee8);
 }
 
 .focus-chat__send:disabled {
-  background: #2b3448;
-  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--room-ink-muted, rgba(214, 220, 238, 0.62));
   cursor: not-allowed;
 }
 
@@ -298,7 +308,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--room-ink-muted, rgba(214, 220, 238, 0.62));
 }
 
 .focus-chat__counter {
@@ -306,7 +316,7 @@
 }
 
 .focus-chat__counter[data-over='true'] {
-  color: #fca5a5;
+  color: var(--room-danger, #fca5a5);
   font-weight: 700;
 }
 

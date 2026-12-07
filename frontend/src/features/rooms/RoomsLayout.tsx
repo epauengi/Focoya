@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, DoorOpen, HelpCircle, LogOut, Settings, Sparkles, User } from "lucide-react";
 import { getSession, logout, subscribeSession } from "@/auth/session";
 import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import { ProfileAvatar } from "../profile/ProfileAvatar";
@@ -37,11 +39,45 @@ export type RoomPreferences = {
   setTimerPending: (pending: boolean) => void;
   openSettings: (tab?: SettingsTab) => void;
   notify: (message: string) => void;
+  celebrateFocus: () => void;
   registerBeforeSignOut: (guard: (() => Promise<boolean>) | null) => void;
 };
 
 export function useRoomPreferences() {
   return useOutletContext<RoomPreferences>();
+}
+
+function playCompletionChime() {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 523.25, start: 0, duration: 0.42 },
+      { freq: 783.99, start: 0.14, duration: 0.5 },
+    ];
+    for (const note of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(note.freq, now + note.start);
+      gain.gain.setValueAtTime(0.0001, now + note.start);
+      gain.gain.exponentialRampToValueAtTime(0.055, now + note.start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + note.start + note.duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + note.start);
+      osc.stop(now + note.start + note.duration + 0.02);
+    }
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 900);
+  } catch {
+    // Ignore audio context restrictions.
+  }
 }
 
 export function RoomsLayout() {
@@ -128,6 +164,26 @@ export function RoomsLayout() {
     toastTimer.current = setTimeout(() => setToast(""), 3500);
   }, []);
 
+  const celebrateFocus = useCallback(() => {
+    playCompletionChime();
+    if (typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      void import("canvas-confetti")
+        .then((mod) => {
+          const confetti = mod.default;
+          if (typeof confetti === "function") {
+            void confetti({
+              particleCount: 48,
+              spread: 62,
+              colors: ["#5b6ef5", "#6ee7b7", "#93c5fd", "#fcd34d"],
+              origin: { y: 0.62 },
+              disableForReducedMotion: true,
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
@@ -184,33 +240,89 @@ export function RoomsLayout() {
   return (
     <div className={`rooms-shell${inFocusRoom ? " rooms-shell--focus" : ""}`}>
       <a className="rooms-skip" href="#room-main">Đến nội dung chính</a>
-      {!inFocusRoom && <header className="rooms-header">
-        <Link to="/" className="rooms-brand" aria-label="Focoya — Trang chủ">
-          <FocoyaMark size={30} className="rooms-brand-mark" />
-          <span>Focoya</span>
-        </Link>
-        <nav className="rooms-nav" aria-label="Điều hướng phòng học">
-          <Link to="/">Home</Link>
-          <NavLink to="/rooms">Explore</NavLink>
-          <NavLink to="/my-rooms">My Rooms</NavLink>
-        </nav>
-        <div className="rooms-account-wrap">
-          {!authenticated && <Link className="rooms-login" to="/login">Đăng nhập</Link>}
-          <details className="rooms-account" ref={menu}>
-            <summary aria-label="Mở tài khoản và cài đặt"><ProfileAvatar className="rooms-avatar" avatarKey={avatarKey} displayName={displayName} /><b>{displayName}</b></summary>
-            <div className="rooms-account-menu">
-              <strong>{displayName}</strong>
-              <small>{user?.email}</small>
-              <Link to="/my-rooms" onClick={() => { if (menu.current) menu.current.open = false; }}>My Rooms</Link>
-              <button onClick={() => openSettings("theme")}>Cài đặt</button>
-              <Link to="/profile" onClick={() => { if (menu.current) menu.current.open = false; }}>Hồ sơ</Link>
-              <button onClick={() => openSettings("help")}>Trợ giúp</button>
-              {authenticated ? <button className="rooms-danger" onClick={() => { void signOut(); }}>Đăng xuất</button> : <Link to="/login">Đăng nhập</Link>}
+      {!inFocusRoom && (
+        <div className="rooms-header-wrap">
+          <header className="rooms-header">
+            <Link to="/" className="rooms-brand" aria-label="Focoya — Trang chủ">
+              <FocoyaMark size={28} className="rooms-brand-mark" />
+              <span>Focoya</span>
+            </Link>
+            <nav className="rooms-nav" aria-label="Điều hướng phòng học">
+              <Link to="/" className="rooms-nav-link">
+                <span>Trang chủ</span>
+              </Link>
+              <NavLink to="/rooms" className="rooms-nav-link">
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="rooms-nav-pill"
+                        className="rooms-nav-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    <span className="rooms-nav-label" data-active={isActive}>Khám phá</span>
+                  </>
+                )}
+              </NavLink>
+              <NavLink to="/my-rooms" className="rooms-nav-link">
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="rooms-nav-pill"
+                        className="rooms-nav-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    <span className="rooms-nav-label" data-active={isActive}>Phòng của tôi</span>
+                  </>
+                )}
+              </NavLink>
+            </nav>
+            <div className="rooms-account-wrap">
+              {!authenticated && <Link className="rooms-login" to="/login">Đăng nhập</Link>}
+              <details className="rooms-account" ref={menu}>
+                <summary aria-label="Mở tài khoản và cài đặt">
+                  <ProfileAvatar className="rooms-avatar" avatarKey={avatarKey} displayName={displayName} />
+                  <b>{displayName}</b>
+                  <ChevronDown size={14} strokeWidth={2.2} className="rooms-account-chevron" aria-hidden="true" />
+                </summary>
+                <div className="rooms-account-menu">
+                  <strong>{displayName}</strong>
+                  <small>{user?.email}</small>
+                  <Link to="/profile" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                    <User size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Hồ sơ</span>
+                  </Link>
+                  <Link to="/my-rooms" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                    <DoorOpen size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Phòng của tôi</span>
+                  </Link>
+                  <button onClick={() => openSettings("theme")}>
+                    <Settings size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Cài đặt</span>
+                  </button>
+                  <button onClick={() => openSettings("help")}>
+                    <HelpCircle size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Trợ giúp</span>
+                  </button>
+                  <div className="rooms-account-divider" aria-hidden="true" />
+                  {authenticated ? (
+                    <button className="rooms-danger" onClick={() => { void signOut(); }}>
+                      <LogOut size={15} strokeWidth={1.9} aria-hidden="true" />
+                      <span>Đăng xuất</span>
+                    </button>
+                  ) : (
+                    <Link to="/login">Đăng nhập</Link>
+                  )}
+                </div>
+              </details>
             </div>
-          </details>
+          </header>
         </div>
-      </header>}
-      <Outlet context={{ wallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, registerBeforeSignOut } satisfies RoomPreferences} />
+      )}
+      <Outlet context={{ wallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } satisfies RoomPreferences} />
       {settings !== null && <RoomSettings
         initialTab={settings}
         wallpaper={wallpaper}
@@ -234,7 +346,23 @@ export function RoomsLayout() {
         onSignOut={signOut}
         notify={notify}
       />}
-      <div className="rooms-toast" role="status" aria-live="polite" hidden={!toast}>{toast}</div>
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key="rooms-toast"
+            className="rooms-toast"
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ type: "spring", stiffness: 420, damping: 30 }}
+          >
+            <Sparkles size={15} strokeWidth={2} className="rooms-toast-icon" aria-hidden="true" />
+            <span>{toast}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

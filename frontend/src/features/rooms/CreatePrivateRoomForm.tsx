@@ -327,8 +327,7 @@ export function CreatePrivateRoomForm({
         <div>
           <h2 id={`${baseId}-heading`}>Tạo phòng học riêng</h2>
           <p>
-            Phòng riêng không xuất hiện trên trang Explore công khai; chỉ người có mã mời mới có thể
-            tham gia. Mỗi tài khoản tạo tối đa {maxOwned} phòng riêng.
+            Chỉ người có mã mời mới vào được phòng này.
           </p>
         </div>
         <span className="prooms-count">
@@ -338,8 +337,7 @@ export function CreatePrivateRoomForm({
 
       {limitReached && (
         <p className="prooms-limit-note" role="status">
-          Bạn đã đạt giới hạn {maxOwned}/{maxOwned} phòng riêng. Không thể tạo thêm phòng mới trên
-          tài khoản này.
+          Bạn đã tạo đủ {maxOwned}/{maxOwned} phòng riêng.
         </p>
       )}
 
@@ -425,7 +423,7 @@ export function CreatePrivateRoomForm({
               }}
             />
             <p id={slotsHintId} className="prooms-hint">
-              Từ 10 đến 30 chỗ
+              10–30 chỗ
             </p>
             {fieldErrors.maxSlots && (
               <p id={slotsErrorId} className="prooms-error" role="alert">
@@ -510,7 +508,7 @@ export function CreatePrivateRoomForm({
 
       {phase === "checking_uncertain" && (
         <p className="prooms-status" role="status">
-          Kết nối gián đoạn — đang kiểm tra lại danh sách phòng của bạn trước khi cho phép thử lại…
+          Mất kết nối — đang kiểm tra xem phòng đã được tạo chưa…
         </p>
       )}
 

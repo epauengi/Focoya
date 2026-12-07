@@ -24,8 +24,8 @@ dialog.room-settings {
   color-scheme: dark;
   margin: auto;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
   background: #1b1e26;
   color: #f1f5f9;
   font-family: var(--font-manrope, 'Manrope', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
@@ -34,11 +34,23 @@ dialog.room-settings {
   max-height: min(840px, 90dvh);
   overflow: hidden;
   box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.7);
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 dialog.room-settings::backdrop {
   background: rgba(8, 11, 18, 0.75);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  transition: opacity 0.2s ease;
+}
+
+@starting-style {
+  dialog.room-settings[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  dialog.room-settings[open]::backdrop {
+    opacity: 0;
+  }
 }
 
 .room-settings *,
@@ -91,9 +103,11 @@ dialog.room-settings::backdrop {
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  text-align: center;
   padding: 8px 18px;
   border-radius: 99px;
-  background: #2563eb;
+  background: #5b6ef5;
   color: #ffffff;
   font-size: 13px;
   font-weight: 500;
@@ -136,6 +150,7 @@ dialog.room-settings::backdrop {
 .room-settings-tab-btn {
   display: flex;
   align-items: center;
+  gap: 10px;
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
@@ -226,6 +241,12 @@ dialog.room-settings::backdrop {
   color: #f1f5f9;
 }
 
+.room-settings-subheading--icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* Wallpaper Grid */
 .room-settings-wall-grid {
   display: grid;
@@ -289,6 +310,21 @@ dialog.room-settings::backdrop {
   background: rgba(15, 23, 42, 0.7);
   padding: 2px 8px;
   border-radius: 6px;
+}
+
+.room-settings-wall-check {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #5b6ef5;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 /* Toggle Switch Rows */
@@ -359,7 +395,7 @@ dialog.room-settings::backdrop {
 }
 
 .room-settings-switch[aria-checked="true"] {
-  background: #2563eb;
+  background: #5b6ef5;
 }
 
 .room-settings-switch-thumb {
@@ -424,6 +460,10 @@ dialog.room-settings::backdrop {
 }
 
 .room-settings-timer-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   min-height: 44px;
   padding: 8px 16px;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -492,7 +532,7 @@ dialog.room-settings::backdrop {
 .room-settings-range {
   width: 100%;
   min-height: 28px;
-  accent-color: #3b82f6;
+  accent-color: #5b6ef5;
   cursor: pointer;
 }
 
@@ -555,7 +595,7 @@ dialog.room-settings::backdrop {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: #2563eb;
+  background: #5b6ef5;
   color: #ffffff;
   font-size: 18px;
   font-weight: 700;
@@ -700,7 +740,7 @@ dialog.room-settings::backdrop {
   padding: 10px 24px;
   border: 0;
   border-radius: 10px;
-  background: #2563eb;
+  background: #5b6ef5;
   color: #ffffff;
   font-family: inherit;
   font-size: 14px;
@@ -710,7 +750,7 @@ dialog.room-settings::backdrop {
 }
 
 .room-settings-btn-primary:hover {
-  background: #1d4ed8;
+  background: #4b5ee8;
 }
 
 .room-settings-btn-primary:focus-visible {
@@ -903,7 +943,7 @@ dialog.room-settings::backdrop {
   padding: 8px 16px;
   border: 0;
   border-radius: 8px;
-  background: #2563eb;
+  background: #5b6ef5;
   color: #ffffff;
   font-family: inherit;
   font-size: 13px;
@@ -915,7 +955,7 @@ dialog.room-settings::backdrop {
 }
 
 .room-settings-btn-feedback:hover {
-  background: #1d4ed8;
+  background: #4b5ee8;
 }
 
 .room-settings-btn-feedback:focus-visible {

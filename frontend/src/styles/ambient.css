@@ -4,52 +4,87 @@
   pointer-events: none;
 }
 
-/* Ambient rain streaks */
+/* Ambient rain streaks (2-layer depth) */
 @keyframes rainDrop {
   0% {
-    transform: translateY(-100%);
+    transform: translate3d(0, -80px, 0);
     opacity: 0;
   }
-  50% {
-    opacity: 0.4;
+  20% {
+    opacity: 0.36;
+  }
+  85% {
+    opacity: 0.28;
   }
   100% {
-    transform: translateY(100vh);
+    transform: translate3d(-12px, 100vh, 0);
     opacity: 0;
   }
 }
 
 .ambient-rain-line {
   position: absolute;
+  top: 0;
   width: 1px;
-  height: 48px;
-  background: linear-gradient(transparent, rgba(148, 163, 184, 0.35));
-  animation: rainDrop 1.2s linear infinite;
+  height: 54px;
+  background: linear-gradient(transparent, rgba(203, 213, 225, 0.42));
+  animation: rainDrop 1.25s linear infinite;
+}
+
+.ambient-rain-line--far {
+  height: 32px;
+  background: linear-gradient(transparent, rgba(148, 163, 184, 0.22));
 }
 
 /* Ambient floating leaves */
 @keyframes leafDrift {
   0% {
-    transform: translate3d(0, -10px, 0) rotate(0deg);
+    transform: translate3d(0, -16px, 0) rotate(0deg);
     opacity: 0;
   }
-  20% {
-    opacity: 0.6;
+  18% {
+    opacity: 0.52;
   }
-  80% {
-    opacity: 0.6;
+  50% {
+    transform: translate3d(42px, 50vh, 0) rotate(130deg);
+  }
+  82% {
+    opacity: 0.48;
   }
   100% {
-    transform: translate3d(60px, 100vh, 0) rotate(220deg);
+    transform: translate3d(18px, 100vh, 0) rotate(260deg);
     opacity: 0;
   }
 }
 
 .ambient-leaf {
   position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50% 0 50% 0;
-  background-color: rgba(52, 211, 153, 0.25);
-  animation: leafDrift 7s ease-in-out infinite;
+  top: 0;
+  width: 9px;
+  height: 7px;
+  border-radius: 65% 0 65% 0;
+  background-color: rgba(207, 132, 76, 0.56);
+  animation: leafDrift 8s ease-in-out infinite;
+}
+
+/* Warm library dust motes */
+@keyframes moteFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.9);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translate3d(14px, -22px, 0) scale(1.15);
+    opacity: 0.55;
+  }
+}
+
+.ambient-mote {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 226, 178, 0.85), rgba(255, 200, 130, 0));
+  animation: moteFloat 10s ease-in-out infinite;
 }

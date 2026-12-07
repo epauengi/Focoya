@@ -634,6 +634,7 @@ export function LandingPage() {
   );
 
   const primaryCtaRoute = isAuthenticated ? "/rooms" : "/register";
+  const headerCtaRoute = isAuthenticated ? "/rooms" : "/login";
   const primaryCtaLabel = isAuthenticated ? copy.ctaPillAuth : copy.ctaPillGuest;
   const heroActionLabel = isAuthenticated ? copy.heroActionAuth : copy.heroActionGuest;
   const partnersActionRoute = isAuthenticated ? "/rooms" : "/register";
@@ -739,7 +740,7 @@ export function LandingPage() {
             <ChevronSvg />
           </button>
 
-          <Link to={primaryCtaRoute} className="nw-pill nw-pill--connect">
+          <Link to={headerCtaRoute} className="nw-pill nw-pill--connect">
             <span className="nw-circle-arrow nw-circle-arrow--white">
               <ArrowSvg />
             </span>

@@ -37,11 +37,11 @@ const initialState: PresenceState = {
   connection: 'connecting', snapshot: null, error: '', errorCode: null,
 };
 const connectionLabels = {
-  connecting: 'Đang vào phòng…', reconnecting: 'Mất kết nối · Đang kết nối lại…',
-  connected: 'Đã kết nối', disconnected: 'Đã ngắt kết nối', error: 'Chưa kết nối',
+  connecting: 'Đang vào phòng…', reconnecting: 'Đang kết nối lại…',
+  connected: 'Đang kết nối', disconnected: 'Đã ngắt kết nối', error: 'Chưa kết nối',
 };
 const statusLabels: Record<PresenceStatus, string> = {
-  STUDYING: 'Đang học', BREAK: 'Đang nghỉ', IDLE: 'Chưa bắt đầu',
+  STUDYING: 'Đang học', BREAK: 'Đang nghỉ', IDLE: 'Sẵn sàng',
 };
 const seatLimit = 3;
 type Motion = {
@@ -65,10 +65,10 @@ function subscribeMotion(change: () => void) {
 
 function Seat({ user, self }: { user: PresenceUser; self: boolean }) {
   return <>
-    <span className="focus-seat__portrait" data-self={self}>
+    <span className="focus-seat__portrait" data-self={self} data-status={user.status}>
       <ProfileAvatar className="focus-seat__avatar" avatarKey={user.avatarKey} displayName={user.displayName} />
     </span>
-    <span className="focus-seat__name" title={user.displayName}>{self ? `Bạn · ${user.displayName}` : user.displayName}</span>
+    <span className="focus-seat__name" title={user.displayName}>{self ? 'Bạn' : user.displayName}</span>
     <span className="focus-seat__status" data-status={user.status}>{statusLabels[user.status]}</span>
   </>;
 }
@@ -243,12 +243,15 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
     }}>
       <summary ref={summary} aria-controls={panelId}>
         <span className="focus-presence__signal" data-connected={Boolean(members)} aria-hidden="true" />
-        <span>{members && presence.snapshot ? `${presence.snapshot.onlineCount}/${maxSlots} trong phòng` : connectionLabels[presence.connection]}</span>
+        <span>{members && presence.snapshot ? `${presence.snapshot.onlineCount}/${maxSlots} người` : connectionLabels[presence.connection]}</span>
+        <svg className="focus-presence__chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
       </summary>
       <section id={panelId} className="focus-presence__panel" aria-label="Thành viên phòng">
         <div className="focus-presence__heading">
-          <h2>Thành viên phòng</h2>
-          <span>{connectionLabels[presence.connection]}</span>
+          <h2>Trong phòng</h2>
+          {presence.connection !== 'connected' && <span>{connectionLabels[presence.connection]}</span>}
         </div>
         {presence.error && <p className="focus-presence__error" role="alert">{presence.error}</p>}
         {needsCode && <form onSubmit={(event) => {
@@ -265,7 +268,7 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
         {members && <>
           {self && <>
             <label htmlFor={statusId}>Trạng thái của bạn</label>
-            <select id={statusId} value={self.status} disabled={timerControlled} title={timerControlled ? 'Pomodoro đang điều khiển trạng thái của bạn.' : undefined} onChange={(event) => controller.current?.setStatus(event.target.value as PresenceStatus)}>
+            <select id={statusId} value={self.status} disabled={timerControlled} title={timerControlled ? 'Trạng thái tự cập nhật theo Pomodoro.' : undefined} onChange={(event) => controller.current?.setStatus(event.target.value as PresenceStatus)}>
               {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </>}
@@ -315,9 +318,9 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   return <TimerPresenceContext.Provider value={{ ready: Boolean(self && members), setTimerStatus }}>
     <RoomChatContext.Provider value={chatContextValue}>
       {presence.connection === 'error' && <section className="focus-admission-error" role="alert" aria-label="Chưa được vào phòng">
-        <h1>Chưa thể vào phòng</h1><p>{presence.error || 'Kết nối chưa xác nhận quyền vào phòng.'}</p>
+        <h1>Chưa thể vào phòng</h1><p>{presence.error || 'Không thể xác nhận quyền vào phòng này.'}</p>
         {!needsCode && <button type="button" onClick={reconnect}>Thử lại</button>}
-        <Link to="/my-rooms">Nhập lại mã · Quay về My Rooms</Link>
+        <Link to="/my-rooms">Quay về Phòng của tôi</Link>
         <Link to="/rooms">Chọn phòng khác</Link>
         {presence.errorCode === 'UNAUTHORIZED' && <Link to="/login">Đăng nhập lại</Link>}
       </section>}

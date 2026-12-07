@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import "@/styles/auth.css";
 
 interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -32,38 +33,12 @@ export const InputField: React.FC<InputFieldProps> = ({
             type="button"
             className="auth-eye-btn"
             onClick={() => setShowPassword(!showPassword)}
-            aria-label="Toggle password visibility"
+            aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
           >
             {showPassword ? (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#767685"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                <circle cx="12" cy="12" r="3"></circle>
-              </svg>
+              <Eye size={18} strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 15"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M4 4C4 4 7.20775 8 13.165 8C19.1222 8 22.33 4 22.33 4M5.833 5.645L4 8M22.33 8L20.5007 5.648M10.3367 7.68L9.499 10.5M15.9722 7.688L16.831 10.5"
-                  stroke="#767685"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <EyeOff size={18} strokeWidth={1.75} aria-hidden="true" />
             )}
           </button>
         )}
