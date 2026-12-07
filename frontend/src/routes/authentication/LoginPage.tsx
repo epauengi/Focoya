@@ -1,4 +1,7 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useBackendReadiness } from "@/api/useBackendReadiness";
+import { ensureBackendReady, isBackendReadinessFresh } from "@/api/backendReadiness";
+import { BackendReadinessNotice } from "@/components/auth/BackendReadinessNotice";
 import { useLocation, useNavigate } from "react-router";
 import { login } from "@/auth/session";
 import { AuthLayout } from "../../components/auth/authlayout";
@@ -14,9 +17,21 @@ export const LoginPage: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const readiness = useBackendReadiness();
+  const submitting = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current || readiness.status !== "ready") return;
+    if (!isBackendReadinessFresh()) {
+      void ensureBackendReady();
+      return;
+    }
     setErrorMessage("");
 
     // Kiểm tra trạng thái Empty state
@@ -26,16 +41,20 @@ export const LoginPage: React.FC = () => {
     }
 
     // Trạng thái Loading state
+    submitting.current = true;
     setIsLoading(true);
     try {
+      if (!await ensureBackendReady() || !mounted.current) return;
       await login(email, password, rememberMe);
+      if (!mounted.current) return;
       const from = location.state?.from;
       const target = typeof from === "string" && /^\/(rooms(?:\/|\?|$)|(?:my-rooms|profile)(?:\?|$)|dashboard$)/.test(from) ? from : "/rooms";
       navigate(target, { replace: true });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Đăng nhập thất bại. Vui lòng thử lại.");
+      if (mounted.current) setErrorMessage(error instanceof Error ? error.message : "Đăng nhập thất bại. Vui lòng thử lại.");
     } finally {
-      setIsLoading(false);
+      submitting.current = false;
+      if (mounted.current) setIsLoading(false);
     }
   };
 
@@ -80,7 +99,8 @@ export const LoginPage: React.FC = () => {
       {location.state?.registered && <p role="status">Đăng ký thành công. Vui lòng đăng nhập.</p>}
       {errorMessage && <div className="auth-error-alert" role="alert">{errorMessage}</div>}
 
-      <form onSubmit={handleSubmit}>
+      <BackendReadinessNotice readiness={readiness} />
+      <form onSubmit={handleSubmit} aria-busy={isLoading}>
         <InputField
           label="Email"
           id="email"
@@ -121,7 +141,7 @@ export const LoginPage: React.FC = () => {
           </a>
         </div>
 
-        <PrimaryButton type="submit" disabled={isLoading}>
+        <PrimaryButton type="submit" disabled={isLoading || readiness.status !== "ready"}>
           {isLoading ? "Đang xử lý..." : "Đăng nhập"}
         </PrimaryButton>
 

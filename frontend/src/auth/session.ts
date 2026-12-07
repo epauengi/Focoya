@@ -10,6 +10,8 @@ type AuthResponse = { accessToken: string; refreshToken: string; user: AuthUser 
 type AuthState = { status: "loading" | "authenticated" | "anonymous" | "error"; user: AuthUser | null; error: string };
 const STORAGE_KEY = "focoya-refresh-token";
 const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL?.replace(/\/$/, "");
+const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+const AUTH_REQUEST_TIMEOUT_MS = 90000;
 let state: AuthState = { status: "loading", user: null, error: "" };
 let accessToken = "";
 let expiresAt = 0;
@@ -23,6 +25,24 @@ export class ApiError extends Error {
   }
 }
 
+export class ApiTimeoutError extends Error {
+  constructor() {
+    super("Máy chủ phản hồi quá lâu. Vui lòng thử lại.");
+    this.name = "ApiTimeoutError";
+  }
+}
+export class ApiNetworkError extends Error {
+  constructor() {
+    super("Không thể kết nối máy chủ. Vui lòng thử lại.");
+    this.name = "ApiNetworkError";
+  }
+}
+export class ApiResponseError extends Error {
+  constructor(public startupHtml: boolean) {
+    super("Phản hồi máy chủ không hợp lệ.");
+    this.name = "ApiResponseError";
+  }
+}
 export const getSession = () => state;
 export const getSessionGeneration = () => generation;
 export function subscribeSession(listener: () => void) {
@@ -46,36 +66,83 @@ export function logout() {
   publish({ status: "anonymous", user: null, error: "" });
 }
 
-async function request(path: string, init: RequestInit = {}) {
-  if (!API_BASE_URL) throw new Error("Chưa cấu hình VITE_API_BASE_URL.");
+export type ApiRequestInit = RequestInit & {
+  timeoutMs?: number;
+};
+async function fetchWithTimeout(path: string, init: ApiRequestInit) {
+  if (!path.startsWith("/") || path.startsWith("//"))
+    throw new Error("Đường dẫn API không hợp lệ.");
+  if (!API_BASE_URL)
+    throw new Error("Chưa cấu hình VITE_API_BASE_URL.");
+  const { timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS, ...requestInit } = init;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
+    throw new RangeError("timeoutMs phải lớn hơn 0.");
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      ...init,
-      signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+      ...requestInit,
+      signal: requestInit.signal ? AbortSignal.any([requestInit.signal, timeoutSignal]) : timeoutSignal,
     });
-  } catch (error) {
-    if (init.signal?.aborted) throw error;
-    throw new Error("Không thể kết nối máy chủ. Vui lòng thử lại.");
+  }
+  catch (error) {
+    if (requestInit.signal?.aborted)
+      throw requestInit.signal.reason ?? error;
+    if (timeoutSignal.aborted)
+      throw new ApiTimeoutError();
+    throw new ApiNetworkError();
   }
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
+    let body: {
+      message?: unknown;
+    } | null;
+    try {
+      body = await response.json();
+    }
+    catch (error) {
+      if (requestInit.signal?.aborted)
+        throw requestInit.signal.reason ?? error;
+      if (timeoutSignal.aborted)
+        throw new ApiTimeoutError();
+      body = null;
+    }
     const message = response.status < 500 && typeof body?.message === "string"
-      ? body.message
-      : "Máy chủ gặp lỗi. Vui lòng thử lại.";
+      ? body.message : "Máy chủ gặp lỗi. Vui lòng thử lại.";
     throw new ApiError(response.status, message);
   }
-  return response;
+  return { response, timeoutSignal, callerSignal: requestInit.signal };
 }
-
+export async function apiFetch(path: string, init: ApiRequestInit = {}) {
+  return (await fetchWithTimeout(path, init)).response;
+}
+export async function apiFetchJson(path: string, init: ApiRequestInit = {}): Promise<unknown> {
+  const { response, timeoutSignal, callerSignal } = await fetchWithTimeout(path, init);
+  let text: string;
+  try {
+    text = await response.text();
+  }
+  catch (error) {
+    if (callerSignal?.aborted)
+      throw callerSignal.reason ?? error;
+    if (timeoutSignal.aborted)
+      throw new ApiTimeoutError();
+    throw new ApiNetworkError();
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  }
+  catch {
+    throw new ApiResponseError(/(?:^|\s)<(?:!doctype\s+html|html|head|body)\b/i.test(text));
+  }
+}
 function post(path: string, body: unknown) {
-  return request(path, {
+  return apiFetchJson(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    timeoutMs: AUTH_REQUEST_TIMEOUT_MS,
   });
 }
-
 function acceptSession(data: AuthResponse, remember: boolean) {
   if (!data || typeof data.accessToken !== "string" || !data.accessToken ||
       typeof data.refreshToken !== "string" || !data.refreshToken ||
@@ -104,7 +171,7 @@ function acceptSession(data: AuthResponse, remember: boolean) {
 
 export async function login(email: string, password: string, remember: boolean) {
   const version = ++generation;
-  const data = await (await post("/auth/login", { email: email.trim(), password })).json();
+  const data = await post("/auth/login", { email: email.trim(), password }) as AuthResponse;
   if (version === generation) acceptSession(data, remember);
 }
 
@@ -124,7 +191,7 @@ export function refreshSession(): Promise<void> {
   }
   const pending = (async () => {
     try {
-      const data = await (await post("/auth/refresh", { refreshToken })).json();
+      const data = await post("/auth/refresh", { refreshToken }) as AuthResponse;
       if (version === generation) acceptSession(data, remembered !== null);
     } catch (error) {
       if (version !== generation) return;
@@ -163,7 +230,7 @@ export function sessionRefreshDelay() {
 }
 
 /** Paths are relative to VITE_API_BASE_URL; never forward bearer tokens to arbitrary URLs. */
-export async function apiRequest(path: string, init: RequestInit = {}, expectedUserId?: string) {
+export async function apiRequest(path: string, init: ApiRequestInit = {}, expectedUserId?: string) {
   if (!path.startsWith("/") || path.startsWith("//")) throw new Error("Đường dẫn API không hợp lệ.");
   const version = generation;
   const sameUser = () => expectedUserId === undefined || (version === generation && state.user?.id === expectedUserId);
@@ -174,7 +241,7 @@ export async function apiRequest(path: string, init: RequestInit = {}, expectedU
   const send = () => {
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${accessToken}`);
-    return request(path, { ...init, headers });
+    return apiFetch(path, { ...init, headers });
   };
   try {
     return await send();

@@ -10,6 +10,7 @@ import {
 import { Link, useNavigate } from "react-router";
 import Lenis from "lenis";
 import { getSession, subscribeSession } from "@/auth/session";
+import { useBackendReadiness } from "@/api/useBackendReadiness";
 import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import {
   createAmbientAudio,
@@ -257,6 +258,7 @@ function SpaceMarkSvg({ id }: { id: MarqueeSpaceItem["id"] }) {
 }
 
 export function LandingPage() {
+  useBackendReadiness();
   const navigate = useNavigate();
   const session = useSyncExternalStore(subscribeSession, getSession);
   const isAuthenticated = session.status === "authenticated";
