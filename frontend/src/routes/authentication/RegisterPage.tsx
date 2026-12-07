@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useBackendReadiness } from '@/api/useBackendReadiness';
+import { ensureBackendReady, isBackendReadinessFresh } from '@/api/backendReadiness';
+import { BackendReadinessNotice } from '@/components/auth/BackendReadinessNotice';
 import { Link, useNavigate } from 'react-router';
 import { register } from '@/auth/session';
 import { AuthLayout } from '@/components/auth/authlayout';
@@ -18,6 +21,13 @@ export const RegisterPage: React.FC = () => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const readiness = useBackendReadiness();
+  const submitting = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value, type, checked } = e.target;
@@ -29,6 +39,11 @@ export const RegisterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current || readiness.status !== 'ready') return;
+    if (!isBackendReadinessFresh()) {
+      void ensureBackendReady();
+      return;
+    }
     setError('');
 
     if (formData.name.trim().length < 2 || formData.name.trim().length > 50) {
@@ -49,14 +64,18 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    submitting.current = true;
     setIsLoading(true);
     try {
+      if (!await ensureBackendReady() || !mounted.current) return;
       await register(formData.name, formData.email, formData.password);
+      if (!mounted.current) return;
       navigate('/login', { replace: true, state: { registered: true, email: formData.email.trim() } });
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Đăng ký thất bại. Vui lòng thử lại.');
+      if (mounted.current) setError(error instanceof Error ? error.message : 'Đăng ký thất bại. Vui lòng thử lại.');
     } finally {
-      setIsLoading(false);
+      submitting.current = false;
+      if (mounted.current) setIsLoading(false);
     }
   };
 
@@ -64,7 +83,8 @@ export const RegisterPage: React.FC = () => {
     <AuthLayout title="Tạo tài khoản" subtitle="Tham gia Focoya ngay hôm nay">
       {error && <div className="auth-error-alert" role="alert">{error}</div>}
 
-      <form onSubmit={handleSubmit}>
+      <BackendReadinessNotice readiness={readiness} />
+      <form onSubmit={handleSubmit} aria-busy={isLoading}>
         <InputField
           label="Họ và tên"
           id="name"
@@ -119,7 +139,7 @@ export const RegisterPage: React.FC = () => {
           />
         </div>
 
-        <PrimaryButton type="submit" disabled={isLoading}>
+        <PrimaryButton type="submit" disabled={isLoading || readiness.status !== 'ready'}>
           {isLoading ? 'Đang xử lý...' : 'Đăng ký'}
         </PrimaryButton>
       </form>

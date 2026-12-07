@@ -246,3 +246,49 @@
 .auth-form-spacing {
   margin-bottom: 12px;
 }
+
+.auth-readiness {
+  margin-bottom: 16px;
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.auth-readiness p { margin: 0; }
+
+.auth-readiness-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 8px;
+  vertical-align: -2px;
+  border: 2px solid #d1d5db;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: auth-readiness-spin 1s linear infinite;
+}
+
+.auth-readiness-retry {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.auth-readiness-retry:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.auth-primary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes auth-readiness-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-readiness-spinner { animation: none; }
+}
