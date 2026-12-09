@@ -9,6 +9,11 @@ export const GAME_TYPES = [
   'math-duel',
   'reversi',
   'bulls-and-cows',
+  'mancala',
+  'ultimate-ttt',
+  'checkers',
+  'hex',
+  'word-duel',
 ] as const;
 
 export type GameType = (typeof GAME_TYPES)[number];

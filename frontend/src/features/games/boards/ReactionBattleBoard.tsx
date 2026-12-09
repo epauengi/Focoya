@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
 import { Zap } from 'lucide-react';
+import { playErrorCue, playGoSignal, playSuccess } from '../engine/gameSound';
 import type { GameBoardProps } from './boardTypes';
 
 type RoundSummary = {
@@ -9,7 +11,7 @@ type RoundSummary = {
   reactionMs: number | null;
 };
 
-export function ReactionBattleBoard({ gameState, mySlot, canAct, onAction }: GameBoardProps) {
+export function ReactionBattleBoard({ gameState, mySlot, canAct, soundEnabled, onAction }: GameBoardProps) {
   const state = gameState.state;
   const phase = typeof state.phase === 'string' ? state.phase : 'WAITING';
   const round = typeof state.round === 'number' ? state.round : 1;
@@ -20,6 +22,23 @@ export function ReactionBattleBoard({ gameState, mySlot, canAct, onAction }: Gam
   const history = Array.isArray(state.history) ? (state.history as RoundSummary[]) : [];
 
   const interactive = canAct && Boolean(mySlot) && (phase === 'WAITING' || phase === 'GO');
+
+  const prevPhaseRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevPhaseRef.current;
+    if (prev !== null && prev !== phase) {
+      if (phase === 'GO') {
+        playGoSignal(soundEnabled);
+      } else if (phase === 'ROUND_RESULT' || phase === 'FINISHED') {
+        if (lastRoundNote === 'FALSE_START' && lastRoundWinner !== mySlot) {
+          playErrorCue(soundEnabled);
+        } else if (lastRoundWinner && lastRoundWinner === mySlot) {
+          playSuccess(soundEnabled);
+        }
+      }
+    }
+    prevPhaseRef.current = phase;
+  }, [phase, lastRoundNote, lastRoundWinner, mySlot, soundEnabled]);
 
   useEffect(() => {
     if (!interactive) return;
@@ -36,10 +55,10 @@ export function ReactionBattleBoard({ gameState, mySlot, canAct, onAction }: Gam
   }, [interactive, onAction]);
 
   let padLabel = 'Chờ tín hiệu xanh…';
-  let padSub = 'Đừng bấm khi đèn đang chờ';
+  let padSub = 'Đừng bấm khi đèn đang đỏ';
   if (phase === 'GO') {
     padLabel = 'NHẤN NGAY!';
-    padSub = 'Nhấn nút này hoặc phím Space';
+    padSub = 'Chạm nút này hoặc bấm Space';
   } else if (phase === 'ROUND_RESULT' || phase === 'FINISHED') {
     if (lastRoundNote === 'FALSE_START') {
       padLabel = lastRoundWinner === mySlot ? 'Đối thủ bấm sớm! (+1 điểm)' : 'Bạn bấm sớm! Mất hiệp này';
@@ -48,8 +67,10 @@ export function ReactionBattleBoard({ gameState, mySlot, canAct, onAction }: Gam
     } else {
       padLabel = 'Hết thời gian hiệp';
     }
-    padSub = lastReactionMs !== null ? `Phản xạ: ${lastReactionMs} ms` : 'Chuẩn bị hiệp tiếp theo…';
+    padSub = lastReactionMs !== null ? `${lastReactionMs} ms` : 'Chuẩn bị hiệp tiếp theo…';
   }
+
+  const gantryTone = phase === 'GO' ? 'go' : phase === 'WAITING' ? 'red' : 'idle';
 
   return (
     <div className="rx-wrap">
@@ -70,18 +91,30 @@ export function ReactionBattleBoard({ gameState, mySlot, canAct, onAction }: Gam
         </div>
       </div>
 
-      <button
+      <div className={`rx-gantry rx-gantry--${gantryTone}`} aria-hidden="true">
+        {Array.from({ length: 5 }, (_, idx) => (
+          <span key={idx} className="rx-bulb" />
+        ))}
+      </div>
+
+      <motion.button
         type="button"
+        whileTap={interactive ? { scale: 0.97 } : undefined}
         className={`rx-pad rx-pad--${phase.toLowerCase()}`}
         disabled={!interactive}
         onClick={() => {
           if (interactive) onAction('REACT', {});
         }}
       >
-        <Zap size={38} strokeWidth={2.2} aria-hidden="true" />
+        {phase === 'GO' && <span className="rx-shockwave" aria-hidden="true" />}
+        <Zap size={40} strokeWidth={2.2} aria-hidden="true" />
         <strong>{padLabel}</strong>
-        <span>{padSub}</span>
-      </button>
+        {lastReactionMs !== null && (phase === 'ROUND_RESULT' || phase === 'FINISHED') ? (
+          <span className="rx-chrono">{lastReactionMs} ms</span>
+        ) : (
+          <span>{padSub}</span>
+        )}
+      </motion.button>
 
       {history.length > 0 && (
         <ul className="rx-history">

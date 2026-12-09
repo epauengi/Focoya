@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import { ProfileAvatar } from '../../profile/ProfileAvatar';
 import type { GameSeatInfo, PlayerSlot } from '../engine/gameTypes';
 
@@ -33,7 +34,10 @@ export function GamePlayerCard({
   const markClass = slot === 'P1' ? 'X' : 'O';
 
   return (
-    <div className={`caro-seat-card${isActiveTurn ? ' is-turn' : ''}${lowTime ? ' is-low-time' : ''}`}>
+    <div
+      data-slot={slot}
+      className={`caro-seat-card${isActiveTurn ? ' is-turn' : ''}${lowTime ? ' is-low-time' : ''}`}
+    >
       <div className="caro-seat-top">
         <span className={`caro-seat-mark caro-seat-mark--${markClass}`}>{badge}</span>
         {seat ? (
@@ -41,7 +45,7 @@ export function GamePlayerCard({
             <ProfileAvatar className="caro-seat-avatar" avatarKey={seat.avatarKey} displayName={seat.displayName} />
             <div className="caro-seat-identity">
               <strong>
-                {seat.displayName}
+                <span className="caro-seat-name">{seat.displayName}</span>
                 {isSelf && <em className="caro-self-tag">Bạn</em>}
               </strong>
               <span>
@@ -57,7 +61,16 @@ export function GamePlayerCard({
               </span>
             </div>
             {inMatchScore !== null && (
-              <span className="game-seat-live-score" title="Điểm trong ván">{inMatchScore}</span>
+              <motion.span
+                key={inMatchScore}
+                initial={{ scale: 1.28, opacity: 0.7 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 460, damping: 24 }}
+                className="game-seat-live-score"
+                title="Điểm trong ván"
+              >
+                {inMatchScore}
+              </motion.span>
             )}
           </>
         ) : (

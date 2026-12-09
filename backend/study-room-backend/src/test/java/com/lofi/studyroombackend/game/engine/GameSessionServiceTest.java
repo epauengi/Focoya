@@ -9,14 +9,19 @@ import com.lofi.studyroombackend.game.engine.dto.GameRoomSummaryResponse;
 import com.lofi.studyroombackend.game.engine.dto.GameStateEvent;
 import com.lofi.studyroombackend.game.games.BattleshipGameEngine;
 import com.lofi.studyroombackend.game.games.BullsAndCowsGameEngine;
+import com.lofi.studyroombackend.game.games.CheckersGameEngine;
 import com.lofi.studyroombackend.game.games.ConnectFourGameEngine;
 import com.lofi.studyroombackend.game.games.DotsAndBoxesGameEngine;
 import com.lofi.studyroombackend.game.games.GomokuGameEngine;
+import com.lofi.studyroombackend.game.games.HexGameEngine;
+import com.lofi.studyroombackend.game.games.MancalaGameEngine;
 import com.lofi.studyroombackend.game.games.MathDuelGameEngine;
 import com.lofi.studyroombackend.game.games.MemoryMatchGameEngine;
 import com.lofi.studyroombackend.game.games.NumberRaceGameEngine;
 import com.lofi.studyroombackend.game.games.ReactionBattleGameEngine;
 import com.lofi.studyroombackend.game.games.ReversiGameEngine;
+import com.lofi.studyroombackend.game.games.UltimateTttGameEngine;
+import com.lofi.studyroombackend.game.games.WordDuelGameEngine;
 import com.lofi.studyroombackend.realtime.PresenceRegistry;
 import com.lofi.studyroombackend.realtime.StompSecurityInterceptor;
 import com.lofi.studyroombackend.repository.UserRepository;
@@ -84,7 +89,12 @@ class GameSessionServiceTest {
                 new ReactionBattleGameEngine(),
                 new MathDuelGameEngine(),
                 new ReversiGameEngine(),
-                new BullsAndCowsGameEngine()
+                new BullsAndCowsGameEngine(),
+                new MancalaGameEngine(),
+                new UltimateTttGameEngine(),
+                new CheckersGameEngine(),
+                new HexGameEngine(),
+                new WordDuelGameEngine()
         ));
         userRepository = mock(UserRepository.class);
         users = new HashMap<>();
@@ -152,8 +162,8 @@ class GameSessionServiceTest {
     }
 
     @Test
-    void catalogListsAllTenGamesAndLobbyFiltersByGameType() {
-        assertThat(service.listCatalog()).hasSize(10);
+    void catalogListsAllFifteenGamesAndLobbyFiltersByGameType() {
+        assertThat(service.listCatalog()).hasSize(15);
         UserEntity host = createUser("Host");
 
         GameRoomSummaryResponse c4 = service.createRoom(roomReq("connect-four", "C4 Room", "PUBLIC"), host.getId());
@@ -202,6 +212,38 @@ class GameSessionServiceTest {
         assertThat(p1Latest.state().get("secretP2")).isNull();
         assertThat(p2Latest.state().get("mySecret")).isEqualTo("5678");
         assertThat(p2Latest.state().get("secretP1")).isNull();
+    }
+
+    @Test
+    void wordDuelHiddenStateIsolationNeverBroadcastsLettersToTopicOrOpponent() {
+        UserEntity p1 = createUser("Alice");
+        UserEntity p2 = createUser("Bob");
+        GameRoomSummaryResponse room = service.createRoom(roomReq("word-duel", "Wordle Duel", "PUBLIC"), p1.getId());
+
+        authenticateSession("w1", p1);
+        authenticateSession("w2", p2);
+        service.join("w1", p1.getId(), room.id(), null);
+        service.join("w2", p2.getId(), room.id(), null);
+        service.setReady("w1", p1.getId(), room.id(), true);
+        service.setReady("w2", p2.getId(), room.id(), true);
+
+        service.applyAction("w1", p1.getId(), room.id(), "GUESS", MAPPER.valueToTree(Map.of("word", "FOCUS")), UUID.randomUUID());
+
+        verify(messaging, never()).convertAndSend(eq("/topic/games/" + room.id() + "/state"), any(Object.class));
+
+        GameStateEvent p1Latest = capturedUserEvents(p1, "w1").stream()
+                .filter(GameStateEvent.class::isInstance)
+                .map(GameStateEvent.class::cast)
+                .toList().getLast();
+        GameStateEvent p2Latest = capturedUserEvents(p2, "w2").stream()
+                .filter(GameStateEvent.class::isInstance)
+                .map(GameStateEvent.class::cast)
+                .toList().getLast();
+
+        assertThat((List<?>) p1Latest.state().get("myGuesses")).hasSize(1);
+        assertThat((List<?>) p2Latest.state().get("myGuesses")).isEmpty();
+        assertThat((List<?>) p2Latest.state().get("oppPatterns")).hasSize(1);
+        assertThat(p2Latest.state().get("revealedWord")).isNull();
     }
 
     @Test

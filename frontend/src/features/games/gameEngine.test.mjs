@@ -201,10 +201,15 @@ function waitFor(predicate, message, timeoutMs = 800) {
 }
 
 describe("shared gameTypes & catalog", () => {
-  it("contains all 10 games and resolves caro alias to gomoku", () => {
-    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 10);
+  it("contains all 15 games and resolves caro alias to gomoku", () => {
+    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 15);
     assert.equal(gameCatalog.resolveGameSlug("caro"), "gomoku");
     assert.equal(gameCatalog.resolveGameSlug("connect-four"), "connect-four");
+    assert.equal(gameCatalog.resolveGameSlug("mancala"), "mancala");
+    assert.equal(gameCatalog.resolveGameSlug("ultimate-ttt"), "ultimate-ttt");
+    assert.equal(gameCatalog.resolveGameSlug("checkers"), "checkers");
+    assert.equal(gameCatalog.resolveGameSlug("hex"), "hex");
+    assert.equal(gameCatalog.resolveGameSlug("word-duel"), "word-duel");
     assert.equal(gameCatalog.resolveGameSlug("unknown"), null);
   });
 

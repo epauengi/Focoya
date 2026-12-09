@@ -1,7 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { playErrorCue, playSuccess } from '../engine/gameSound';
 import type { GameBoardProps } from './boardTypes';
 
-export function MathDuelBoard({ gameState, mySlot, canAct, onAction }: GameBoardProps) {
+export function MathDuelBoard({ gameState, mySlot, canAct, soundEnabled, onAction }: GameBoardProps) {
   const state = gameState.state;
   const questionNumber = typeof state.questionNumber === 'number' ? state.questionNumber : 1;
   const totalQuestions = typeof state.totalQuestions === 'number' ? state.totalQuestions : 10;
@@ -16,6 +18,19 @@ export function MathDuelBoard({ gameState, mySlot, canAct, onAction }: GameBoard
   const lastRoundWinner = typeof state.lastRoundWinner === 'string' ? state.lastRoundWinner : null;
 
   const canAnswer = canAct && Boolean(mySlot) && phase === 'QUESTION' && myChoice === null;
+
+  const prevPhaseRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevPhaseRef.current;
+    if (prev === 'QUESTION' && phase !== 'QUESTION') {
+      if (lastRoundWinner && lastRoundWinner === mySlot) {
+        playSuccess(soundEnabled);
+      } else if (myChoice !== null && correctIndex !== null && myChoice !== correctIndex) {
+        playErrorCue(soundEnabled);
+      }
+    }
+    prevPhaseRef.current = phase;
+  }, [phase, lastRoundWinner, mySlot, myChoice, correctIndex, soundEnabled]);
 
   useEffect(() => {
     if (!canAnswer) return;
@@ -35,19 +50,35 @@ export function MathDuelBoard({ gameState, mySlot, canAct, onAction }: GameBoard
     <div className="md-wrap">
       <div className="md-progress-row">
         <span>Câu {questionNumber}/{totalQuestions}</span>
-        <span>Chạm 6 điểm thắng ngay</span>
+        <span>Chạm 6 điểm thắng ngay ({gameState.inMatchScoreP1} : {gameState.inMatchScoreP2})</span>
       </div>
-      <div className="md-progress-bar" aria-hidden="true">
-        <div className="md-progress-fill" style={{ width: `${(questionNumber / totalQuestions) * 100}%` }} />
+
+      <div className="md-pips" aria-hidden="true">
+        {Array.from({ length: totalQuestions }, (_, idx) => {
+          const step = idx + 1;
+          const statusCls = step < questionNumber ? ' is-past' : step === questionNumber ? ' is-current' : '';
+          return <span key={step} className={`md-pip${statusCls}`} />;
+        })}
       </div>
 
       <div className="md-question-card">
-        <strong className="md-prompt">{prompt}</strong>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${questionNumber}-${prompt}`}
+            initial={{ opacity: 0, y: 10, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <strong className="md-prompt">{prompt}</strong>
+          </motion.div>
+        </AnimatePresence>
+
         {phase === 'QUESTION' && myChoice !== null && (
-          <p className="md-wait-note">Bạn đã chọn — đang chờ kết quả câu hỏi…</p>
+          <p className="md-wait-note">Bạn đã chọn, đang chờ kết quả câu hỏi…</p>
         )}
         {phase !== 'QUESTION' && (
-          <p className="md-result-note">
+          <p className={`md-result-note${lastRoundWinner === mySlot ? ' is-win' : ''}`}>
             {lastRoundWinner === mySlot
               ? 'Chính xác! +1 điểm cho bạn'
               : lastRoundWinner
@@ -63,9 +94,12 @@ export function MathDuelBoard({ gameState, mySlot, canAct, onAction }: GameBoard
           const isCorrect = correctIndex === idx;
           const isWrongPicked = correctIndex !== null && isPicked && !isCorrect;
           return (
-            <button
+            <motion.button
               key={idx}
               type="button"
+              animate={isWrongPicked ? { x: [0, -6, 6, -4, 4, 0] } : isCorrect ? { scale: [1, 1.04, 1] } : { x: 0 }}
+              transition={{ duration: 0.26 }}
+              whileTap={canAnswer ? { y: 2, scale: 0.97 } : undefined}
               className={`md-opt-btn${isPicked ? ' is-picked' : ''}${isCorrect ? ' is-correct' : ''}${isWrongPicked ? ' is-wrong' : ''}`}
               disabled={!canAnswer}
               onClick={() => {
@@ -74,7 +108,7 @@ export function MathDuelBoard({ gameState, mySlot, canAct, onAction }: GameBoard
             >
               <span className="md-opt-key">{idx + 1}</span>
               <strong>{opt}</strong>
-            </button>
+            </motion.button>
           );
         })}
       </div>

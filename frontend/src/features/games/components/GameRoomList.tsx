@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Eye, RefreshCw } from 'lucide-react';
+import { Clock, Eye, Hash, RefreshCw, Users, Zap } from 'lucide-react';
+import { motion } from 'motion/react';
 import { ProfileAvatar } from '../../profile/ProfileAvatar';
 import { STATIC_GAME_CATALOG } from '../engine/gameCatalog';
 import { gameApiErrorMessage } from '../engine/gameApi';
@@ -78,7 +79,14 @@ export function GameRoomList({
                 aria-pressed={filter === key}
                 onClick={() => setFilter(key)}
               >
-                {filter === key && <span className="rooms-filter-pill" aria-hidden="true" />}
+                {filter === key && (
+                  <motion.span
+                    layoutId="games-room-filter-pill"
+                    className="rooms-filter-pill"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    aria-hidden="true"
+                  />
+                )}
                 <span className="rooms-filter-label">{label}</span>
               </button>
             ))}
@@ -129,11 +137,20 @@ export function GameRoomList({
                     </span>
                   </div>
                   <p className="games-table-meta">
-                    <span>{room.mode === 'SIMULTANEOUS' ? 'Đồng thời' : 'Theo lượt'}</span>
-                    <span>·</span>
-                    <span>{room.turnSeconds}s</span>
-                    <span>·</span>
-                    <span>Mã: {room.inviteCode ?? '—'}</span>
+                    <span className="games-table-meta-item">
+                      {room.mode === 'SIMULTANEOUS' ? <Zap size={13} aria-hidden="true" /> : <Users size={13} aria-hidden="true" />}
+                      {room.mode === 'SIMULTANEOUS' ? 'Đồng thời' : 'Theo lượt'}
+                    </span>
+                    <span className="games-table-meta-item">
+                      <Clock size={13} aria-hidden="true" />
+                      {room.turnSeconds}s
+                    </span>
+                    {room.inviteCode && (
+                      <span className="games-table-meta-item">
+                        <Hash size={13} aria-hidden="true" />
+                        {room.inviteCode}
+                      </span>
+                    )}
                   </p>
                 </div>
 

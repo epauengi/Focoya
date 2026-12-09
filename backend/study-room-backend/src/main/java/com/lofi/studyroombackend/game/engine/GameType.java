@@ -15,7 +15,12 @@ public enum GameType {
     REACTION_BATTLE("reaction-battle"),
     MATH_DUEL("math-duel"),
     REVERSI("reversi"),
-    BULLS_AND_COWS("bulls-and-cows");
+    BULLS_AND_COWS("bulls-and-cows"),
+    MANCALA("mancala"),
+    ULTIMATE_TTT("ultimate-ttt"),
+    CHECKERS("checkers"),
+    HEX("hex"),
+    WORD_DUEL("word-duel");
 
     private final String slug;
 

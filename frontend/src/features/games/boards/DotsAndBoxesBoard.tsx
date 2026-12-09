@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { motion } from 'motion/react';
 import type { GameBoardProps } from './boardTypes';
 
 const SIZE = 4;
@@ -72,9 +73,18 @@ export function DotsAndBoxesBoard({ gameState, mySlot, canAct, onAction }: GameB
             const boxOwner = boxes[br]?.[bc] ?? 0;
             return (
               <Fragment key={`${gr}-${gc}`}>
-                <div className={`dab-box${boxOwner === 1 ? ' is-p1' : boxOwner === 2 ? ' is-p2' : ''}`}>
-                  {boxOwner === 1 ? 'P1' : boxOwner === 2 ? 'P2' : ''}
-                </div>
+                {boxOwner !== 0 ? (
+                  <motion.div
+                    initial={{ scale: 0.55, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                    className={`dab-box${boxOwner === 1 ? ' is-p1' : ' is-p2'}`}
+                  >
+                    {boxOwner === 1 ? 'P1' : 'P2'}
+                  </motion.div>
+                ) : (
+                  <div className="dab-box" />
+                )}
               </Fragment>
             );
           }),

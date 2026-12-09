@@ -5,14 +5,19 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lofi.studyroombackend.game.CaroRulesEngine;
 import com.lofi.studyroombackend.game.games.BattleshipGameEngine;
 import com.lofi.studyroombackend.game.games.BullsAndCowsGameEngine;
+import com.lofi.studyroombackend.game.games.CheckersGameEngine;
 import com.lofi.studyroombackend.game.games.ConnectFourGameEngine;
 import com.lofi.studyroombackend.game.games.DotsAndBoxesGameEngine;
 import com.lofi.studyroombackend.game.games.GomokuGameEngine;
+import com.lofi.studyroombackend.game.games.HexGameEngine;
+import com.lofi.studyroombackend.game.games.MancalaGameEngine;
 import com.lofi.studyroombackend.game.games.MathDuelGameEngine;
 import com.lofi.studyroombackend.game.games.MemoryMatchGameEngine;
 import com.lofi.studyroombackend.game.games.NumberRaceGameEngine;
 import com.lofi.studyroombackend.game.games.ReactionBattleGameEngine;
 import com.lofi.studyroombackend.game.games.ReversiGameEngine;
+import com.lofi.studyroombackend.game.games.UltimateTttGameEngine;
+import com.lofi.studyroombackend.game.games.WordDuelGameEngine;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -302,5 +307,147 @@ class GameEnginesUnitTest {
         assertThat(cracked.winner()).isEqualTo(PlayerSlot.P1);
         assertThat(cracked.winReason()).isEqualTo(GameWinReason.CODE_CRACKED);
         assertThat(engine.toPublicView(state, null).get("secretP2")).isEqualTo("5678");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void mancalaSowsAwardsExtraTurnAndCapturesOppositePit() {
+        MancalaGameEngine engine = new MancalaGameEngine();
+        Object state = engine.createInitialState(Map.of(), PlayerSlot.P1, NOW);
+
+        // P1 sows pit 2 (4 stones) -> lands in P1 store (6) -> extra turn!
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "SOW", json(Map.of("pit", 2)), NOW).accepted()).isTrue();
+        assertThat(engine.currentTurn(state)).isEqualTo(PlayerSlot.P1);
+        assertThat(engine.toPublicView(state, PlayerSlot.P1).get("extraTurn")).isEqualTo(true);
+
+        // P1 sows pit 4 (5 stones) -> pits[4]=0, turn goes to P2
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "SOW", json(Map.of("pit", 4)), NOW).accepted()).isTrue();
+        assertThat(engine.currentTurn(state)).isEqualTo(PlayerSlot.P2);
+
+        // P2 sows pit 8 (5 stones: 9,10,11,12,13) -> lands in P2 store (13) -> extra turn!
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "SOW", json(Map.of("pit", 8)), NOW).accepted()).isTrue();
+        assertThat(engine.currentTurn(state)).isEqualTo(PlayerSlot.P2);
+
+        // P2 sows pit 7 (5 stones: 8,9,10,11,12) -> turn goes to P1 (pits[8] now has 1)
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "SOW", json(Map.of("pit", 7)), NOW).accepted()).isTrue();
+        assertThat(engine.currentTurn(state)).isEqualTo(PlayerSlot.P1);
+
+        // P1 sows pit 0 (4 stones) -> lands in empty own pit 4, capturing 1 + 1 = 2 into store 6 (2 -> 4)
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "SOW", json(Map.of("pit", 0)), NOW).accepted()).isTrue();
+        Map<String, Object> view = engine.toPublicView(state, PlayerSlot.P1);
+        assertThat(view.get("capturedCount")).isEqualTo(2);
+        List<Integer> pits = (List<Integer>) view.get("pits");
+        assertThat(pits.get(4)).isEqualTo(0);
+        assertThat(pits.get(8)).isEqualTo(0);
+        assertThat(engine.inMatchScores(state)).containsExactly(4, 1);
+    }
+
+    @Test
+    void ultimateTttEnforcesActiveBoardAndDetectsMacroWin() {
+        UltimateTttGameEngine engine = new UltimateTttGameEngine();
+        Object state = engine.createInitialState(Map.of(), PlayerSlot.P1, NOW);
+
+        // 1. P1 (0,1) -> reject P2 wrong board (2,0) -> P2 (1,0)
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 0, "cell", 1)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 2, "cell", 0)), NOW).accepted()).isFalse();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 1, "cell", 0)), NOW).accepted()).isTrue();
+
+        // 2. P1 (0,2) -> P2 (2,0) -> P1 (0,0) wins board 0 (free board next)
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 0, "cell", 2)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 2, "cell", 0)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 0, "cell", 0)), NOW).accepted()).isTrue();
+        assertThat(engine.inMatchScores(state)).containsExactly(1, 0);
+
+        // 3. P2 (3,1) -> P1 (1,4) -> P2 (4,1) -> P1 (1,5) -> P2 (5,1) -> P1 (1,3) wins board 1
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 3, "cell", 1)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 1, "cell", 4)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 4, "cell", 1)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 1, "cell", 5)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 5, "cell", 1)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 1, "cell", 3)), NOW).accepted()).isTrue();
+        assertThat(engine.inMatchScores(state)).containsExactly(2, 0);
+
+        // 4. P2 (3,2) -> P1 (2,4) -> P2 (4,2) -> P1 (2,5) -> P2 (5,2) -> P1 (2,3) wins board 2 -> macro win {0,1,2}
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 3, "cell", 2)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 2, "cell", 4)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 4, "cell", 2)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 2, "cell", 5)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("board", 5, "cell", 2)), NOW).accepted()).isTrue();
+        ActionResult win = engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("board", 2, "cell", 3)), NOW);
+        assertThat(win.matchFinished()).isTrue();
+        assertThat(win.winner()).isEqualTo(PlayerSlot.P1);
+        assertThat(win.winReason()).isEqualTo(GameWinReason.NORMAL);
+    }
+
+    @Test
+    void checkersEnforcesMandatoryJumpAndUpdatesCaptureScore() {
+        CheckersGameEngine engine = new CheckersGameEngine();
+        Object state = engine.createInitialState(Map.of(), PlayerSlot.P1, NOW);
+
+        // P1 moves (5,0) -> (4,1), P2 moves (2,3) -> (3,2)
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("fromRow", 5, "fromCol", 0, "toRow", 4, "toCol", 1)), NOW).accepted()).isTrue();
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "MOVE", json(Map.of("fromRow", 2, "fromCol", 3, "toRow", 3, "toCol", 2)), NOW).accepted()).isTrue();
+
+        // Now P1 MUST jump (4,1) -> (2,3); normal step (5,2) -> (4,3) is rejected with MUST_JUMP
+        ActionResult illegalStep = engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("fromRow", 5, "fromCol", 2, "toRow", 4, "toCol", 3)), NOW);
+        assertThat(illegalStep.accepted()).isFalse();
+        assertThat(illegalStep.errorCode()).isEqualTo("MUST_JUMP");
+
+        ActionResult jump = engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("fromRow", 4, "fromCol", 1, "toRow", 2, "toCol", 3)), NOW);
+        assertThat(jump.accepted()).isTrue();
+        assertThat(engine.inMatchScores(state)).containsExactly(1, 0);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void hexSupportsPieSwapAndDetectsWinningBridge() {
+        HexGameEngine engine = new HexGameEngine();
+        Object state = engine.createInitialState(Map.of(), PlayerSlot.P1, NOW);
+
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "MOVE", json(Map.of("row", 1, "col", 2)), NOW).accepted()).isTrue();
+        assertThat(engine.toPublicView(state, PlayerSlot.P2).get("canSwap")).isEqualTo(true);
+        assertThat(engine.applyAction(state, PlayerSlot.P2, "SWAP", json(Map.of()), NOW).accepted()).isTrue();
+        assertThat(engine.toPublicView(state, PlayerSlot.P1).get("canSwap")).isEqualTo(false);
+        assertThat(engine.currentTurn(state)).isEqualTo(PlayerSlot.P1);
+
+        // Fresh board: P1 connects col 0 from row 0 down to row 8
+        Object s2 = engine.createInitialState(Map.of(), PlayerSlot.P1, NOW);
+        for (int r = 0; r < 8; r++) {
+            assertThat(engine.applyAction(s2, PlayerSlot.P1, "MOVE", json(Map.of("row", r, "col", 0)), NOW).accepted()).isTrue();
+            assertThat(engine.applyAction(s2, PlayerSlot.P2, "MOVE", json(Map.of("row", r, "col", 5)), NOW).accepted()).isTrue();
+        }
+        ActionResult win = engine.applyAction(s2, PlayerSlot.P1, "MOVE", json(Map.of("row", 8, "col", 0)), NOW);
+        assertThat(win.matchFinished()).isTrue();
+        assertThat(win.winner()).isEqualTo(PlayerSlot.P1);
+        List<Map<String, Integer>> path = (List<Map<String, Integer>>) engine.toPublicView(s2, PlayerSlot.P1).get("winningPath");
+        assertThat(path).hasSize(9);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void wordDuelEvaluatesDuplicateLettersIsolatesHiddenStateAndAwardsCodeCracked() {
+        assertThat(WordDuelGameEngine.evaluateWordleGuess("ALLEY", "APPLE")).containsExactly(2, 1, 0, 1, 0);
+
+        WordDuelGameEngine engine = new WordDuelGameEngine();
+        Object state = engine.createInitialStateWithSecretForTest("APPLE", NOW, 120);
+
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "GUESS", json(Map.of("word", "bad")), NOW).accepted()).isFalse();
+        assertThat(engine.applyAction(state, PlayerSlot.P1, "GUESS", json(Map.of("word", "ALLEY")), NOW).accepted()).isTrue();
+
+        Map<String, Object> p1View = engine.toPublicView(state, PlayerSlot.P1);
+        Map<String, Object> p2View = engine.toPublicView(state, PlayerSlot.P2);
+        Map<String, Object> specView = engine.toPublicView(state, null);
+
+        assertThat((List<?>) p1View.get("myGuesses")).hasSize(1);
+        assertThat((List<?>) p2View.get("myGuesses")).isEmpty();
+        assertThat((List<?>) p2View.get("oppPatterns")).hasSize(1);
+        assertThat((List<?>) specView.get("myGuesses")).isEmpty();
+        assertThat(p2View.get("revealedWord")).isNull();
+
+        ActionResult cracked = engine.applyAction(state, PlayerSlot.P2, "GUESS", json(Map.of("word", "APPLE")), NOW);
+        assertThat(cracked.matchFinished()).isTrue();
+        assertThat(cracked.winner()).isEqualTo(PlayerSlot.P2);
+        assertThat(cracked.winReason()).isEqualTo(GameWinReason.CODE_CRACKED);
+        assertThat(engine.toPublicView(state, null).get("revealedWord")).isEqualTo("APPLE");
     }
 }

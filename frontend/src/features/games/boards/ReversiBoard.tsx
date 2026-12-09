@@ -5,6 +5,7 @@ import type { GameBoardProps } from './boardTypes';
 const SIZE = 8;
 const EMPTY_BOARD = Array.from({ length: SIZE }, () => Array<number>(SIZE).fill(0));
 const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+const CORNER_MARKERS = new Set(['2,2', '2,6', '6,2', '6,6']);
 
 export function ReversiBoard({ gameState, mySlot, canAct, onAction }: GameBoardProps) {
   const state = gameState.state;
@@ -53,7 +54,7 @@ export function ReversiBoard({ gameState, mySlot, canAct, onAction }: GameBoardP
 
       {passedSlot && (
         <div className="rev-pass-note" role="status">
-          {passedSlot === mySlot ? 'Bạn không có nước đi hợp lệ nên bị mất lượt.' : 'Đối thủ không có nước đi — bạn được đi tiếp!'}
+          {passedSlot === mySlot ? 'Bạn không có nước đi hợp lệ nên bị mất lượt.' : 'Đối thủ không có nước đi, bạn được đi tiếp!'}
         </div>
       )}
 
@@ -77,28 +78,61 @@ export function ReversiBoard({ gameState, mySlot, canAct, onAction }: GameBoardP
                 const isLegal = canAct && validSet.has(key);
                 const isLast = lastMove?.row === r && lastMove?.col === c;
                 const isFlipped = flippedSet.has(key);
+                const flipDist = isFlipped && typeof lastMove?.row === 'number' && typeof lastMove?.col === 'number'
+                  ? Math.max(Math.abs(r - lastMove.row), Math.abs(c - lastMove.col))
+                  : 0;
+                const hasMarker = CORNER_MARKERS.has(key);
+
                 return (
                   <button
                     key={key}
                     type="button"
                     role="gridcell"
-                    className={`rev-cell${isLegal ? ' is-legal' : ''}${isLast ? ' is-last' : ''}`}
+                    className={`rev-cell${isLegal ? ' is-legal' : ''}${isLast ? ' is-last' : ''}${isFlipped ? ' is-flipped' : ''}`}
                     disabled={!isLegal}
                     aria-label={`Ô ${COLS[c]}${r + 1}${cell === 1 ? ', quân đen' : cell === 2 ? ', quân trắng' : isLegal ? ', nước hợp lệ' : ', trống'}`}
                     onClick={() => {
                       if (isLegal) onAction('MOVE', { row: r, col: c });
                     }}
                   >
+                    {hasMarker && <span className="rev-corner-dot" aria-hidden="true" />}
+
                     {cell !== 0 && (
                       <motion.span
                         key={`${key}-${cell}`}
-                        className={`rev-disc rev-disc--${cell === 1 ? 'p1' : 'p2'}`}
-                        initial={isFlipped ? { scaleX: 0.15 } : isLast ? { scale: 0.65, opacity: 0 } : false}
-                        animate={{ scaleX: 1, scale: 1, opacity: 1 }}
-                        transition={{ duration: 0.24 }}
-                      />
+                        className={`rev-disc-3d rev-disc-3d--${cell === 1 ? 'p1' : 'p2'}`}
+                        initial={
+                          isFlipped
+                            ? { rotateY: 180, scale: 1 }
+                            : isLast
+                              ? { scale: 0.55, opacity: 0 }
+                              : false
+                        }
+                        animate={
+                          isFlipped
+                            ? { rotateY: 0, scale: [1, 1.15, 1] }
+                            : { rotateY: 0, scale: 1, opacity: 1 }
+                        }
+                        transition={{
+                          duration: isFlipped ? 0.38 : 0.22,
+                          delay: isFlipped ? Math.min(flipDist * 0.045, 0.28) : 0,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                      >
+                        <span className="rev-disc-face rev-disc-face--front" />
+                        <span className="rev-disc-face rev-disc-face--back" />
+                      </motion.span>
                     )}
-                    {cell === 0 && isLegal && <span className="rev-hint-dot" aria-hidden="true" />}
+
+                    {cell === 0 && isLegal && (
+                      <>
+                        <span className="rev-hint-dot" aria-hidden="true" />
+                        <span
+                          className={`rev-ghost-disc rev-ghost-disc--${mySlot === 'P2' ? 'p2' : 'p1'}`}
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
                   </button>
                 );
               }),

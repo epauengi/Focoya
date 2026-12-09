@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import {
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import type { AmbientPreset, Playback } from "@/features/rooms/ambientAudio";
 import { getUnicodeInitials } from "@/data/homeData";
 import {
@@ -44,6 +53,12 @@ export function FocoyaRoomPreview({
   const activeRoom =
     PREVIEW_ROOMS.find((room) => room.id === activeRoomId) ?? PREVIEW_ROOMS[0];
   const roomCopy = copy.rooms[activeRoom.id];
+  const activeMode =
+    copy.modes.find((mode) => mode.id === timerMode) ?? copy.modes[0];
+  const progressRatio =
+    activeMode.seconds > 0
+      ? Math.max(0, Math.min(1, secondsLeft / activeMode.seconds))
+      : 0;
   const isAudioPlayingHere =
     (audioState === "playing" || audioState === "starting") &&
     activePreset === activeRoom.preset;
@@ -71,165 +86,47 @@ export function FocoyaRoomPreview({
   };
 
   const handleReset = () => {
-    const current =
-      copy.modes.find((mode) => mode.id === timerMode) ?? copy.modes[0];
     setRunning(false);
-    setSecondsLeft(current.seconds);
+    setSecondsLeft(activeMode.seconds);
     setAnnouncement("");
   };
 
+  const soundButtonText =
+    audioState === "error"
+      ? copy.soundErrorLabel
+      : isAudioPlayingHere
+        ? roomCopy.ambienceLabel
+        : `${copy.soundOffLabel}: ${roomCopy.ambienceLabel}`;
+
+  const soundAriaLabel =
+    audioState === "error"
+      ? copy.soundErrorLabel
+      : isAudioPlayingHere
+        ? `${copy.soundOnLabel}: ${roomCopy.ambienceLabel}`
+        : `${copy.soundOffLabel}: ${roomCopy.ambienceLabel}`;
+
   return (
-    <div className="nw-preview-inner">
-      <div className="nw-preview-head">
-        <div>
+    <MotionConfig reducedMotion="user">
+      <div className="nw-preview-inner">
+        <div className="nw-preview-head">
           <h2 className="nw-preview-title">{copy.title}</h2>
-          <p className="nw-preview-sub">{copy.subtitle}</p>
-        </div>
-
-        <div
-          className="nw-preview-tabs"
-          role="tablist"
-          aria-label={copy.tablistAria}
-        >
-          {PREVIEW_ROOMS.map((room) => {
-            const selected = room.id === activeRoom.id;
-            return (
-              <button
-                key={room.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                className={`nw-preview-tab${selected ? " is-active" : ""}`}
-                onClick={() => onSelectRoom(room.id)}
-              >
-                {room.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="nw-preview-window">
-        <img
-          src={activeRoom.image}
-          alt={activeRoom.name}
-          width={1280}
-          height={720}
-          loading="lazy"
-          decoding="async"
-          className="nw-preview-bg"
-        />
-        <div className="nw-preview-scrim" aria-hidden="true" />
-
-        <div className="nw-preview-top">
-          <div className="nw-preview-room-badge">
-            <span className="nw-preview-room-name">{activeRoom.name}</span>
-            <span className="nw-preview-room-sub">{roomCopy.subtitle}</span>
-          </div>
-          <span className="nw-preview-demo-pill">{copy.demoBadge}</span>
-        </div>
-
-        <div className="nw-preview-center">
-          <div className="nw-preview-modes" role="group" aria-label="Pomodoro">
-            {copy.modes.map((mode) => (
-              <button
-                key={mode.id}
-                type="button"
-                className={`nw-preview-mode-btn${timerMode === mode.id ? " is-active" : ""}`}
-                aria-pressed={timerMode === mode.id}
-                onClick={() => handleModeChange(mode.id, mode.seconds)}
-              >
-                {mode.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="nw-preview-clock" aria-label={formatClock(secondsLeft)}>
-            {formatClock(secondsLeft)}
-          </div>
-
-          <div className="nw-preview-controls">
-            <button
-              type="button"
-              className="nw-preview-start"
-              onClick={() => setRunning((prev) => !prev)}
-            >
-              {running ? copy.pauseLabel : copy.startLabel}
-            </button>
-            <button
-              type="button"
-              className="nw-preview-reset"
-              onClick={handleReset}
-            >
-              {copy.resetLabel}
-            </button>
-          </div>
-
-          <ul className="nw-preview-seats" aria-label={copy.demoBadge}>
-            {roomCopy.seats.map((seat) => (
-              <li key={seat.name} className="nw-preview-seat">
-                <span className="nw-preview-avatar" aria-hidden="true">
-                  {getUnicodeInitials(seat.name)}
-                </span>
-                <span className="nw-preview-seat-meta">
-                  <strong>{seat.name}</strong>
-                  <small>
-                    <i
-                      className={
-                        seat.studying
-                          ? "nw-seat-dot nw-seat-dot--study"
-                          : "nw-seat-dot nw-seat-dot--break"
-                      }
-                      aria-hidden="true"
-                    />
-                    {seat.status}
-                  </small>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="nw-preview-bar">
-          <button
-            type="button"
-            className={`nw-preview-sound${isAudioPlayingHere ? " is-playing" : ""}`}
-            aria-pressed={isAudioPlayingHere}
-            onClick={() => onToggleRoomAudio(activeRoom.preset)}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              {isAudioPlayingHere ? (
-                <>
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-                </>
-              ) : (
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-              )}
-            </svg>
-            <span>
-              {audioState === "error"
-                ? copy.soundErrorLabel
-                : isAudioPlayingHere
-                  ? `${copy.soundOnLabel}: ${roomCopy.ambienceLabel}`
-                  : `${copy.soundOffLabel} · ${roomCopy.ambienceLabel}`}
-            </span>
-          </button>
-
-          <div className="nw-preview-bar-right">
-            <span className="nw-preview-privacy">{copy.privacyNote}</span>
-            <Link to={enterRoute} className="nw-preview-cta">
+          <div className="nw-preview-rule" aria-hidden="true" />
+          <div className="nw-preview-subrow">
+            <p className="nw-preview-sub">{copy.subtitle}</p>
+            <Link to={enterRoute} className="nw-preview-enter-link">
+              <span className="nw-circle-arrow nw-circle-arrow--brand">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h13M13 6l6 6-6 6" />
+                </svg>
+              </span>
               <span>
                 {isAuthenticated ? copy.enterRoomAuth : copy.enterRoomGuest}
               </span>
@@ -237,10 +134,202 @@ export function FocoyaRoomPreview({
           </div>
         </div>
 
-        <span className="nw-sr-only" aria-live="polite">
-          {announcement}
-        </span>
+        <div className="nw-preview-shell">
+          <div className="nw-preview-stage">
+            <AnimatePresence mode="sync" initial={false}>
+              <motion.img
+                key={activeRoom.id}
+                src={activeRoom.image}
+                alt={activeRoom.name}
+                width={1280}
+                height={720}
+                decoding="async"
+                className="nw-preview-bg"
+                initial={{ opacity: 0, scale: 1.02 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </AnimatePresence>
+            <div className="nw-preview-vignette" aria-hidden="true" />
+
+            <div className="nw-preview-focus">
+              <div className="nw-preview-modes" role="group" aria-label="Pomodoro">
+                {copy.modes.map((mode) => {
+                  const isSelected = timerMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      className={`nw-preview-mode-btn${isSelected ? " is-active" : ""}`}
+                      aria-pressed={isSelected}
+                      onClick={() => handleModeChange(mode.id, mode.seconds)}
+                    >
+                      {isSelected ? (
+                        <motion.span
+                          layoutId="nw-preview-mode-pill"
+                          className="nw-preview-mode-pill"
+                          transition={{
+                            type: "spring",
+                            stiffness: 420,
+                            damping: 34,
+                          }}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <span className="nw-preview-mode-label">{mode.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div
+                className="nw-preview-clock"
+                aria-label={formatClock(secondsLeft)}
+              >
+                {formatClock(secondsLeft)}
+              </div>
+
+              <div className="nw-preview-progress" aria-hidden="true">
+                <div
+                  className="nw-preview-progress-fill"
+                  style={{ transform: `scaleX(${progressRatio})` }}
+                />
+              </div>
+
+              <div className="nw-preview-controls">
+                <button
+                  type="button"
+                  className={`nw-preview-start${running ? " is-running" : ""}`}
+                  onClick={() => setRunning((prev) => !prev)}
+                >
+                  {running ? (
+                    <Pause size={16} aria-hidden="true" />
+                  ) : (
+                    <Play size={16} aria-hidden="true" />
+                  )}
+                  <span>{running ? copy.pauseLabel : copy.startLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  className="nw-preview-reset"
+                  aria-label={copy.resetLabel}
+                  title={copy.resetLabel}
+                  onClick={handleReset}
+                >
+                  <RotateCcw size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="nw-preview-footer">
+              <div className="nw-preview-caption">
+                <div className="nw-preview-room-name">{activeRoom.name}</div>
+                <div className="nw-preview-room-sub">{roomCopy.subtitle}</div>
+              </div>
+
+              <button
+                type="button"
+                className={`nw-preview-sound${isAudioPlayingHere ? " is-playing" : ""}`}
+                aria-pressed={isAudioPlayingHere}
+                aria-label={soundAriaLabel}
+                onClick={() => onToggleRoomAudio(activeRoom.preset)}
+              >
+                {isAudioPlayingHere ? (
+                  <>
+                    <Volume2 size={16} aria-hidden="true" />
+                    <span className="nw-eq" aria-hidden="true">
+                      <span />
+                      <span />
+                      <span />
+                    </span>
+                  </>
+                ) : (
+                  <VolumeX size={16} aria-hidden="true" />
+                )}
+                <span>{soundButtonText}</span>
+              </button>
+            </div>
+          </div>
+
+          <aside className="nw-preview-rail">
+            <div
+              className="nw-preview-scenes"
+              role="tablist"
+              aria-label={copy.tablistAria}
+            >
+              {PREVIEW_ROOMS.map((room) => {
+                const selected = room.id === activeRoom.id;
+                const sceneAmbience = copy.rooms[room.id].ambienceLabel;
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    className={`nw-preview-scene-btn${selected ? " is-active" : ""}`}
+                    onClick={() => onSelectRoom(room.id)}
+                  >
+                    <img
+                      src={room.image}
+                      alt=""
+                      width={108}
+                      height={76}
+                      loading="lazy"
+                      decoding="async"
+                      className="nw-preview-scene-thumb"
+                      aria-hidden="true"
+                    />
+                    <span className="nw-preview-scene-meta">
+                      <span className="nw-preview-scene-name">{room.name}</span>
+                      <span className="nw-preview-scene-ambience">
+                        {sceneAmbience}
+                      </span>
+                    </span>
+                    <span className="nw-preview-scene-dot" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="nw-preview-rail-divider" aria-hidden="true" />
+
+            <div className="nw-preview-presence">
+              <div className="nw-preview-presence-caption">{copy.demoBadge}</div>
+              <ul className="nw-preview-seats" aria-label={copy.demoBadge}>
+                {roomCopy.seats.map((seat) => (
+                  <li key={seat.name} className="nw-preview-seat">
+                    <span className="nw-preview-avatar" aria-hidden="true">
+                      {getUnicodeInitials(seat.name)}
+                    </span>
+                    <span className="nw-preview-seat-name">{seat.name}</span>
+                    <span className="nw-preview-seat-status">
+                      <i
+                        className={
+                          seat.studying
+                            ? "nw-seat-dot nw-seat-dot--study"
+                            : "nw-seat-dot nw-seat-dot--break"
+                        }
+                        aria-hidden="true"
+                      />
+                      <span>{seat.status}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="nw-preview-privacy">
+              <ShieldCheck size={14} aria-hidden="true" />
+              <span>{copy.privacyNote}</span>
+            </div>
+          </aside>
+
+          <span className="nw-sr-only" aria-live="polite">
+            {announcement}
+          </span>
+        </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
