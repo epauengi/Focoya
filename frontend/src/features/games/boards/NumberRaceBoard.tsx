@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
+import { Crown } from 'lucide-react';
+import { playErrorCue, playKeyClick } from '../engine/gameSound';
 import type { GameBoardProps } from './boardTypes';
 
-export function NumberRaceBoard({ gameState, mySlot, canAct, onAction }: GameBoardProps) {
+export function NumberRaceBoard({ gameState, mySlot, canAct, soundEnabled, onAction }: GameBoardProps) {
   const [wrongIdx, setWrongIdx] = useState<number | null>(null);
   const state = gameState.state;
   const board = Array.isArray(state.board) ? (state.board as number[]) : [];
@@ -15,19 +18,24 @@ export function NumberRaceBoard({ gameState, mySlot, canAct, onAction }: GameBoa
   function handleTap(index: number, value: number) {
     if (!canAct || !mySlot) return;
     if (value !== nextNumber) {
+      playErrorCue(soundEnabled);
       setWrongIdx(index);
-      setTimeout(() => setWrongIdx((prev) => (prev === index ? null : prev)), 280);
+      setTimeout(() => setWrongIdx((prev) => (prev === index ? null : prev)), 320);
       return;
     }
+    playKeyClick(soundEnabled);
     onAction('TAP', { index });
   }
 
   return (
     <div className="nr-wrap">
       <div className="nr-lanes">
-        <div className="nr-lane">
+        <div className={`nr-lane${p1 > p2 ? ' is-leading' : ''}`}>
           <div className="nr-lane-head">
-            <span>{gameState.player1?.displayName ?? 'Người chơi 1'}</span>
+            <span>
+              {p1 > p2 && <Crown size={12} aria-hidden="true" />}
+              {gameState.player1?.displayName ?? 'Người chơi 1'}
+            </span>
             <strong>{p1}/{target}</strong>
           </div>
           <div className="nr-track">
@@ -35,9 +43,12 @@ export function NumberRaceBoard({ gameState, mySlot, canAct, onAction }: GameBoa
           </div>
         </div>
 
-        <div className="nr-lane">
+        <div className={`nr-lane${p2 > p1 ? ' is-leading' : ''}`}>
           <div className="nr-lane-head">
-            <span>{gameState.player2?.displayName ?? 'Người chơi 2'}</span>
+            <span>
+              {p2 > p1 && <Crown size={12} aria-hidden="true" />}
+              {gameState.player2?.displayName ?? 'Người chơi 2'}
+            </span>
             <strong>{p2}/{target}</strong>
           </div>
           <div className="nr-track">
@@ -48,7 +59,15 @@ export function NumberRaceBoard({ gameState, mySlot, canAct, onAction }: GameBoa
 
       {mySlot && gameState.status === 'PLAYING' && (
         <div className="nr-next-target" role="status">
-          Số tiếp theo cần tìm: <strong>{Math.min(target, nextNumber)}</strong>
+          <span>Số tiếp theo cần tìm</span>
+          <motion.strong
+            key={Math.min(target, nextNumber)}
+            initial={{ scale: 1.35, opacity: 0.5 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 24 }}
+          >
+            {Math.min(target, nextNumber)}
+          </motion.strong>
         </div>
       )}
 
@@ -57,16 +76,19 @@ export function NumberRaceBoard({ gameState, mySlot, canAct, onAction }: GameBoa
           const isDone = Boolean(mySlot && num <= myProgress);
           const isWrong = wrongIdx === idx;
           return (
-            <button
+            <motion.button
               key={`${idx}-${num}`}
               type="button"
               role="gridcell"
+              animate={isWrong ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}
+              transition={{ duration: 0.28 }}
+              whileTap={!isDone && canAct && mySlot ? { y: 2, scale: 0.94 } : undefined}
               className={`nr-cell${isDone ? ' is-done' : ''}${isWrong ? ' is-wrong' : ''}`}
               disabled={!canAct || !mySlot || isDone}
               onClick={() => handleTap(idx, num)}
             >
-              {num}
-            </button>
+              <span>{num}</span>
+            </motion.button>
           );
         })}
       </div>

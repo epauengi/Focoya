@@ -11,7 +11,8 @@ function StoneGlyph({ mark, ghost = false, animated = false }: {
   ghost?: boolean;
   animated?: boolean;
 }) {
-  const color = mark === 'X' ? '#1D4ED8' : '#D93848';
+  const strokePaint = mark === 'X' ? 'url(#caro-x-grad)' : 'url(#caro-o-grad)';
+  const specular = mark === 'X' ? '#93c5fd' : '#fda4af';
   const commonProps = {
     viewBox: '0 0 100 100',
     className: `caro-stone${ghost ? ' caro-stone--ghost' : ''}`,
@@ -20,11 +21,21 @@ function StoneGlyph({ mark, ghost = false, animated = false }: {
 
   const inner = mark === 'X' ? (
     <>
-      <line x1="25" y1="25" x2="75" y2="75" stroke={color} strokeWidth="13" strokeLinecap="round" />
-      <line x1="75" y1="25" x2="25" y2="75" stroke={color} strokeWidth="13" strokeLinecap="round" />
+      <g stroke="rgba(15, 23, 42, 0.25)" strokeWidth="14" strokeLinecap="round" transform="translate(0, 3)">
+        <line x1="25" y1="25" x2="75" y2="75" />
+        <line x1="75" y1="25" x2="25" y2="75" />
+      </g>
+      <line x1="25" y1="25" x2="75" y2="75" stroke={strokePaint} strokeWidth="13.5" strokeLinecap="round" />
+      <line x1="75" y1="25" x2="25" y2="75" stroke={strokePaint} strokeWidth="13.5" strokeLinecap="round" />
+      <line x1="28" y1="25" x2="72" y2="69" stroke={specular} strokeOpacity="0.45" strokeWidth="2.5" strokeLinecap="round" />
+      <line x1="72" y1="25" x2="28" y2="69" stroke={specular} strokeOpacity="0.45" strokeWidth="2.5" strokeLinecap="round" />
     </>
   ) : (
-    <circle cx="50" cy="50" r="27" fill="none" stroke={color} strokeWidth="12" />
+    <>
+      <circle cx="50" cy="53" r="27" fill="none" stroke="rgba(15, 23, 42, 0.24)" strokeWidth="12.5" />
+      <circle cx="50" cy="50" r="27" fill="none" stroke={strokePaint} strokeWidth="12.5" />
+      <circle cx="50" cy="48.5" r="24" fill="none" stroke={specular} strokeOpacity="0.38" strokeWidth="2" />
+    </>
   );
 
   if (!animated) {
@@ -34,9 +45,9 @@ function StoneGlyph({ mark, ghost = false, animated = false }: {
   return (
     <motion.svg
       {...commonProps}
-      initial={{ scale: 0.52, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      transition={{ type: 'spring', stiffness: 520, damping: 28 }}
+      initial={{ scale: 0.45, y: -5, opacity: 0 }}
+      animate={{ scale: 1, y: 0, opacity: 1 }}
+      transition={{ type: 'spring', stiffness: 520, damping: 26 }}
     >
       {inner}
     </motion.svg>
@@ -81,7 +92,7 @@ export function CaroBoard({
       y1: first.row * 100 + 50,
       x2: last.col * 100 + 50,
       y2: last.row * 100 + 50,
-      color: winner === 'O' ? '#D93848' : '#1D4ED8',
+      color: winner === 'O' ? '#e11d48' : '#2563eb',
     };
   }, [winningLine, winner]);
 
@@ -100,6 +111,25 @@ export function CaroBoard({
 
   return (
     <div className="caro-board-frame" data-playable={canPlay}>
+      <svg
+        width="0"
+        height="0"
+        aria-hidden="true"
+        focusable="false"
+        style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}
+      >
+        <defs>
+          <linearGradient id="caro-x-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#3b82f6" />
+            <stop offset="100%" stopColor="#1e40af" />
+          </linearGradient>
+          <linearGradient id="caro-o-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#fb7185" />
+            <stop offset="100%" stopColor="#be123c" />
+          </linearGradient>
+        </defs>
+      </svg>
+
       <div className="caro-board-coords-top" aria-hidden="true">
         <span className="caro-coord-corner" />
         {COL_LABELS.map((label) => (
@@ -160,6 +190,7 @@ export function CaroBoard({
                         <StoneGlyph mark={myMark} ghost />
                       </span>
                     )}
+                    {isLast && <span className="caro-last-ring" aria-hidden="true" />}
                     {isLast && <span className="caro-last-dot" aria-hidden="true" />}
                   </button>
                 );
@@ -180,8 +211,8 @@ export function CaroBoard({
                 x2={strikeCoords.x2}
                 y2={strikeCoords.y2}
                 stroke={strikeCoords.color}
-                strokeOpacity="0.28"
-                strokeWidth="36"
+                strokeOpacity="0.3"
+                strokeWidth="38"
                 strokeLinecap="round"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}

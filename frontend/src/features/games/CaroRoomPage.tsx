@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,6 +14,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { MotionConfig } from 'motion/react';
 import { ApiError, getAccessToken, getSession, getSessionGeneration, subscribeSession } from '../../auth/session';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { useRoomPreferences } from '../rooms/RoomsLayout';
@@ -40,7 +41,7 @@ const WIN_REASON_TEXT: Record<CaroWinReason, string> = {
   TIMEOUT: 'Hết thời gian lượt',
   RESIGN: 'Đối thủ đầu hàng',
   FORFEIT_DISCONNECT: 'Đối thủ mất kết nối quá 15 giây',
-  DRAW: 'Bàn cờ đã đầy — Hòa',
+  DRAW: 'Bàn cờ đã đầy, hai bên hòa',
 };
 
 function SeatCard({
@@ -298,8 +299,16 @@ export function CaroRoomPage() {
 
   if (needsPrivateCode) {
     return (
-      <main className="caro-arena caro-arena--gate" id="room-main" tabIndex={-1}>
-        <div className="caro-gate-card">
+      <MotionConfig reducedMotion="user">
+        <main
+          className="caro-arena caro-arena--gate"
+          data-game-theme="gomoku"
+          style={{ '--arena-accent': '#2563EB' } as CSSProperties}
+          id="room-main"
+          tabIndex={-1}
+        >
+          <div className="arena-ambient-bg" aria-hidden="true" />
+          <div className="caro-gate-card">
           <div className="caro-gate-icon">
             <Lock size={24} aria-hidden="true" />
           </div>
@@ -330,20 +339,30 @@ export function CaroRoomPage() {
           </form>
         </div>
       </main>
+      </MotionConfig>
     );
   }
 
   if (restRoomError || (wsSnapshot.connection === 'error' && !gameState)) {
     return (
-      <main className="caro-arena caro-arena--gate" id="room-main" tabIndex={-1}>
-        <div className="caro-gate-card">
-          <h1>Không thể vào bàn chơi</h1>
-          <p>{restRoomError || wsSnapshot.error}</p>
-          <div className="caro-gate-actions">
-            <Link to="/games" className="rooms-button">Quay lại sảnh Giải trí</Link>
+      <MotionConfig reducedMotion="user">
+        <main
+          className="caro-arena caro-arena--gate"
+          data-game-theme="gomoku"
+          style={{ '--arena-accent': '#2563EB' } as CSSProperties}
+          id="room-main"
+          tabIndex={-1}
+        >
+          <div className="arena-ambient-bg" aria-hidden="true" />
+          <div className="caro-gate-card">
+            <h1>Không thể vào bàn chơi</h1>
+            <p>{restRoomError || wsSnapshot.error}</p>
+            <div className="caro-gate-actions">
+              <Link to="/games" className="rooms-button">Quay lại sảnh Giải trí</Link>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </MotionConfig>
     );
   }
 
@@ -403,8 +422,16 @@ export function CaroRoomPage() {
   }
 
   return (
-    <main className="caro-arena" id="room-main" tabIndex={-1}>
-      <header className="caro-topbar">
+    <MotionConfig reducedMotion="user">
+      <main
+        className="caro-arena"
+        data-game-theme="gomoku"
+        style={{ '--arena-accent': '#2563EB' } as CSSProperties}
+        id="room-main"
+        tabIndex={-1}
+      >
+        <div className="arena-ambient-bg" aria-hidden="true" />
+        <header className="caro-topbar">
         <div className="caro-topbar-left">
           <button
             type="button"
@@ -651,5 +678,6 @@ export function CaroRoomPage() {
         </aside>
       </div>
     </main>
+    </MotionConfig>
   );
 }

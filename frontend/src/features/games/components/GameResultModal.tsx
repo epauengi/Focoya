@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { Eye, LogOut, RotateCcw, Trophy } from 'lucide-react';
+import { Eye, Flag, LogOut, RotateCcw, Scale, Trophy } from 'lucide-react';
 import { WIN_REASON_LABELS, type GameMeta } from '../engine/gameCatalog';
 import type { GameStateEvent, PlayerSlot } from '../engine/gameTypes';
 
@@ -47,18 +47,24 @@ export function GameResultModal({
     <div className="game-result-backdrop" role="dialog" aria-modal="true" aria-labelledby="game-result-title">
       <motion.div
         className={`game-result-card game-result-card--${tone}`}
-        initial={{ scale: 0.92, opacity: 0, y: 12 }}
+        initial={{ scale: 0.9, opacity: 0, y: 16 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 420, damping: 28 }}
       >
         <div className="game-result-icon" aria-hidden="true">
-          <Trophy size={26} strokeWidth={2} />
+          {tone === 'win' ? (
+            <Trophy size={26} strokeWidth={2} />
+          ) : tone === 'loss' ? (
+            <Flag size={24} strokeWidth={2} />
+          ) : (
+            <Scale size={25} strokeWidth={2} />
+          )}
         </div>
         <h2 id="game-result-title">{headline}</h2>
         <p className="game-result-reason">{reasonLabel}</p>
 
         <div className="game-result-scores">
-          <div>
+          <div className={gameState.winner === 'P1' ? 'is-winner' : ''}>
             <span>{gameState.player1?.displayName ?? meta.p1Label}</span>
             <strong>{gameState.scoreP1}</strong>
           </div>
@@ -66,7 +72,7 @@ export function GameResultModal({
             <span>Hòa</span>
             <strong>{gameState.draws}</strong>
           </div>
-          <div>
+          <div className={gameState.winner === 'P2' ? 'is-winner' : ''}>
             <span>{gameState.player2?.displayName ?? meta.p2Label}</span>
             <strong>{gameState.scoreP2}</strong>
           </div>

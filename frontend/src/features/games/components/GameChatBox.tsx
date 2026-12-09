@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Send } from 'lucide-react';
+import { MessageSquare, Send } from 'lucide-react';
 import { ProfileAvatar } from '../../profile/ProfileAvatar';
 import type { GameChatMessage } from '../engine/gameTypes';
 
@@ -70,7 +70,10 @@ export function GameChatBox({
   return (
     <section className="caro-chat" aria-label="Trò chuyện trong bàn">
       <div className="caro-chat-header">
-        <h2>Trò chuyện bàn</h2>
+        <h2>
+          <MessageSquare size={15} aria-hidden="true" />
+          <span>Trò chuyện bàn</span>
+        </h2>
         <span>{messages.length} tin</span>
       </div>
 

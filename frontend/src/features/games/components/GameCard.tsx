@@ -1,5 +1,6 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { Clock, Users, Zap } from 'lucide-react';
+import { Clock, Layers, Users, Zap } from 'lucide-react';
 import type { GameMeta } from '../engine/gameCatalog';
 import { GameThumbnail } from './GameThumbnails';
 
@@ -11,10 +12,13 @@ export function GameCard({
   openTableCount: number;
 }) {
   return (
-    <Link to={`/games/${game.id}`} className="gcard">
+    <Link
+      to={`/games/${game.id}`}
+      className="gcard"
+      style={{ '--game-accent': game.accentColor } as CSSProperties}
+    >
       <div className="gcard-thumb">
         <GameThumbnail gameType={game.id} />
-        <span className="gcard-category">{game.category}</span>
         {openTableCount > 0 && (
           <span className="gcard-live-pill">
             <i aria-hidden="true" />
@@ -30,8 +34,12 @@ export function GameCard({
         <p className="gcard-desc">{game.shortDescription}</p>
         <div className="gcard-meta">
           <span>
+            <Layers size={13} aria-hidden="true" />
+            {game.category}
+          </span>
+          <span>
             {game.mode === 'SIMULTANEOUS' ? <Zap size={13} aria-hidden="true" /> : <Users size={13} aria-hidden="true" />}
-            {game.mode === 'SIMULTANEOUS' ? 'Đấu đồng thời' : 'Theo lượt 1v1'}
+            {game.mode === 'SIMULTANEOUS' ? 'Đồng thời' : 'Theo lượt 1v1'}
           </span>
           <span>
             <Clock size={13} aria-hidden="true" />
