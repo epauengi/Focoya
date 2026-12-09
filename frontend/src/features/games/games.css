@@ -514,6 +514,11 @@
 .caro-arena[data-game-theme="math-duel"] { --arena-glow: rgba(245, 158, 11, 0.22); }
 .caro-arena[data-game-theme="memory-match"] { --arena-glow: rgba(167, 139, 250, 0.24); }
 .caro-arena[data-game-theme="bulls-and-cows"] { --arena-glow: rgba(245, 158, 11, 0.2); }
+.caro-arena[data-game-theme="mancala"] { --arena-glow: rgba(217, 119, 6, 0.22); }
+.caro-arena[data-game-theme="ultimate-ttt"] { --arena-glow: rgba(99, 102, 241, 0.24); }
+.caro-arena[data-game-theme="checkers"] { --arena-glow: rgba(225, 29, 72, 0.22); }
+.caro-arena[data-game-theme="hex"] { --arena-glow: rgba(14, 165, 233, 0.24); }
+.caro-arena[data-game-theme="word-duel"] { --arena-glow: rgba(16, 185, 129, 0.24); }
 
 .arena-ambient-bg {
   position: fixed;

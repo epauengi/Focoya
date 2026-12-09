@@ -302,7 +302,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       soundErrorLabel: "Trình duyệt chặn âm thanh",
       enterRoomGuest: "Vào phòng học miễn phí",
       enterRoomAuth: "Mở phòng học",
-      privacyNote: "Không cần camera hay micro · Âm thanh chỉ phát khi bạn bật",
+      privacyNote: "Không cần camera hay micro. Âm thanh chỉ phát khi bạn bật.",
       finishedAnnouncement: "Đã hết giờ phiên xem trước.",
       rooms: {
         rainy: {
@@ -471,7 +471,7 @@ export const LANDING_COPY: Record<LandingLang, LandingCopy> = {
       soundErrorLabel: "Audio blocked by browser",
       enterRoomGuest: "Join free",
       enterRoomAuth: "Open rooms",
-      privacyNote: "No camera or mic · Sound plays only when you enable it",
+      privacyNote: "No camera or mic. Sound plays only when you enable it.",
       finishedAnnouncement: "Preview timer completed.",
       rooms: {
         rainy: {

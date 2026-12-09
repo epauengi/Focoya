@@ -32,7 +32,9 @@ import {
   playDiscDrop,
   playEdgeSnap,
   playFlip,
+  playHit,
   playLoseCue,
+  playSuccess,
   playWinFanfare,
   playWoodClack,
 } from './engine/gameSound';
@@ -193,7 +195,27 @@ export function GameRoomPage() {
           break;
         }
         case 'dots-and-boxes':
+        case 'ultimate-ttt':
           playEdgeSnap(soundEnabled, scoreIncreased);
+          break;
+        case 'mancala': {
+          playWoodClack(soundEnabled, pitch);
+          const extraTurn = Boolean(gameState.state.extraTurn);
+          const captured = typeof gameState.state.capturedCount === 'number' ? gameState.state.capturedCount : 0;
+          if (extraTurn || captured > 0) {
+            playSuccess(soundEnabled);
+          }
+          break;
+        }
+        case 'checkers':
+          if (scoreIncreased) {
+            playHit(soundEnabled);
+          } else {
+            playWoodClack(soundEnabled, pitch);
+          }
+          break;
+        case 'hex':
+          playWoodClack(soundEnabled, pitch);
           break;
         default:
           // Boards with rich local phase audio handle their own specialized cues.
@@ -424,7 +446,7 @@ export function GameRoomPage() {
     gameState
     && gameState.status !== 'WAITING'
     && (gameState.inMatchScoreP1 > 0 || gameState.inMatchScoreP2 > 0
-      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship'].includes(effectiveType)),
+      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship', 'mancala', 'ultimate-ttt', 'checkers', 'hex', 'word-duel'].includes(effectiveType)),
   );
 
   return (

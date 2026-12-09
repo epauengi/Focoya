@@ -677,16 +677,20 @@ export function LandingPage() {
           </div>
         </div>
 
-        {/* Cut-out tabs and concave fillets */}
-        <div className="nw-tab nw-tab--logo" aria-hidden="true" />
-        <div className="nw-tab nw-tab--right" aria-hidden="true" />
-        <div className="nw-tab nw-tab--mode" aria-hidden="true" />
-        <div className="nw-fillet nw-fillet--f1" aria-hidden="true" />
-        <div className="nw-fillet nw-fillet--f2" aria-hidden="true" />
-        <div className="nw-fillet nw-fillet--f3" aria-hidden="true" />
-        <div className="nw-fillet nw-fillet--f4" aria-hidden="true" />
-        <div className="nw-fillet nw-fillet--f5" aria-hidden="true" />
-        <div className="nw-fillet nw-fillet--f6" aria-hidden="true" />
+        {/* Unified vector cutout bezel (eliminates subpixel seams between tabs and fillets) */}
+        <div className="nw-hero-frame-layer" aria-hidden="true">
+          <svg
+            className="nw-hero-frame-svg"
+            viewBox="0 0 1347 774"
+            preserveAspectRatio="none"
+          >
+            <path
+              fill="var(--frame)"
+              fillRule="evenodd"
+              d="M-4 -4H1351V778H-4ZM282 0H972A32 32 0 0 1 1004 32V46A40 40 0 0 0 1044 86H1315A32 32 0 0 1 1347 118V740A34 34 0 0 1 1313 774H346A32 32 0 0 1 314 742A28 28 0 0 0 286 714H32A32 32 0 0 1 0 682V122A32 32 0 0 1 32 90H210A40 40 0 0 0 250 50V32A32 32 0 0 1 282 0Z"
+            />
+          </svg>
+        </div>
 
         <a
           href="#top"

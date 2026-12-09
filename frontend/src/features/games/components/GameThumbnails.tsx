@@ -466,5 +466,267 @@ export function GameThumbnail({ gameType }: { gameType: GameType }) {
           <circle cx="212" cy="142" r="10" fill="#27272a" stroke="#52525b" strokeWidth="1.5" />
         </svg>
       );
+
+    case 'mancala':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-mancala-wood" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#6b4423" />
+              <stop offset="55%" stopColor="#4a2c14" />
+              <stop offset="100%" stopColor="#2c180a" />
+            </linearGradient>
+            <radialGradient id="gt-mancala-bowl" cx="50%" cy="55%" r="65%">
+              <stop offset="0%" stopColor="#1e1107" />
+              <stop offset="100%" stopColor="#3c220e" />
+            </radialGradient>
+          </defs>
+          <rect width="320" height="200" fill="#17100c" />
+          <rect x="16" y="28" width="288" height="144" rx="28" fill="url(#gt-mancala-wood)" stroke="#b47a44" strokeOpacity="0.45" strokeWidth="2" />
+          <rect x="28" y="44" width="38" height="112" rx="19" fill="url(#gt-mancala-bowl)" stroke="#7c4e28" strokeWidth="1.5" />
+          <rect x="254" y="44" width="38" height="112" rx="19" fill="url(#gt-mancala-bowl)" stroke="#7c4e28" strokeWidth="1.5" />
+          {[0, 1, 2, 3, 4].map((c) => {
+            const cx = 88 + c * 36;
+            return (
+              <g key={c}>
+                <circle cx={cx} cy="72" r="15" fill="url(#gt-mancala-bowl)" stroke="#7c4e28" strokeWidth="1.2" />
+                <circle cx={cx} cy="128" r="15" fill="url(#gt-mancala-bowl)" stroke="#7c4e28" strokeWidth="1.2" />
+                <circle cx={cx - 4} cy="70" r="4" fill="#38bdf8" />
+                <circle cx={cx + 4} cy="74" r="4" fill="#fbbf24" />
+                <circle cx={cx + 2} cy="67" r="3.5" fill="#fb7185" />
+                <circle cx={cx - 4} cy="126" r="4" fill="#34d399" />
+                <circle cx={cx + 4} cy="130" r="4" fill="#f59e0b" />
+                <circle cx={cx - 1} cy="133" r="3.5" fill="#a78bfa" />
+              </g>
+            );
+          })}
+          <circle cx="273" cy="92" r="5.5" fill="#fbbf24" />
+          <circle cx="268" cy="105" r="5" fill="#38bdf8" />
+          <circle cx="277" cy="112" r="5" fill="#34d399" />
+          <circle cx="47" cy="104" r="5.5" fill="#fb7185" />
+          <circle cx="44" cy="91" r="5" fill="#a78bfa" />
+        </svg>
+      );
+
+    case 'ultimate-ttt':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-uttt-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#12172b" />
+              <stop offset="100%" stopColor="#090c18" />
+            </linearGradient>
+            <linearGradient id="gt-uttt-active" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="rgba(99, 102, 241, 0.34)" />
+              <stop offset="100%" stopColor="rgba(59, 130, 246, 0.2)" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#gt-uttt-bg)" />
+          {[0, 1, 2].map((mr) =>
+            [0, 1, 2].map((mc) => {
+              const bx = 68 + mc * 62;
+              const by = 14 + mr * 58;
+              const isWinX = mr === 0 && mc === 0;
+              const isWinO = mr === 1 && mc === 2;
+              const isActive = mr === 1 && mc === 1;
+              return (
+                <g key={`${mr}-${mc}`}>
+                  <rect
+                    x={bx}
+                    y={by}
+                    width="54"
+                    height="50"
+                    rx="8"
+                    fill={isActive ? 'url(#gt-uttt-active)' : isWinX ? 'rgba(59,130,246,0.18)' : isWinO ? 'rgba(244,63,94,0.18)' : '#171d36'}
+                    stroke={isActive ? '#818cf8' : '#2d375e'}
+                    strokeWidth={isActive ? '2.2' : '1.2'}
+                  />
+                  {isWinX && (
+                    <g stroke="#60a5fa" strokeWidth="5.5" strokeLinecap="round">
+                      <line x1={bx + 15} y1={by + 13} x2={bx + 39} y2={by + 37} />
+                      <line x1={bx + 39} y1={by + 13} x2={bx + 15} y2={by + 37} />
+                    </g>
+                  )}
+                  {isWinO && (
+                    <circle cx={bx + 27} cy={by + 25} r="13" fill="none" stroke="#fb7185" strokeWidth="5.5" />
+                  )}
+                  {!isWinX && !isWinO && (
+                    <g stroke="#334155" strokeWidth="1">
+                      <line x1={bx + 18} y1={by + 6} x2={bx + 18} y2={by + 44} />
+                      <line x1={bx + 36} y1={by + 6} x2={bx + 36} y2={by + 44} />
+                      <line x1={bx + 6} y1={by + 17} x2={bx + 48} y2={by + 17} />
+                      <line x1={bx + 6} y1={by + 33} x2={bx + 48} y2={by + 33} />
+                    </g>
+                  )}
+                </g>
+              );
+            }),
+          )}
+          <g stroke="#60a5fa" strokeWidth="2.8" strokeLinecap="round">
+            <line x1="136" y1="78" x2="144" y2="86" />
+            <line x1="144" y1="78" x2="136" y2="86" />
+          </g>
+          <circle cx="176" cy="97" r="4.5" fill="none" stroke="#fb7185" strokeWidth="2.6" />
+        </svg>
+      );
+
+    case 'checkers':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-checkers-dark" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#3b2316" />
+              <stop offset="100%" stopColor="#1d100a" />
+            </linearGradient>
+            <linearGradient id="gt-checkers-light" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#f5e3c6" />
+              <stop offset="100%" stopColor="#d9bd93" />
+            </linearGradient>
+            <radialGradient id="gt-checkers-red" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#fb7185" />
+              <stop offset="55%" stopColor="#e11d48" />
+              <stop offset="100%" stopColor="#881337" />
+            </radialGradient>
+            <radialGradient id="gt-checkers-ivory" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="65%" stopColor="#e2e8f0" />
+              <stop offset="100%" stopColor="#94a3b8" />
+            </radialGradient>
+          </defs>
+          <rect width="320" height="200" fill="#17100b" />
+          <rect x="44" y="14" width="232" height="172" rx="12" fill="#2a1910" stroke="#a67c52" strokeOpacity="0.45" strokeWidth="2" />
+          {[0, 1, 2, 3].map((r) =>
+            [0, 1, 2, 3, 4].map((c) => {
+              const x = 58 + c * 41;
+              const y = 22 + r * 39;
+              const isDark = (r + c) % 2 === 1;
+              return (
+                <rect
+                  key={`${r}-${c}`}
+                  x={x}
+                  y={y}
+                  width="41"
+                  height="39"
+                  fill={isDark ? 'url(#gt-checkers-dark)' : 'url(#gt-checkers-light)'}
+                />
+              );
+            }),
+          )}
+          <g>
+            <circle cx="119.5" cy="80.5" r="14" fill="url(#gt-checkers-ivory)" stroke="#cbd5e1" strokeWidth="1.5" />
+            <circle cx="119.5" cy="80.5" r="9.5" fill="none" stroke="#94a3b8" strokeWidth="1.4" />
+            <circle cx="201.5" cy="80.5" r="14" fill="url(#gt-checkers-ivory)" stroke="#cbd5e1" strokeWidth="1.5" />
+            <circle cx="160.5" cy="119.5" r="14.5" fill="url(#gt-checkers-red)" stroke="#fda4af" strokeOpacity="0.5" strokeWidth="1.5" />
+            <circle cx="160.5" cy="119.5" r="9.5" fill="none" stroke="#fecdd3" strokeOpacity="0.55" strokeWidth="1.5" />
+            <polygon points="154,123 156,115 160.5,119 165,115 167,123" fill="#fde047" />
+            <circle cx="242.5" cy="158.5" r="14" fill="url(#gt-checkers-red)" />
+          </g>
+        </svg>
+      );
+
+    case 'hex':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-hex-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0f172a" />
+              <stop offset="100%" stopColor="#09111f" />
+            </linearGradient>
+            <radialGradient id="gt-hex-p1" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#fda4af" />
+              <stop offset="100%" stopColor="#e11d48" />
+            </radialGradient>
+            <radialGradient id="gt-hex-p2" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stopColor="#7dd3fc" />
+              <stop offset="100%" stopColor="#0284c7" />
+            </radialGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#gt-hex-bg)" />
+          <line x1="78" y1="24" x2="220" y2="24" stroke="#f43f5e" strokeWidth="5" strokeLinecap="round" />
+          <line x1="100" y1="176" x2="242" y2="176" stroke="#f43f5e" strokeWidth="5" strokeLinecap="round" />
+          <line x1="68" y1="32" x2="94" y2="168" stroke="#38bdf8" strokeWidth="5" strokeLinecap="round" />
+          <line x1="226" y1="32" x2="252" y2="168" stroke="#38bdf8" strokeWidth="5" strokeLinecap="round" />
+          {[0, 1, 2, 3].map((r) =>
+            [0, 1, 2, 3].map((c) => {
+              const cx = 92 + c * 36 + r * 18;
+              const cy = 50 + r * 32;
+              const pts = [0, 1, 2, 3, 4, 5]
+                .map((k) => {
+                  const a = (Math.PI / 3) * k - Math.PI / 6;
+                  return `${(cx + 16 * Math.cos(a)).toFixed(1)},${(cy + 16 * Math.sin(a)).toFixed(1)}`;
+                })
+                .join(' ');
+              const isP1 = (r === 0 && c === 1) || (r === 1 && c === 1) || (r === 2 && c === 1) || (r === 3 && c === 1);
+              const isP2 = (r === 1 && c === 2) || (r === 1 && c === 3) || (r === 2 && c === 0);
+              return (
+                <polygon
+                  key={`${r}-${c}`}
+                  points={pts}
+                  fill={isP1 ? 'url(#gt-hex-p1)' : isP2 ? 'url(#gt-hex-p2)' : '#1e293b'}
+                  stroke={isP1 ? '#fecdd3' : isP2 ? '#bae6fd' : '#334155'}
+                  strokeWidth="1.5"
+                />
+              );
+            }),
+          )}
+        </svg>
+      );
+
+    case 'word-duel':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-word-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0e1b18" />
+              <stop offset="100%" stopColor="#09111d" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#gt-word-bg)" />
+          {[
+            { ch: 'S', bg: '#334155' },
+            { ch: 'T', bg: '#334155' },
+            { ch: 'U', bg: '#d97706' },
+            { ch: 'D', bg: '#334155' },
+            { ch: 'Y', bg: '#334155' },
+          ].map((tile, i) => (
+            <g key={`r0-${i}`}>
+              <rect x={38 + i * 44} y="32" width="38" height="38" rx="8" fill={tile.bg} />
+              <text x={57 + i * 44} y="58" textAnchor="middle" fontSize="18" fontWeight="800" fill="#ffffff">{tile.ch}</text>
+            </g>
+          ))}
+          {[
+            { ch: 'C', bg: '#d97706' },
+            { ch: 'L', bg: '#334155' },
+            { ch: 'O', bg: '#059669' },
+            { ch: 'U', bg: '#d97706' },
+            { ch: 'D', bg: '#334155' },
+          ].map((tile, i) => (
+            <g key={`r1-${i}`}>
+              <rect x={38 + i * 44} y="78" width="38" height="38" rx="8" fill={tile.bg} />
+              <text x={57 + i * 44} y="104" textAnchor="middle" fontSize="18" fontWeight="800" fill="#ffffff">{tile.ch}</text>
+            </g>
+          ))}
+          {['F', 'O', 'C', 'U', 'S'].map((ch, i) => (
+            <g key={`r2-${i}`}>
+              <rect x={38 + i * 44} y="124" width="38" height="38" rx="8" fill="#10b981" stroke="#6ee7b7" strokeWidth="1.5" />
+              <text x={57 + i * 44} y="150" textAnchor="middle" fontSize="18" fontWeight="800" fill="#ffffff">{ch}</text>
+            </g>
+          ))}
+          <rect x="264" y="42" width="38" height="104" rx="10" fill="#111827" stroke="#334155" />
+          {[0, 1, 2].map((r) =>
+            [0, 1, 2, 3, 4].map((c) => (
+              <rect
+                key={`opp-${r}-${c}`}
+                x={270 + c * 5.5}
+                y={52 + r * 12}
+                width="4"
+                height="7"
+                rx="1.5"
+                fill={r === 2 && c < 3 ? '#10b981' : (r === 1 && c === 2 ? '#f59e0b' : '#475569')}
+              />
+            )),
+          )}
+        </svg>
+      );
   }
 }

@@ -68,7 +68,7 @@ export function GamesHubPage() {
           <div className="games-lobby-header">
             <h1 className="rooms-display-title">Phòng giải lao</h1>
             <p>
-              Thư giãn vài phút giữa các phiên Pomodoro cùng 10 mini-game 1v1 thời gian thực.
+              Thư giãn vài phút giữa các phiên Pomodoro cùng {games.length} mini-game 1v1 thời gian thực.
               Chọn một trò chơi bên dưới hoặc nhập mã bàn 6 ký tự để tham gia ngay.
             </p>
           </div>
