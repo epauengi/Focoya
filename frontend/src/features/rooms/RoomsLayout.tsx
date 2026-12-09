@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, DoorOpen, HelpCircle, LogOut, Settings, Sparkles, User } from "lucide-react";
+import { ChevronDown, DoorOpen, Gamepad2, HelpCircle, LogOut, Settings, Sparkles, User } from "lucide-react";
 import { getSession, logout, subscribeSession } from "@/auth/session";
 import { FocoyaMark } from "@/components/home/FocoyaLogo";
+import { retainCaroAccessForPath } from "../games/caroAccess";
 import { ProfileAvatar } from "../profile/ProfileAvatar";
 import { profileQuery } from "../profile/profileQueries";
 import { RoomSettings, type SettingsTab } from "./RoomSettings";
@@ -82,8 +83,14 @@ function playCompletionChime() {
 
 export function RoomsLayout() {
   const { pathname } = useLocation();
-  useEffect(() => { retainPrivateRoomAccessForPath(pathname); }, [pathname]);
-  useEffect(() => () => { retainPrivateRoomAccessForPath(''); }, []);
+  useEffect(() => {
+    retainPrivateRoomAccessForPath(pathname);
+    retainCaroAccessForPath(pathname);
+  }, [pathname]);
+  useEffect(() => () => {
+    retainPrivateRoomAccessForPath('');
+    retainCaroAccessForPath('');
+  }, []);
   const navigate = useNavigate();
   const [initialRoomPrefs] = useState(() => readRoomPreferences());
   const [wallpaper, setWallpaperState] = useState<string>(initialRoomPrefs.wallpaper);
@@ -103,7 +110,7 @@ export function RoomsLayout() {
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
-  const inFocusRoom = /^\/rooms\/[^/]+\/?$/.test(pathname);
+  const inFocusRoom = /^\/rooms\/[^/]+\/?$/.test(pathname) || /^\/games\/caro\/[^/]+\/?$/.test(pathname);
   const authenticated = user !== null;
 
   const setWallpaper = useCallback((next: string) => {
@@ -279,6 +286,20 @@ export function RoomsLayout() {
                   </>
                 )}
               </NavLink>
+              <NavLink to="/games" className="rooms-nav-link">
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="rooms-nav-pill"
+                        className="rooms-nav-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    <span className="rooms-nav-label" data-active={isActive}>Giải trí</span>
+                  </>
+                )}
+              </NavLink>
             </nav>
             <div className="rooms-account-wrap">
               {!authenticated && <Link className="rooms-login" to="/login">Đăng nhập</Link>}
@@ -298,6 +319,10 @@ export function RoomsLayout() {
                   <Link to="/my-rooms" onClick={() => { if (menu.current) menu.current.open = false; }}>
                     <DoorOpen size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Phòng của tôi</span>
+                  </Link>
+                  <Link to="/games" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                    <Gamepad2 size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Giải trí</span>
                   </Link>
                   <button onClick={() => openSettings("theme")}>
                     <Settings size={15} strokeWidth={1.9} aria-hidden="true" />

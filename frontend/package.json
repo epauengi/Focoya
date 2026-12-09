@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test:rooms": "node --experimental-strip-types src/features/rooms/rooms.test.mjs",
     "test:realtime": "node --test src/features/rooms/realtime.test.mjs",
+    "test:games": "node --test src/features/games/caro.test.mjs",
     "test:profile": "node --test src/features/profile/profile.test.mjs",
     "test:auth": "node --test src/auth/session.test.mjs src/auth/coldStart.test.mjs"
   },
