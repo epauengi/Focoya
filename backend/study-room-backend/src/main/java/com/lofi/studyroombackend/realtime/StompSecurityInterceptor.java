@@ -2,6 +2,8 @@ package com.lofi.studyroombackend.realtime;
 
 import com.lofi.studyroombackend.security.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -35,9 +37,16 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
             "^/topic/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/presence$");
     private static final Pattern CHAT_TOPIC = Pattern.compile(
             "^/topic/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/chat$");
+    private static final Pattern GAME_JOIN_DESTINATION = Pattern.compile(
+            "^/app/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/join$");
+    private static final Pattern GAME_ACTION_DESTINATION = Pattern.compile(
+            "^/app/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(leave|seat|ready|move|action|resign|rematch|chat)$");
+    private static final Pattern GAME_TOPIC = Pattern.compile(
+            "^/topic/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(state|chat)$");
 
     private final JwtTokenProvider jwtTokenProvider;
     private final PresenceRegistry presenceRegistry;
+    private final ObjectProvider<GameSessionMembership> gameMembershipProvider;
     private final ConcurrentMap<String, Instant> sessionExpirations = new ConcurrentHashMap<>();
 
     ConcurrentMap<String, Instant> sessionExpirations() {
@@ -45,8 +54,16 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     }
 
     public StompSecurityInterceptor(JwtTokenProvider jwtTokenProvider, PresenceRegistry presenceRegistry) {
+        this(jwtTokenProvider, presenceRegistry, null);
+    }
+
+    @Autowired
+    public StompSecurityInterceptor(JwtTokenProvider jwtTokenProvider,
+                                    PresenceRegistry presenceRegistry,
+                                    ObjectProvider<GameSessionMembership> gameMembershipProvider) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.presenceRegistry = presenceRegistry;
+        this.gameMembershipProvider = gameMembershipProvider;
     }
 
     @Override
@@ -74,6 +91,12 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         if (command == StompCommand.SEND) {
             if (destination == null) throw forbidden();
             if (ROOM_DESTINATION.matcher(destination).matches()) return message;
+            if (GAME_JOIN_DESTINATION.matcher(destination).matches()) return message;
+            Matcher gameAction = GAME_ACTION_DESTINATION.matcher(destination);
+            if (gameAction.matches()) {
+                if (!isInGameRoom(sessionId, UUID.fromString(gameAction.group(1)))) throw forbidden();
+                return message;
+            }
             Matcher chat = CHAT_DESTINATION.matcher(destination);
             if (!chat.matches() || !presenceRegistry.contains(sessionId, UUID.fromString(chat.group(1)))) {
                 throw forbidden();
@@ -81,11 +104,17 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         } else if (command == StompCommand.SUBSCRIBE) {
             if ("/user/queue/presence".equals(destination)
                     || "/user/queue/errors".equals(destination)
-                    || "/user/queue/chat".equals(destination)) return message;
+                    || "/user/queue/chat".equals(destination)
+                    || "/user/queue/game".equals(destination)) return message;
             if (destination == null) throw forbidden();
             Matcher presenceTopic = PRESENCE_TOPIC.matcher(destination);
             if (presenceTopic.matches()) {
                 if (!presenceRegistry.contains(sessionId, UUID.fromString(presenceTopic.group(1)))) throw forbidden();
+                return message;
+            }
+            Matcher gameTopic = GAME_TOPIC.matcher(destination);
+            if (gameTopic.matches()) {
+                if (!isInGameRoom(sessionId, UUID.fromString(gameTopic.group(1)))) throw forbidden();
                 return message;
             }
             Matcher chatTopic = CHAT_TOPIC.matcher(destination);
@@ -94,6 +123,11 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
             }
         }
         return message;
+    }
+
+    private boolean isInGameRoom(String sessionId, UUID roomId) {
+        return gameMembershipProvider != null
+                && gameMembershipProvider.stream().anyMatch(m -> m.containsSession(sessionId, roomId));
     }
 
     private void authenticate(StompHeaderAccessor accessor) {

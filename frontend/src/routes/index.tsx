@@ -4,6 +4,10 @@ import { ExplorePage } from "@/features/rooms/ExplorePage";
 import { MyRoomsPage } from "@/features/rooms/MyRoomsPage";
 import { RoomPreviewPage } from "@/features/rooms/RoomPreviewPage";
 import { FocusRoomPage } from "@/features/rooms/FocusRoomPage";
+import { GamesHubPage } from "@/features/games/GamesHubPage";
+import { GameLobbyPage } from "@/features/games/GameLobbyPage";
+import { GameRoomPage } from "@/features/games/GameRoomPage";
+import { CaroRoomPage } from "@/features/games/CaroRoomPage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 
@@ -26,6 +30,10 @@ export const router = createBrowserRouter([
           { path: "/rooms/:roomId/preview", element: <RoomPreviewPage /> },
           { path: "/rooms/:roomId", element: <FocusRoomPage /> },
           { path: "/my-rooms", element: <MyRoomsPage /> },
+          { path: "/games", element: <GamesHubPage /> },
+          { path: "/games/caro/:roomId", element: <CaroRoomPage /> },
+          { path: "/games/:gameType", element: <GameLobbyPage /> },
+          { path: "/games/:gameType/:roomId", element: <GameRoomPage /> },
           { path: "/profile", element: <ProfilePage /> },
         ],
       },
