@@ -1,0 +1,628 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Eye,
+  Flag,
+  Lock,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { ApiError, getAccessToken, getSession, getSessionGeneration, subscribeSession } from '../../auth/session';
+import { useRoomPreferences } from '../rooms/RoomsLayout';
+import { ProfileAvatar } from '../profile/ProfileAvatar';
+import { GAME_BOARD_REGISTRY } from './boards/boardRegistry';
+import { GameChatBox } from './components/GameChatBox';
+import { GamePlayerCard } from './components/GamePlayerCard';
+import { GameResultModal } from './components/GameResultModal';
+import { getGameAccess, grantGameAccess, subscribeGameAccess } from './engine/gameAccess';
+import { gameApiErrorMessage, joinGameByCode } from './engine/gameApi';
+import { resolveGameSlug, STATIC_GAME_CATALOG } from './engine/gameCatalog';
+import { gameKeys, gameRoomQuery } from './engine/gameQueries';
+import { createGameClient, deriveWsUrlFromApiBase, type GameClientSnapshot } from './engine/gameRealtime';
+import { playAlertTick, playTap, playWinFanfare } from './engine/gameSound';
+import type { GameSeatInfo, PlayerSlot } from './engine/gameTypes';
+import './games.css';
+import './game-boards.css';
+
+export function GameRoomPage() {
+  const { gameType: routeTypeParam, roomId } = useParams();
+  const routeGameType = resolveGameSlug(routeTypeParam);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { celebrateFocus } = useRoomPreferences();
+  const session = useSyncExternalStore(subscribeSession, getSession);
+  const selfUserId = session.user?.id;
+
+  const access = useSyncExternalStore(
+    subscribeGameAccess,
+    () => getGameAccess(roomId),
+    () => null,
+  );
+
+  const [codeInput, setCodeInput] = useState('');
+  const [codeSubmitting, setCodeSubmitting] = useState(false);
+  const [codeError, setCodeError] = useState('');
+
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [resultDismissed, setResultDismissed] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const [wsSnapshot, setWsSnapshot] = useState<GameClientSnapshot>({
+    connection: 'disconnected',
+    state: null,
+    chatMessages: [],
+    error: '',
+    errorCode: null,
+  });
+
+  const clientRef = useRef<ReturnType<typeof createGameClient> | null>(null);
+  const prevRevisionRef = useRef<number | null>(null);
+  const prevStatusRef = useRef<string | null>(null);
+  const lastAlertSecRef = useRef<number | null>(null);
+  const codeInputId = useId();
+
+  const roomQuery = useQuery(gameRoomQuery(access ? undefined : roomId));
+
+  const needsPrivateCode = !access
+    && roomQuery.isError
+    && roomQuery.error instanceof ApiError
+    && roomQuery.error.status === 403;
+
+  const restRoomError = !access && roomQuery.isError && !needsPrivateCode
+    ? gameApiErrorMessage(roomQuery.error, 'Bàn chơi không tồn tại hoặc đã đóng.')
+    : '';
+
+  const canConnectWs = Boolean(
+    roomId
+    && session.status === 'authenticated'
+    && (access || roomQuery.isSuccess),
+  );
+
+  useEffect(() => {
+    if (!canConnectWs || !roomId) return;
+
+    let active = true;
+    let client: ReturnType<typeof createGameClient>;
+    try {
+      const wsUrl = deriveWsUrlFromApiBase(import.meta.env.VITE_API_BASE_URL);
+      client = createGameClient({
+        roomId,
+        userId: selfUserId,
+        inviteCode: access?.inviteCode,
+        url: wsUrl,
+        getToken: getAccessToken,
+        onChange: (next) => {
+          if (!active) return;
+          setWsSnapshot(next);
+        },
+      });
+      clientRef.current = client;
+      client.connect();
+    } catch {
+      setWsSnapshot((prev) => ({
+        ...prev,
+        connection: 'error',
+        error: 'Không thể khởi tạo kết nối WebSocket.',
+      }));
+    }
+
+    return () => {
+      active = false;
+      clientRef.current = null;
+      client?.disconnect();
+    };
+  }, [canConnectWs, roomId, selfUserId, access?.inviteCode]);
+
+  const gameState = wsSnapshot.state;
+
+  useEffect(() => {
+    prevRevisionRef.current = null;
+    prevStatusRef.current = null;
+    lastAlertSecRef.current = null;
+    setConfirmResign(false);
+    setResultDismissed(false);
+  }, [roomId]);
+
+  useEffect(() => {
+    if (gameState?.status !== 'PLAYING' || !gameState.turnDeadlineEpochMs) return;
+    setNowMs(Date.now());
+    const id = setInterval(() => setNowMs(Date.now()), 150);
+    return () => clearInterval(id);
+  }, [gameState?.status, gameState?.turnDeadlineEpochMs]);
+
+  const remainingSec = useMemo(() => {
+    if (gameState?.status !== 'PLAYING' || !gameState.turnDeadlineEpochMs) return null;
+    return Math.max(0, Math.ceil((gameState.turnDeadlineEpochMs - nowMs) / 1000));
+  }, [gameState?.status, gameState?.turnDeadlineEpochMs, nowMs]);
+
+  const mySlot: PlayerSlot | null = useMemo(() => {
+    if (!gameState || !selfUserId) return null;
+    if (gameState.player1?.userId === selfUserId) return 'P1';
+    if (gameState.player2?.userId === selfUserId) return 'P2';
+    return null;
+  }, [gameState, selfUserId]);
+
+  useEffect(() => {
+    if (!gameState) return;
+    if (prevRevisionRef.current !== null
+        && gameState.revision > prevRevisionRef.current
+        && gameState.status === 'PLAYING'
+        && prevStatusRef.current === 'PLAYING') {
+      playTap(soundEnabled, gameState.currentTurn === 'P2' ? 'low' : 'high');
+    }
+    prevRevisionRef.current = gameState.revision;
+
+    if (prevStatusRef.current === 'PLAYING' && gameState.status === 'FINISHED') {
+      setConfirmResign(false);
+      setResultDismissed(false);
+      if (gameState.winner && gameState.winner === mySlot) {
+        playWinFanfare(soundEnabled);
+        celebrateFocus();
+      }
+    } else if (gameState.status !== 'FINISHED') {
+      setResultDismissed(false);
+    }
+    prevStatusRef.current = gameState.status;
+  }, [gameState, mySlot, soundEnabled, celebrateFocus]);
+
+  useEffect(() => {
+    if (!gameState || gameState.status !== 'PLAYING') {
+      lastAlertSecRef.current = null;
+      return;
+    }
+    const myTimedTurn = gameState.mode === 'SIMULTANEOUS' || gameState.currentTurn === mySlot;
+    if (!myTimedTurn) {
+      lastAlertSecRef.current = null;
+      return;
+    }
+    if (remainingSec !== null && remainingSec > 0 && remainingSec <= 5 && lastAlertSecRef.current !== remainingSec) {
+      lastAlertSecRef.current = remainingSec;
+      playAlertTick(soundEnabled);
+    }
+  }, [gameState, mySlot, remainingSec, soundEnabled]);
+
+  const handleCopyCode = useCallback(async () => {
+    const code = gameState?.inviteCode ?? access?.inviteCode ?? roomQuery.data?.inviteCode;
+    if (!code || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // Clipboard unavailable.
+    }
+  }, [gameState?.inviteCode, access?.inviteCode, roomQuery.data?.inviteCode]);
+
+  const handleLeaveRoom = useCallback(() => {
+    const typeToReturn = gameState?.gameType ?? roomQuery.data?.gameType ?? routeGameType;
+    void queryClient.invalidateQueries({ queryKey: gameKeys.list() });
+    if (typeToReturn) {
+      void queryClient.invalidateQueries({ queryKey: gameKeys.list(typeToReturn) });
+    }
+    navigate(typeToReturn ? `/games/${typeToReturn}` : '/games');
+  }, [gameState?.gameType, roomQuery.data?.gameType, routeGameType, queryClient, navigate]);
+
+  async function handleUnlockPrivate(event: React.FormEvent) {
+    event.preventDefault();
+    if (codeSubmitting || !roomId || !selfUserId) return;
+    setCodeSubmitting(true);
+    setCodeError('');
+    try {
+      const matched = await joinGameByCode(codeInput);
+      if (matched.id.toLowerCase() !== roomId.toLowerCase()) {
+        setCodeError('Mã này thuộc về một bàn chơi khác.');
+        return;
+      }
+      grantGameAccess(matched.id, codeInput, selfUserId, getSessionGeneration());
+    } catch (error) {
+      setCodeError(gameApiErrorMessage(error, 'Mã bàn không đúng hoặc bàn đã đóng.'));
+    } finally {
+      setCodeSubmitting(false);
+    }
+  }
+
+  if (needsPrivateCode) {
+    return (
+      <main className="caro-arena caro-arena--gate" id="room-main" tabIndex={-1}>
+        <div className="caro-gate-card">
+          <div className="caro-gate-icon">
+            <Lock size={24} aria-hidden="true" />
+          </div>
+          <h1>Bàn chơi riêng tư</h1>
+          <p>Nhập mã bàn 6 ký tự để tham gia hoặc theo dõi ván đấu này.</p>
+          <form onSubmit={(e) => { void handleUnlockPrivate(e); }}>
+            <label className="rooms-sr-only" htmlFor={codeInputId}>Mã bàn 6 ký tự</label>
+            <input
+              id={codeInputId}
+              type="text"
+              maxLength={6}
+              value={codeInput}
+              onChange={(e) => {
+                setCodeInput(e.target.value.toUpperCase());
+                if (codeError) setCodeError('');
+              }}
+              placeholder="VD: K7P2M9"
+              autoFocus
+              spellCheck={false}
+            />
+            {codeError && <p className="games-form-error" role="alert">{codeError}</p>}
+            <div className="caro-gate-actions">
+              <Link to="/games" className="caro-ghost-btn">Về sảnh</Link>
+              <button type="submit" className="rooms-button" disabled={codeSubmitting || codeInput.trim().length < 6}>
+                {codeSubmitting ? 'Đang kiểm tra...' : 'Vào bàn'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  if (restRoomError || (wsSnapshot.connection === 'error' && !gameState)) {
+    return (
+      <main className="caro-arena caro-arena--gate" id="room-main" tabIndex={-1}>
+        <div className="caro-gate-card">
+          <h1>Không thể vào bàn chơi</h1>
+          <p>{restRoomError || wsSnapshot.error}</p>
+          <div className="caro-gate-actions">
+            <Link to="/games" className="rooms-button">Quay lại Phòng giải lao</Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  const effectiveType = gameState?.gameType ?? roomQuery.data?.gameType ?? routeGameType ?? 'gomoku';
+  const meta = STATIC_GAME_CATALOG[effectiveType];
+  const BoardComponent = GAME_BOARD_REGISTRY[effectiveType];
+
+  const displayInviteCode = gameState?.inviteCode ?? access?.inviteCode ?? roomQuery.data?.inviteCode ?? null;
+  const mySeat: GameSeatInfo | null = mySlot === 'P1' ? (gameState?.player1 ?? null) : mySlot === 'P2' ? (gameState?.player2 ?? null) : null;
+  const opponentSeat = mySlot === 'P1' ? gameState?.player2 : mySlot === 'P2' ? gameState?.player1 : null;
+
+  const isSimultaneous = gameState?.mode === 'SIMULTANEOUS' || gameState?.currentTurn === null;
+  const isMyTurn = Boolean(
+    gameState
+    && gameState.status === 'PLAYING'
+    && mySlot
+    && (gameState.currentTurn === null || gameState.currentTurn === mySlot),
+  );
+  const canAct = Boolean(isMyTurn && wsSnapshot.connection === 'connected');
+  const canChangeSeat = Boolean(gameState && gameState.status !== 'PLAYING' && wsSnapshot.connection === 'connected');
+
+  let bannerText = 'Đang kết nối tới bàn chơi...';
+  let bannerTone: 'neutral' | 'my-turn' | 'win' | 'loss' | 'draw' = 'neutral';
+
+  if (gameState) {
+    if (gameState.status === 'WAITING') {
+      if (!gameState.player1 || !gameState.player2) {
+        bannerText = 'Đang chờ thêm người chơi ngồi vào ghế trống...';
+      } else if (!mySeat) {
+        bannerText = 'Hai người chơi đang chuẩn bị bắt đầu ván.';
+      } else if (!mySeat.ready) {
+        bannerText = 'Bấm "Sẵn sàng" khi bạn đã chuẩn bị xong.';
+      } else {
+        bannerText = `Đang chờ ${opponentSeat?.displayName ?? 'đối thủ'} bấm Sẵn sàng...`;
+      }
+    } else if (gameState.status === 'PLAYING') {
+      const phase = typeof gameState.state.phase === 'string' ? gameState.state.phase : null;
+      if (phase === 'SETUP') {
+        bannerText = remainingSec !== null
+          ? `Giai đoạn chuẩn bị · Còn ${remainingSec}s`
+          : 'Hai bên đang thiết lập bí mật…';
+        bannerTone = 'my-turn';
+      } else if (isSimultaneous) {
+        bannerText = remainingSec !== null
+          ? `Đang thi đấu đồng thời · Còn ${remainingSec}s`
+          : 'Trận đấu đang diễn ra!';
+        bannerTone = 'my-turn';
+      } else if (isMyTurn) {
+        bannerText = `Lượt của bạn (${mySlot === 'P1' ? meta.p1Badge : meta.p2Badge}) · Còn ${remainingSec ?? gameState.turnSeconds}s`;
+        bannerTone = 'my-turn';
+      } else {
+        const activeName = gameState.currentTurn === 'P1'
+          ? gameState.player1?.displayName ?? meta.p1Label
+          : gameState.player2?.displayName ?? meta.p2Label;
+        bannerText = `Lượt của ${activeName} · ${remainingSec ?? gameState.turnSeconds}s`;
+      }
+    } else if (gameState.status === 'FINISHED') {
+      if (!gameState.winner) {
+        bannerText = 'Ván đấu kết thúc — Hòa!';
+        bannerTone = 'draw';
+      } else if (mySlot) {
+        if (gameState.winner === mySlot) {
+          bannerText = 'Bạn đã chiến thắng ván này!';
+          bannerTone = 'win';
+        } else {
+          bannerText = 'Bạn đã thua ván này.';
+          bannerTone = 'loss';
+        }
+      } else {
+        const winnerName = gameState.winner === 'P1'
+          ? gameState.player1?.displayName ?? meta.p1Label
+          : gameState.player2?.displayName ?? meta.p2Label;
+        bannerText = `${winnerName} chiến thắng!`;
+        bannerTone = 'win';
+      }
+    }
+  }
+
+  const showInMatchScores = Boolean(
+    gameState
+    && gameState.status !== 'WAITING'
+    && (gameState.inMatchScoreP1 > 0 || gameState.inMatchScoreP2 > 0
+      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship'].includes(effectiveType)),
+  );
+
+  return (
+    <main className="caro-arena" id="room-main" tabIndex={-1}>
+      <header className="caro-topbar">
+        <div className="caro-topbar-left">
+          <button type="button" className="caro-top-btn" onClick={handleLeaveRoom}>
+            <ArrowLeft size={17} aria-hidden="true" />
+            <span>Rời bàn</span>
+          </button>
+
+          <div className="caro-room-title-wrap">
+            <h1>{gameState?.name ?? roomQuery.data?.name ?? meta.name}</h1>
+            <span className="caro-rule-badge">
+              {meta.name} · {gameState?.turnSeconds ?? meta.defaultTurnSeconds}s
+            </span>
+          </div>
+        </div>
+
+        <div className="caro-topbar-right">
+          {displayInviteCode && (
+            <button
+              type="button"
+              className="caro-code-pill"
+              onClick={() => { void handleCopyCode(); }}
+              title="Nhấn để sao chép mã bàn"
+            >
+              <span>Mã: <strong>{displayInviteCode}</strong></span>
+              {copiedCode ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="caro-icon-btn"
+            onClick={() => setSoundEnabled((prev) => !prev)}
+            aria-label={soundEnabled ? 'Tắt âm thanh bàn chơi' : 'Bật âm thanh bàn chơi'}
+            title={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+          >
+            {soundEnabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}
+          </button>
+
+          <span className={`caro-conn-badge caro-conn-badge--${wsSnapshot.connection}`}>
+            {wsSnapshot.connection === 'connected' ? <Wifi size={14} aria-hidden="true" /> : <WifiOff size={14} aria-hidden="true" />}
+            <span>
+              {wsSnapshot.connection === 'connected'
+                ? 'Đã kết nối'
+                : wsSnapshot.connection === 'reconnecting'
+                  ? 'Đang kết nối lại…'
+                  : 'Đang vào bàn…'}
+            </span>
+          </span>
+        </div>
+      </header>
+
+      <div className="caro-layout">
+        <section className="caro-stage" aria-label={`Khu vực bàn chơi ${meta.name}`}>
+          <div className={`caro-banner caro-banner--${bannerTone}`} role="status" aria-live="polite">
+            <span>{bannerText}</span>
+            {gameState?.status === 'FINISHED' && mySeat && (
+              <button
+                type="button"
+                className="caro-banner-btn"
+                onClick={() => clientRef.current?.requestRematch()}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>{mySeat.rematchRequested ? 'Đã mời chơi lại' : 'Chơi lại'}</span>
+              </button>
+            )}
+          </div>
+
+          {wsSnapshot.error && (
+            <div className="caro-inline-alert" role="alert">
+              <span>{wsSnapshot.error}</span>
+              <button type="button" onClick={() => clientRef.current?.clearError()}>Đóng</button>
+            </div>
+          )}
+
+          {gameState ? (
+            <div className="game-board-stage">
+              <BoardComponent
+                gameState={gameState}
+                mySlot={mySlot}
+                canAct={canAct}
+                soundEnabled={soundEnabled}
+                onAction={(actionType, payload) => clientRef.current?.sendAction(actionType, payload) ?? false}
+              />
+
+              {gameState.status === 'FINISHED' && !resultDismissed && (
+                <GameResultModal
+                  gameState={gameState}
+                  meta={meta}
+                  mySlot={mySlot}
+                  onRematch={() => clientRef.current?.requestRematch()}
+                  onDismiss={() => setResultDismissed(true)}
+                  onLeave={handleLeaveRoom}
+                />
+              )}
+            </div>
+          ) : (
+            <div className="game-stage-loading">Đang đồng bộ bàn chơi…</div>
+          )}
+        </section>
+
+        <aside className="caro-sidebar" aria-label="Thông tin ván đấu và trò chuyện">
+          <section className="caro-match-panel">
+            <div className="caro-scoreboard" aria-label="Tỷ số bàn đấu">
+              <div className="caro-score-col">
+                <span className="caro-score-label caro-score-label--X">{meta.p1Label}</span>
+                <strong>{gameState?.scoreP1 ?? 0}</strong>
+              </div>
+              <div className="caro-score-col">
+                <span className="caro-score-label">Hòa</span>
+                <strong>{gameState?.draws ?? 0}</strong>
+              </div>
+              <div className="caro-score-col">
+                <span className="caro-score-label caro-score-label--O">{meta.p2Label}</span>
+                <strong>{gameState?.scoreP2 ?? 0}</strong>
+              </div>
+            </div>
+
+            <div className="caro-seats-list">
+              <GamePlayerCard
+                slot="P1"
+                badge={meta.p1Badge}
+                seat={gameState?.player1 ?? null}
+                isSelf={mySlot === 'P1'}
+                isActiveTurn={Boolean(
+                  gameState?.status === 'PLAYING'
+                  && (gameState.currentTurn === 'P1' || gameState.mode === 'SIMULTANEOUS'),
+                )}
+                remainingSec={remainingSec}
+                totalSec={gameState?.turnSeconds ?? meta.defaultTurnSeconds}
+                isHost={Boolean(gameState?.player1 && gameState.hostUserId === gameState.player1.userId)}
+                canTakeSeat={canChangeSeat && !gameState?.player1}
+                inMatchScore={showInMatchScores ? (gameState?.inMatchScoreP1 ?? 0) : null}
+                onTakeSeat={() => clientRef.current?.takeSeat('P1')}
+              />
+
+              <GamePlayerCard
+                slot="P2"
+                badge={meta.p2Badge}
+                seat={gameState?.player2 ?? null}
+                isSelf={mySlot === 'P2'}
+                isActiveTurn={Boolean(
+                  gameState?.status === 'PLAYING'
+                  && (gameState.currentTurn === 'P2' || gameState.mode === 'SIMULTANEOUS'),
+                )}
+                remainingSec={remainingSec}
+                totalSec={gameState?.turnSeconds ?? meta.defaultTurnSeconds}
+                isHost={Boolean(gameState?.player2 && gameState.hostUserId === gameState.player2.userId)}
+                canTakeSeat={canChangeSeat && !gameState?.player2}
+                inMatchScore={showInMatchScores ? (gameState?.inMatchScoreP2 ?? 0) : null}
+                onTakeSeat={() => clientRef.current?.takeSeat('P2')}
+              />
+            </div>
+
+            <div className="caro-match-actions">
+              {gameState?.status === 'WAITING' && mySeat && (
+                <>
+                  <button
+                    type="button"
+                    className={`caro-primary-btn${mySeat.ready ? ' is-ready' : ''}`}
+                    onClick={() => clientRef.current?.setReady(!mySeat.ready)}
+                  >
+                    {mySeat.ready ? 'Hủy sẵn sàng' : 'Sẵn sàng'}
+                  </button>
+                  <button
+                    type="button"
+                    className="caro-ghost-btn"
+                    onClick={() => clientRef.current?.takeSeat('SPECTATOR')}
+                  >
+                    Đứng xem
+                  </button>
+                </>
+              )}
+
+              {gameState?.status === 'PLAYING' && mySeat && (
+                confirmResign ? (
+                  <div className="caro-confirm-row">
+                    <span>Xác nhận đầu hàng?</span>
+                    <button
+                      type="button"
+                      className="caro-danger-btn"
+                      onClick={() => {
+                        clientRef.current?.resign();
+                        setConfirmResign(false);
+                      }}
+                    >
+                      Đồng ý
+                    </button>
+                    <button
+                      type="button"
+                      className="caro-ghost-btn"
+                      onClick={() => setConfirmResign(false)}
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="caro-ghost-btn caro-resign-btn"
+                    onClick={() => setConfirmResign(true)}
+                  >
+                    <Flag size={15} aria-hidden="true" />
+                    <span>Đầu hàng</span>
+                  </button>
+                )
+              )}
+
+              {gameState?.status === 'FINISHED' && mySeat && (
+                <>
+                  <button
+                    type="button"
+                    className={`caro-primary-btn${mySeat.rematchRequested ? ' is-ready' : ''}`}
+                    onClick={() => clientRef.current?.requestRematch()}
+                  >
+                    <RotateCcw size={15} aria-hidden="true" />
+                    <span>
+                      {mySeat.rematchRequested
+                        ? `Đang chờ đối thủ (${(gameState.player1?.rematchRequested ? 1 : 0) + (gameState.player2?.rematchRequested ? 1 : 0)}/2)`
+                        : 'Chơi lại'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="caro-ghost-btn"
+                    onClick={() => clientRef.current?.takeSeat('SPECTATOR')}
+                  >
+                    Đứng xem
+                  </button>
+                </>
+              )}
+            </div>
+
+            {gameState && gameState.spectators.length > 0 && (
+              <div className="caro-spectators">
+                <span className="caro-spectators-label">
+                  <Eye size={14} aria-hidden="true" />
+                  Đang xem ({gameState.spectators.length})
+                </span>
+                <div className="caro-spectators-list">
+                  {gameState.spectators.map((spec) => (
+                    <span key={spec.userId} className="caro-spec-chip" title={spec.displayName}>
+                      <ProfileAvatar className="caro-spec-avatar" avatarKey={spec.avatarKey} displayName={spec.displayName} />
+                      <span>{spec.userId === selfUserId ? 'Bạn' : spec.displayName}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <GameChatBox
+            messages={wsSnapshot.chatMessages}
+            selfUserId={selfUserId}
+            disabled={wsSnapshot.connection !== 'connected'}
+            onSend={(content) => clientRef.current?.sendChat(content) ?? false}
+          />
+        </aside>
+      </div>
+    </main>
+  );
+}

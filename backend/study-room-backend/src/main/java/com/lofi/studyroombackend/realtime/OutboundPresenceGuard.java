@@ -26,7 +26,7 @@ public class OutboundPresenceGuard implements ExecutorChannelInterceptor {
     private static final Pattern CHAT_TOPIC = Pattern.compile(
             "^/topic/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/chat$");
     private static final Pattern GAME_TOPIC = Pattern.compile(
-            "^/topic/games/caro/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(state|chat)$");
+            "^/topic/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(state|chat)$");
     private static final String USER_CHAT_QUEUE = "/user/queue/chat";
     private static final String RESOLVED_CHAT_QUEUE_PREFIX = "/queue/chat-user";
     private static final String USER_GAME_QUEUE = "/user/queue/game";
@@ -132,8 +132,8 @@ public class OutboundPresenceGuard implements ExecutorChannelInterceptor {
     }
 
     private boolean isInGameRoom(String sessionId, UUID roomId) {
-        GameSessionMembership membership = gameMembershipProvider == null ? null : gameMembershipProvider.getIfAvailable();
-        return membership != null && membership.containsSession(sessionId, roomId);
+        return gameMembershipProvider != null
+                && gameMembershipProvider.stream().anyMatch(m -> m.containsSession(sessionId, roomId));
     }
 
     private boolean isUserGameQueue(String destination, SimpMessageHeaderAccessor accessor) {
@@ -154,14 +154,17 @@ public class OutboundPresenceGuard implements ExecutorChannelInterceptor {
         }
         String type = textOrNull(payload.get("type"));
         if ("state".equals(channelType)) {
-            if (!"CARO_STATE".equals(type)) {
+            if (!"CARO_STATE".equals(type) && !"GAME_STATE".equals(type)) {
+                return false;
+            }
+            if ("GAME_STATE".equals(type) && payload.path("hiddenState").asBoolean(false)) {
                 return false;
             }
             JsonNode inviteNode = payload.get("inviteCode");
             return inviteNode == null || inviteNode.isNull();
         }
         if ("chat".equals(channelType)) {
-            if (!"CARO_CHAT_MESSAGE".equals(type)) {
+            if (!"CARO_CHAT_MESSAGE".equals(type) && !"GAME_CHAT_MESSAGE".equals(type)) {
                 return false;
             }
             JsonNode msgNode = payload.get("message");
@@ -179,18 +182,18 @@ public class OutboundPresenceGuard implements ExecutorChannelInterceptor {
             return false;
         }
         String type = textOrNull(payload.get("type"));
-        if ("CARO_ERROR".equals(type)) {
+        if ("CARO_ERROR".equals(type) || "GAME_ERROR".equals(type)) {
             if (textOrNull(payload.get("code")) == null) {
                 return false;
             }
             JsonNode roomNode = payload.get("roomId");
             return roomNode == null || roomNode.isNull() || uuidOrNull(roomNode) != null;
         }
-        if ("CARO_STATE".equals(type)) {
+        if ("CARO_STATE".equals(type) || "GAME_STATE".equals(type)) {
             UUID eventRoomId = uuidOrNull(payload.get("roomId"));
             return eventRoomId != null && isInGameRoom(sessionId, eventRoomId);
         }
-        if ("CARO_CHAT_HISTORY".equals(type)) {
+        if ("CARO_CHAT_HISTORY".equals(type) || "GAME_CHAT_HISTORY".equals(type)) {
             UUID eventRoomId = uuidOrNull(payload.get("roomId"));
             if (eventRoomId == null || !isInGameRoom(sessionId, eventRoomId)) {
                 return false;
@@ -210,7 +213,7 @@ public class OutboundPresenceGuard implements ExecutorChannelInterceptor {
             }
             return true;
         }
-        if ("CARO_CHAT_MESSAGE".equals(type)) {
+        if ("CARO_CHAT_MESSAGE".equals(type) || "GAME_CHAT_MESSAGE".equals(type)) {
             UUID eventRoomId = uuidOrNull(payload.get("roomId"));
             if (eventRoomId == null || !isInGameRoom(sessionId, eventRoomId)) {
                 return false;

@@ -38,11 +38,11 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Pattern CHAT_TOPIC = Pattern.compile(
             "^/topic/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/chat$");
     private static final Pattern GAME_JOIN_DESTINATION = Pattern.compile(
-            "^/app/games/caro/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/join$");
+            "^/app/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/join$");
     private static final Pattern GAME_ACTION_DESTINATION = Pattern.compile(
-            "^/app/games/caro/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(leave|seat|ready|move|resign|rematch|chat)$");
+            "^/app/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(leave|seat|ready|move|action|resign|rematch|chat)$");
     private static final Pattern GAME_TOPIC = Pattern.compile(
-            "^/topic/games/caro/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(state|chat)$");
+            "^/topic/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(state|chat)$");
 
     private final JwtTokenProvider jwtTokenProvider;
     private final PresenceRegistry presenceRegistry;
@@ -126,8 +126,8 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     }
 
     private boolean isInGameRoom(String sessionId, UUID roomId) {
-        GameSessionMembership membership = gameMembershipProvider == null ? null : gameMembershipProvider.getIfAvailable();
-        return membership != null && membership.containsSession(sessionId, roomId);
+        return gameMembershipProvider != null
+                && gameMembershipProvider.stream().anyMatch(m -> m.containsSession(sessionId, roomId));
     }
 
     private void authenticate(StompHeaderAccessor accessor) {

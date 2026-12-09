@@ -6,6 +6,7 @@ import { ChevronDown, DoorOpen, Gamepad2, HelpCircle, LogOut, Settings, Sparkles
 import { getSession, logout, subscribeSession } from "@/auth/session";
 import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import { retainCaroAccessForPath } from "../games/caroAccess";
+import { retainGameAccessForPath } from "../games/engine/gameAccess";
 import { ProfileAvatar } from "../profile/ProfileAvatar";
 import { profileQuery } from "../profile/profileQueries";
 import { RoomSettings, type SettingsTab } from "./RoomSettings";
@@ -86,10 +87,12 @@ export function RoomsLayout() {
   useEffect(() => {
     retainPrivateRoomAccessForPath(pathname);
     retainCaroAccessForPath(pathname);
+    retainGameAccessForPath(pathname);
   }, [pathname]);
   useEffect(() => () => {
     retainPrivateRoomAccessForPath('');
     retainCaroAccessForPath('');
+    retainGameAccessForPath('');
   }, []);
   const navigate = useNavigate();
   const [initialRoomPrefs] = useState(() => readRoomPreferences());
@@ -110,7 +113,7 @@ export function RoomsLayout() {
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
-  const inFocusRoom = /^\/rooms\/[^/]+\/?$/.test(pathname) || /^\/games\/caro\/[^/]+\/?$/.test(pathname);
+  const inFocusRoom = /^\/rooms\/[^/]+\/?$/.test(pathname) || /^\/games\/[^/]+\/[^/]+\/?$/.test(pathname);
   const authenticated = user !== null;
 
   const setWallpaper = useCallback((next: string) => {
