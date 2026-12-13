@@ -134,3 +134,9 @@ Room cards: 16px; image corners: 11px; search: 12px; room actions: 11px. Filter 
 - Native dark `<dialog>` modal (`Manrope`, 220px sidebar + scrolling content on desktop, horizontal tab strip at `<=640px`, >=44px targets) with Theme, Timer, Account, and Help tabs; removes fake demo stats and unsupported notification chime controls.
 - Theme tab binds `BUNDLED_WALLPAPERS` (`Theo phòng` `''` + `roomScene` assets), browser notification toggle (explicit permission prompt only from `default`; retains necessary in-app StudySession result/error feedback), shared ambient volume slider (`focoya:room-audio:volume:v1`, default `35`, no autoplay/reinit), and safe browser-local reset (preserves active timer durations/autoStart when `timerPending`).
 - Account tab reads live `profileQuery(userId)` (`ProfileAvatar`, display name, email, bio, real level/XP when loaded) read-only, closes modal on `<Link to="/profile">` so `useBlocker` warning flow stays reachable, and keeps modal open if guarded `onSignOut` cancels.
+
+## Room Media Player
+
+- Bottom-dock media toggle opens a smoked-glass panel (`focoya:room-media:state:v1` in `localStorage`) for personal playback from curated study presets or pasted YouTube, Spotify, and SoundCloud links (`POST /api/media/resolve`, `GET /api/media/presets`).
+- Coexists independently with `AmbientAudioControls` so users can mix ambient textures with music. Zero autoplay on room entry: saved items restore only as a manual resume prompt until explicit play.
+- Single persistent `position: fixed` surface transitions between the expanded panel and a top-right docked mini-player without remounting the active iframe; YouTube viewports stay visible and `>= 200x200px` (`youtube-nocookie.com`) to comply with YouTube Terms of Service.

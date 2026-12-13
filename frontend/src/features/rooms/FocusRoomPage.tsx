@@ -20,6 +20,7 @@ import { RoomPresence, useTimerPresence } from './RoomPresence';
 import { RoomChat } from './RoomChatPanel';
 import { RoomScene } from './RoomSceneLayer';
 import { AmbientAudioControls } from './AmbientAudioControls';
+import { RoomMediaControls } from './RoomMediaControls';
 import { resolveRoomScene } from './roomScene';
 
 type TimerModeKey = keyof typeof TIMER_MODES;
@@ -564,6 +565,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
         <div className="focus-tools">
           <div className="focus-tools__dock">
             <AmbientAudioControls key={room.id} defaultPreset={scene.preset} />
+            <RoomMediaControls key={`media-${room.id}`} />
             <RoomChat key={`chat-${room.id}`} />
             <Link
               to="/rooms"
