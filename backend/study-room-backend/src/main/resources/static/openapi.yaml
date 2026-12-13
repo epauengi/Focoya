@@ -330,23 +330,111 @@ paths:
 
     get:
       tags: [Study]
-      summary: Lịch sử học
+      summary: Lịch sử học có phân trang và bộ lọc
       operationId: getStudySessions
       security:
         - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Lọc từ ngày (YYYY-MM-DD) theo múi giờ tz
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Lọc đến ngày (YYYY-MM-DD) theo múi giờ tz
+          schema:
+            type: string
+            format: date
+        - name: roomId
+          in: query
+          required: false
+          description: Lọc theo ID phòng học
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          description: Lọc theo trạng thái phiên học
+          schema:
+            type: string
+            enum: [IN_PROGRESS, COMPLETED, CANCELLED]
+        - name: tz
+          in: query
+          required: false
+          description: Múi giờ IANA (mặc định Asia/Ho_Chi_Minh)
+          schema:
+            type: string
+            default: Asia/Ho_Chi_Minh
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         "200":
           description: Lịch sử phiên học của user
           content:
             application/json:
               schema:
-                type: object
-                required: [sessions]
-                properties:
-                  sessions:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/StudySessionHistoryItem"
+                $ref: "#/components/schemas/StudySessionHistoryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /analytics/study:
+    get:
+      tags: [Study]
+      summary: Thống kê học tập theo ngày, tuần, phòng yêu thích và khung giờ cao điểm
+      operationId: getStudyAnalytics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Ngày bắt đầu (YYYY-MM-DD), mặc định 6 ngày trước ngày kết thúc
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Ngày kết thúc (YYYY-MM-DD), mặc định hôm nay theo múi giờ tz
+          schema:
+            type: string
+            format: date
+        - name: tz
+          in: query
+          required: false
+          description: Múi giờ IANA (mặc định Asia/Ho_Chi_Minh)
+          schema:
+            type: string
+            default: Asia/Ho_Chi_Minh
+      responses:
+        "200":
+          description: Thống kê học tập tổng hợp (chỉ tính phiên COMPLETED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyAnalyticsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -779,6 +867,8 @@ components:
       required:
         - id
         - roomId
+        - roomName
+        - roomTheme
         - status
         - startedAt
         - xpEarned
@@ -789,6 +879,11 @@ components:
         roomId:
           type: string
           format: uuid
+        roomName:
+          type: string
+        roomTheme:
+          type: string
+          nullable: true
         status:
           type: string
           enum: [IN_PROGRESS, COMPLETED, CANCELLED]
@@ -804,6 +899,158 @@ components:
           nullable: true
         xpEarned:
           type: integer
+
+    StudySessionHistoryResponse:
+      type: object
+      required:
+        - sessions
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudySessionHistoryItem"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+
+    DailyStudyStat:
+      type: object
+      required:
+        - date
+        - totalMinutes
+        - completedSessions
+        - xpEarned
+      properties:
+        date:
+          type: string
+          format: date
+        totalMinutes:
+          type: integer
+          format: int64
+        completedSessions:
+          type: integer
+          format: int64
+        xpEarned:
+          type: integer
+          format: int64
+
+    WeeklyStudyStat:
+      type: object
+      required:
+        - weekStart
+        - weekEnd
+        - totalMinutes
+        - completedSessions
+      properties:
+        weekStart:
+          type: string
+          format: date
+        weekEnd:
+          type: string
+          format: date
+        totalMinutes:
+          type: integer
+          format: int64
+        completedSessions:
+          type: integer
+          format: int64
+
+    FavoriteRoomStat:
+      type: object
+      required:
+        - roomId
+        - roomName
+        - totalMinutes
+        - completedSessions
+      properties:
+        roomId:
+          type: string
+          format: uuid
+        roomName:
+          type: string
+        roomTheme:
+          type: string
+          nullable: true
+        totalMinutes:
+          type: integer
+          format: int64
+        completedSessions:
+          type: integer
+          format: int64
+
+    PeakHourStat:
+      type: object
+      required:
+        - hour
+        - totalMinutes
+        - completedSessions
+      properties:
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        totalMinutes:
+          type: integer
+          format: int64
+        completedSessions:
+          type: integer
+          format: int64
+
+    StudyAnalyticsResponse:
+      type: object
+      required:
+        - from
+        - to
+        - timezone
+        - totalMinutes
+        - completedSessions
+        - totalXpEarned
+        - daily
+        - weekly
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        timezone:
+          type: string
+        totalMinutes:
+          type: integer
+          format: int64
+        completedSessions:
+          type: integer
+          format: int64
+        totalXpEarned:
+          type: integer
+          format: int64
+        daily:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyStudyStat"
+        weekly:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeeklyStudyStat"
+        favoriteRoom:
+          allOf:
+            - $ref: "#/components/schemas/FavoriteRoomStat"
+          nullable: true
+        peakHour:
+          allOf:
+            - $ref: "#/components/schemas/PeakHourStat"
+          nullable: true
 
     GamificationProfile:
       type: object
