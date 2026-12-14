@@ -89,6 +89,7 @@ export function RoomsLayout() {
           <Link to="/">Home</Link>
           <NavLink to="/rooms">Explore</NavLink>
           <NavLink to="/my-rooms">My Rooms</NavLink>
+          <NavLink to="/history">History</NavLink>
         </nav>
         <div className="rooms-account-wrap">
           {!authenticated && <Link className="rooms-login" to="/login">Đăng nhập</Link>}
@@ -98,6 +99,7 @@ export function RoomsLayout() {
               <strong>{displayName}</strong>
               <small>{user?.email}</small>
               <Link to="/my-rooms" onClick={() => { if (menu.current) menu.current.open = false; }}>My Rooms</Link>
+              <Link to="/history" onClick={() => { if (menu.current) menu.current.open = false; }}>Lịch sử học</Link>
               <button onClick={() => openSettings("theme")}>Cài đặt</button>
               <button onClick={() => openSettings("stats")}>Thống kê</button>
               <button onClick={() => openSettings("account")}>Tài khoản</button>
