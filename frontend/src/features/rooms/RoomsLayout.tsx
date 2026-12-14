@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, DoorOpen, Gamepad2, HelpCircle, LogOut, Settings, Sparkles, User } from "lucide-react";
+import { ChevronDown, DoorOpen, Gamepad2, HelpCircle, History, LogOut, Settings, Sparkles, User } from "lucide-react";
 import { getSession, logout, subscribeSession } from "@/auth/session";
 import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import { retainCaroAccessForPath } from "../games/caroAccess";
@@ -289,6 +289,20 @@ export function RoomsLayout() {
                   </>
                 )}
               </NavLink>
+              <NavLink to="/history" className="rooms-nav-link">
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="rooms-nav-pill"
+                        className="rooms-nav-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    <span className="rooms-nav-label" data-active={isActive}>Lịch sử</span>
+                  </>
+                )}
+              </NavLink>
               <NavLink to="/games" className="rooms-nav-link">
                 {({ isActive }) => (
                   <>
@@ -322,6 +336,10 @@ export function RoomsLayout() {
                   <Link to="/my-rooms" onClick={() => { if (menu.current) menu.current.open = false; }}>
                     <DoorOpen size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Phòng của tôi</span>
+                  </Link>
+                  <Link to="/history" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                    <History size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Lịch sử học</span>
                   </Link>
                   <Link to="/games" onClick={() => { if (menu.current) menu.current.open = false; }}>
                     <Gamepad2 size={15} strokeWidth={1.9} aria-hidden="true" />

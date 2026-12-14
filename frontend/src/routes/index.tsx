@@ -4,6 +4,7 @@ import { ExplorePage } from "@/features/rooms/ExplorePage";
 import { MyRoomsPage } from "@/features/rooms/MyRoomsPage";
 import { RoomPreviewPage } from "@/features/rooms/RoomPreviewPage";
 import { FocusRoomPage } from "@/features/rooms/FocusRoomPage";
+import { StudyHistoryPage } from "@/features/history/StudyHistoryPage";
 import { GamesHubPage } from "@/features/games/GamesHubPage";
 import { GameLobbyPage } from "@/features/games/GameLobbyPage";
 import { GameRoomPage } from "@/features/games/GameRoomPage";
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
           { path: "/rooms/:roomId/preview", element: <RoomPreviewPage /> },
           { path: "/rooms/:roomId", element: <FocusRoomPage /> },
           { path: "/my-rooms", element: <MyRoomsPage /> },
+          { path: "/history", element: <StudyHistoryPage /> },
           { path: "/games", element: <GamesHubPage /> },
           { path: "/games/caro/:roomId", element: <CaroRoomPage /> },
           { path: "/games/:gameType", element: <GameLobbyPage /> },
