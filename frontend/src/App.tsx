@@ -3,6 +3,7 @@ import { router } from "./routes";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./api/queryClient";
 import { useEffect } from "react";
+import { MotionConfig } from "motion/react";
 import { getSession, subscribeSession } from "./auth/session";
 
 export function App() {
@@ -14,7 +15,13 @@ export function App() {
       userId = nextUserId;
     });
   }, []);
-  return <QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </MotionConfig>
+  );
 }
 
 export default App;

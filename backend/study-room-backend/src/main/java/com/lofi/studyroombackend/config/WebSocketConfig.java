@@ -70,4 +70,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         scheduler.setRemoveOnCancelPolicy(true);
         return scheduler;
     }
+
+    @org.springframework.context.annotation.Bean
+    public static ThreadPoolTaskScheduler gameTurnScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(2);
+        scheduler.setThreadNamePrefix("game-turn-");
+        scheduler.setRemoveOnCancelPolicy(true);
+        return scheduler;
+    }
 }

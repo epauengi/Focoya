@@ -19,5 +19,15 @@ export default defineConfig({
   },
   build: {
     assetsDir: "_chunks",
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "vendor-three": ["three"],
+          "vendor-gsap": ["gsap", "@gsap/react"],
+          "vendor-lenis": ["lenis"],
+          "vendor-motion": ["motion"],
+        },
+      },
+    },
   },
 });

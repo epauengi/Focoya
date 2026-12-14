@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface StudySessionRepository extends JpaRepository<StudySessionEntity, UUID> {
@@ -65,4 +66,8 @@ public interface StudySessionRepository extends JpaRepository<StudySessionEntity
             @Param("status") StudySessionStatus status,
             @Param("fromInstant") Instant fromInstant,
             @Param("toInstant") Instant toInstant);
+
+    // Phiên mới nhất của 1 user theo trạng thái. Dùng để tìm phiên IN_PROGRESS (phiên đang chạy).
+    // SELECT * FROM study_sessions WHERE user_id = ? AND status = ? ORDER BY started_at DESC LIMIT 1
+    Optional<StudySessionEntity> findFirstByUserIdAndStatusOrderByStartedAtDesc(UUID userId, StudySessionStatus status);
 }

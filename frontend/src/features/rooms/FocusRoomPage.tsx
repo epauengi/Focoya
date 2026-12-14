@@ -1,15 +1,27 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useBlocker, useParams } from 'react-router';
+import type { ReactNode } from 'react';
+import type { Room } from './rooms';
+import { usePomodoro } from './usePomodoro';
+import { profileQuery } from '../profile/profileQueries';
+import { getSession } from '../../auth/session';
 import { useRoomPreferences } from './RoomsLayout';
 import {
   TIMER_MODES,
-  remainingSeconds,
   formatCountdown,
 } from './rooms';
 import './focus-room.css';
-import { useQuery } from '@tanstack/react-query';
-import { roomQuery } from './roomQueries';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAccessibleRoom } from './useAccessibleRoom';
+import { PrivateRoomGate } from './PrivateRoomGate';
+import { ApiError } from '../../auth/session';
 import { RoomQueryState } from './RoomQueryState';
+import { RoomPresence, useTimerPresence } from './RoomPresence';
+import { RoomChat } from './RoomChatPanel';
+import { RoomScene } from './RoomSceneLayer';
+import { AmbientAudioControls } from './AmbientAudioControls';
+import { RoomMediaControls } from './RoomMediaControls';
+import { resolveRoomScene } from './roomScene';
 
 type TimerModeKey = keyof typeof TIMER_MODES;
 
@@ -19,48 +31,82 @@ type TaskItem = {
   completed: boolean;
 };
 
-// ponytail: local-only task list and client-side timer; replace with persistent sync backend when multi-user study sessions land.
-function nextTimerMode(current: TimerModeKey): TimerModeKey {
-  if (current === 'focus') return 'short';
-  return 'focus';
-}
-
 export function FocusRoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
-  const result = useQuery(roomQuery(roomId));
-  const room = result.data;
-  const {
-    wallpaper,
-    displayName,
-    notifications,
-    autoStart,
-    openSettings,
-    notify,
-  } = useRoomPreferences();
+  const { auth, guest, rejection, result, room } = useAccessibleRoom(roomId);
+  if (rejection) return <main className="rooms-container" id="room-main" tabIndex={-1}><PrivateRoomGate roomId={roomId} errorCode={rejection.code} /></main>;
+  if (!guest && result.error instanceof ApiError && result.error.status === 403) return <main className="rooms-container" id="room-main" tabIndex={-1}><PrivateRoomGate roomId={roomId} /></main>;
+  if (!guest && (result.isPending || result.isError)) return <main className="rooms-container" id="room-main" tabIndex={-1}><RoomQueryState pending={result.isPending} error={result.error} retry={() => { void result.refetch(); }} /></main>;
+  if (!room) {
+    return (
+      <main className="focus-room focus-room--not-found" id="room-main">
+        <div className="focus-room__card-nf">
+          <h1>Phòng không tồn tại</h1>
+          <p>Phòng bạn tìm có thể đã đóng hoặc đường dẫn chưa đúng.</p>
+          <Link to="/rooms" className="focus-room__back-link">Khám phá phòng khác</Link>
+        </div>
+      </main>
+    );
+  }
+  return <RoomPresence key={`${room.id}:${auth.user?.id ?? ''}`} roomId={room.id} maxSlots={room.maxSlots} initialInviteCode={guest?.inviteCode}>{(presence, seats) => (
+    <FocusRoomExperience key={room.id} room={room} presence={presence} seats={seats} />
+  )}</RoomPresence>;
+}
+
+function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: ReactNode; seats: ReactNode }) {
+  const { wallpaper, displayName, notifications, autoStart, durations, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } = useRoomPreferences();
+  const { ready: presenceReady, setTimerStatus } = useTimerPresence();
+  const queryClient = useQueryClient();
+  const onProfileRefresh = useCallback((userId: string) => {
+    void queryClient.invalidateQueries({ queryKey: profileQuery(userId).queryKey, exact: true, refetchType: 'active' });
+  }, [queryClient]);
+  const timer = usePomodoro({ roomId: room.id, durations, autoStart, notifications, notify, onProfileRefresh, presenceReady: presenceReady });
+  const { mode: timerMode, remaining: timerRemaining, message: completionNotice } = timer.state;
+  const isRunning = timer.state.phase === 'running';
+  const lastCelebratedSessionId = useRef<string | null>(null);
+  useEffect(() => {
+    const completed = timer.state.result;
+    if (completed && completed.status === 'COMPLETED' && lastCelebratedSessionId.current !== completed.id) {
+      lastCelebratedSessionId.current = completed.id;
+      celebrateFocus?.();
+    }
+  }, [celebrateFocus, timer.state.result]);
+  useEffect(() => { setTimerStatus(timer.intent); }, [setTimerStatus, timer.intent]);
+  useEffect(() => { setTimerPending(timer.busy || timer.hasUnfinished); return () => setTimerPending(false); }, [setTimerPending, timer.busy, timer.hasUnfinished]);
+  const blocker = useBlocker(() => timer.hasUnfinished && getSession().status === 'authenticated');
+  useEffect(() => {
+    registerBeforeSignOut(async () => {
+      if (!timer.hasUnfinished) return true;
+      if (timer.busy || !window.confirm('Kết thúc phiên học trước khi đăng xuất?')) return false;
+      if (timer.state.phase === 'uncertain') {
+        if (!window.confirm('Chưa lưu được phiên học. Vẫn đăng xuất?')) return false;
+        timer.abandon();
+        return true;
+      }
+      return timer.end();
+    });
+    return () => registerBeforeSignOut(null);
+  }, [registerBeforeSignOut, timer]);
+  useEffect(() => {
+    if (!timer.hasUnfinished) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [timer.hasUnfinished]);
+  const confirmEnd = () => !timer.hasUnfinished || window.confirm('Kết thúc phiên học hiện tại trước khi chuyển chế độ?');
+  const handleStartTimer = () => { void timer.start(); };
+  const handlePauseTimer = () => timer.pause();
+  const handleResetTimer = () => { if (confirmEnd()) void timer.reset(); };
+  const handleSelectMode = (mode: TimerModeKey) => { if (mode !== timerMode && confirmEnd()) void timer.selectMode(mode); };
 
   const [activeView, setActiveView] = useState<'live' | 'timer'>('live');
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement));
   const [liveTimeString, setLiveTimeString] = useState('');
   const [greetingText, setGreetingText] = useState('');
   const [greetingSubtext, setGreetingSubtext] = useState('');
 
-  // Pomodoro timer state
-  const [timerMode, setTimerMode] = useState<TimerModeKey>('focus');
-  const [timerRemaining, setTimerRemaining] = useState<number>(TIMER_MODES.focus.seconds);
-  const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [completionNotice, setCompletionNotice] = useState<string>('');
-
-  const deadlineRef = useRef<number | null>(null);
-  const timerModeRef = useRef<TimerModeKey>(timerMode);
-  timerModeRef.current = timerMode;
-  const autoStartRef = useRef<boolean>(autoStart);
-  autoStartRef.current = autoStart;
-  const notificationsRef = useRef<boolean>(notifications);
-  notificationsRef.current = notifications;
-
   // Task list state
-  const [tasks, setTasks] = useState<TaskItem[]>([
-    { id: 'task-1', text: 'SE347 UI/UX', completed: false },
-  ]);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
   const nextTaskId = useRef(1);
   const [isTasksOpen, setIsTasksOpen] = useState<boolean>(false);
   const [taskInput, setTaskInput] = useState<string>('');
@@ -69,6 +115,9 @@ export function FocusRoomPage() {
 
   // Live time ticker
   useEffect(() => {
+    const trimmedName = displayName.trim();
+    const nameSuffix = trimmedName ? `, ${trimmedName}` : '';
+
     function updateClock() {
       const now = new Date();
       const hours = now.getHours();
@@ -76,17 +125,17 @@ export function FocusRoomPage() {
       setLiveTimeString(`${hours}:${minutes}`);
 
       if (hours < 11) {
-        setGreetingText(`Chào buổi sáng, ${displayName}!`);
-        setGreetingSubtext('Bắt đầu ngày mới thật năng suất!');
+        setGreetingText(`Chào buổi sáng${nameSuffix}`);
+        setGreetingSubtext('Bắt đầu ngày mới thật tập trung.');
       } else if (hours < 14) {
-        setGreetingText(`Chào buổi trưa, ${displayName}!`);
-        setGreetingSubtext('Nạp năng lượng cho buổi chiều nào!');
+        setGreetingText(`Chào buổi trưa${nameSuffix}`);
+        setGreetingSubtext('Giữ nhịp nhẹ nhàng cho buổi chiều.');
       } else if (hours < 18) {
-        setGreetingText(`Chào buổi chiều, ${displayName}!`);
-        setGreetingSubtext('Cùng tập trung học tập nào!');
+        setGreetingText(`Chào buổi chiều${nameSuffix}`);
+        setGreetingSubtext('Cùng tập trung vào mục tiêu hôm nay.');
       } else {
-        setGreetingText(`Chào buổi tối, ${displayName}!`);
-        setGreetingSubtext('Thư giãn và tập trung nhé!');
+        setGreetingText(`Chào buổi tối${nameSuffix}`);
+        setGreetingSubtext('Không gian yên tĩnh đã sẵn sàng.');
       }
     }
 
@@ -94,74 +143,6 @@ export function FocusRoomPage() {
     const interval = setInterval(updateClock, 1000);
     return () => clearInterval(interval);
   }, [displayName]);
-
-  // Pomodoro ticker (timestamp-resilient)
-  useEffect(() => {
-    if (!isRunning) return;
-
-    const interval = setInterval(() => {
-      if (deadlineRef.current === null) return;
-      const now = Date.now();
-      const secondsLeft = remainingSeconds(deadlineRef.current, now);
-      setTimerRemaining(secondsLeft);
-
-      if (secondsLeft <= 0) {
-        const finishedMode = timerModeRef.current;
-        const alertMsg = `Hết giờ ${TIMER_MODES[finishedMode].name}!`;
-        setCompletionNotice(alertMsg);
-
-        if (notificationsRef.current) {
-          notify(alertMsg);
-        }
-
-        if (autoStartRef.current) {
-          const next = nextTimerMode(finishedMode);
-          timerModeRef.current = next;
-          setTimerMode(next);
-          const nextSec = TIMER_MODES[next].seconds;
-          setTimerRemaining(nextSec);
-          deadlineRef.current = Date.now() + nextSec * 1000;
-        } else {
-          setIsRunning(false);
-          deadlineRef.current = null;
-        }
-      }
-    }, 250);
-
-    return () => clearInterval(interval);
-  }, [isRunning, notify]);
-
-  const handleStartTimer = useCallback(() => {
-    setCompletionNotice('');
-    const seconds = timerRemaining > 0 ? timerRemaining : TIMER_MODES[timerMode].seconds;
-    setTimerRemaining(seconds);
-    deadlineRef.current = Date.now() + seconds * 1000;
-    setIsRunning(true);
-  }, [timerRemaining, timerMode]);
-
-  const handlePauseTimer = useCallback(() => {
-    if (deadlineRef.current !== null) {
-      const secondsLeft = remainingSeconds(deadlineRef.current, Date.now());
-      setTimerRemaining(secondsLeft);
-    }
-    deadlineRef.current = null;
-    setIsRunning(false);
-  }, []);
-
-  const handleResetTimer = useCallback(() => {
-    deadlineRef.current = null;
-    setIsRunning(false);
-    setCompletionNotice('');
-    setTimerRemaining(TIMER_MODES[timerMode].seconds);
-  }, [timerMode]);
-
-  const handleSelectMode = useCallback((mode: TimerModeKey) => {
-    deadlineRef.current = null;
-    setIsRunning(false);
-    setCompletionNotice('');
-    setTimerMode(mode);
-    setTimerRemaining(TIMER_MODES[mode].seconds);
-  }, []);
 
   // Tasks actions
   const handleAddTask = (e: React.FormEvent) => {
@@ -191,18 +172,21 @@ export function FocusRoomPage() {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
-  // Tool actions
-  const handleAmbientClick = () => {
-    notify('Âm thanh tự nhiên đang tạm tắt trong bản demo.');
-  };
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
+  // Tool actions
   const handleTipsClick = () => {
-    notify('Mẹo: Dành 25 phút tập trung sâu, sau đó đứng dậy vận động nhẹ 5 phút.');
+    notify('Mẹo: Tập trung 25 phút, sau đó nghỉ ngắn 5 phút để giữ tinh thần thoải mái.');
   };
 
   const handleFullscreenClick = () => {
     const notifyFail = () =>
-      notify('Trình duyệt không cho phép toàn màn hình hoặc cần tương tác người dùng.');
+      notify('Không thể bật toàn màn hình trên trình duyệt này.');
     try {
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(notifyFail);
@@ -216,32 +200,29 @@ export function FocusRoomPage() {
     }
   };
 
-  if (result.isPending || result.isError) {
-    return <main className="rooms-container" id="room-main" tabIndex={-1}><RoomQueryState pending={result.isPending} error={result.error} retry={() => { void result.refetch(); }} /></main>;
-  }
-  if (!room) {
-    return (
-      <main className="focus-room focus-room--not-found" id="room-main" tabIndex={-1}>
-        <div className="focus-room__overlay" />
-        <div className="focus-room__card-nf">
-          <h1>Phòng không tồn tại</h1>
-          <p>Phòng bạn tìm kiếm không có sẵn hoặc đã đóng.</p>
-          <Link to="/rooms" className="focus-room__back-link">
-            Khám phá phòng học khác
-          </Link>
-        </div>
-      </main>
-    );
-  }
+  const scene = resolveRoomScene(room, wallpaper);
+  const incompleteCount = tasks.filter((t) => !t.completed).length;
+  const totalModeSeconds = Math.max(1, durations[timerMode] * 60);
+  const progressPercent = Math.min(100, Math.max(0, ((totalModeSeconds - timerRemaining) / totalModeSeconds) * 100));
+  const phaseLabel = ({
+    idle: 'Sẵn sàng',
+    starting: 'Đang bắt đầu…',
+    running: timerMode === 'focus' ? 'Đang tập trung' : 'Đang nghỉ',
+    paused: 'Tạm dừng',
+    finishing: 'Đang lưu…',
+    completed: 'Hoàn thành',
+    uncertain: 'Chưa lưu được',
+  } as const)[timer.state.phase];
 
-  const bgImage = wallpaper || room.image || '/room-assets/rainy.jpg';
+  const primaryBtnLabel = isRunning
+    ? 'Tạm dừng'
+    : timer.state.phase === 'paused'
+      ? 'Tiếp tục'
+      : 'Bắt đầu';
 
   return (
-    <main
-      className="focus-room"
-      style={{ backgroundImage: `url('${bgImage}')` }}
-      id="room-main"
-    >
+    <main className="focus-room" id="room-main" data-focusing={isRunning && timerMode === 'focus' ? 'true' : undefined}>
+      <RoomScene {...scene} />
       <div className="focus-room__overlay" aria-hidden="true" />
 
       {/* Screen reader only announcement for Pomodoro completion */}
@@ -251,21 +232,44 @@ export function FocusRoomPage() {
 
       {/* Top Bar */}
       <header className="focus-room__top">
-        <Link to="/rooms" className="focus-room__logo" aria-label="Focoya — Về danh sách phòng">
-          Focoya
-        </Link>
-        <div className="focus-room__meta">
-          <div className="focus-room__badge">
-            <span className="focus-room__status-dot" aria-hidden="true" />
-            <span>{room.name}</span>
-            <span aria-hidden="true">·</span>
-            <span>{room.theme}</span>
+        <div className="focus-room__left">
+          <Link to="/rooms" className="focus-room__logo" aria-label="Focoya — Về danh sách phòng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>Focoya</span>
+          </Link>
+          <div className="focus-room__identity">
+            <span className="focus-room__name">{room.name}</span>
+            <span className="focus-room__theme">{room.theme}</span>
           </div>
+        </div>
+        <div className="focus-room__meta">
+          {presence}
         </div>
       </header>
 
       {/* Center Display */}
       <section className="focus-room__center">
+        <div className="focus-view-switch" role="group" aria-label="Chế độ hiển thị">
+          <button
+            type="button"
+            className={`focus-view-switch__btn${activeView === 'live' ? ' focus-view-switch__btn--active' : ''}`}
+            aria-pressed={activeView === 'live'}
+            onClick={() => setActiveView('live')}
+          >
+            Đồng hồ
+          </button>
+          <button
+            type="button"
+            className={`focus-view-switch__btn${activeView === 'timer' ? ' focus-view-switch__btn--active' : ''}`}
+            aria-pressed={activeView === 'timer'}
+            onClick={() => setActiveView('timer')}
+          >
+            Pomodoro
+          </button>
+        </div>
+
         {activeView === 'live' ? (
           <div className="focus-live">
             <h1 className="focus-live__greet">{greetingText}</h1>
@@ -273,27 +277,6 @@ export function FocusRoomPage() {
             <div className="focus-live__digits" aria-label={`Giờ hiện tại: ${liveTimeString}`}>
               {liveTimeString}
             </div>
-            <button
-              type="button"
-              className="focus-toggle-btn"
-              onClick={() => setActiveView('timer')}
-            >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-              <span>Hẹn giờ Pomodoro</span>
-            </button>
           </div>
         ) : (
           <div className="focus-timer">
@@ -306,6 +289,7 @@ export function FocusRoomPage() {
                   className={`focus-timer__mode-btn ${
                     timerMode === mode ? 'focus-timer__mode-btn--active' : ''
                   }`}
+                  disabled={timer.busy || timer.state.phase === 'uncertain'}
                   onClick={() => handleSelectMode(mode)}
                 >
                   {TIMER_MODES[mode].name}
@@ -313,83 +297,135 @@ export function FocusRoomPage() {
               ))}
             </div>
 
-            <div className="focus-timer__card">
+            <div className="focus-timer__stage" aria-busy={timer.busy}>
+              <div className="focus-timer__halo" data-running={isRunning ? 'true' : undefined} aria-hidden="true" />
               <div
                 className="focus-timer__digits"
                 aria-label={`Thời gian còn lại: ${formatCountdown(timerRemaining)}`}
               >
                 {formatCountdown(timerRemaining)}
               </div>
-              <div className="focus-timer__controls">
-                {isRunning ? (
-                  <button
-                    type="button"
-                    className="focus-timer__ctrl-btn focus-timer__ctrl-btn--primary"
-                    aria-label="Tạm dừng hẹn giờ"
-                    onClick={handlePauseTimer}
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-                    </svg>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="focus-timer__ctrl-btn focus-timer__ctrl-btn--primary"
-                    aria-label="Bắt đầu hẹn giờ"
-                    onClick={handleStartTimer}
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="focus-timer__ctrl-btn"
-                  aria-label="Đặt lại thời gian"
-                  onClick={handleResetTimer}
-                >
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                    <path d="M3 3v5h5" />
-                  </svg>
-                </button>
+              <div className="focus-timer__progress" aria-hidden="true">
+                <div className="focus-timer__progress-fill" style={{ width: `${progressPercent}%` }} />
               </div>
+              <p className="focus-timer__state" role="status">{phaseLabel}</p>
             </div>
 
-            <button
-              type="button"
-              className="focus-toggle-btn"
-              onClick={() => setActiveView('live')}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            <div className="focus-timer__controls">
+              {isRunning ? (
+                <button
+                  type="button"
+                  className="focus-timer__ctrl-btn focus-timer__ctrl-btn--primary"
+                  aria-label="Tạm dừng hẹn giờ"
+                  onClick={handlePauseTimer}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                  </svg>
+                  <span>{primaryBtnLabel}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="focus-timer__ctrl-btn focus-timer__ctrl-btn--primary"
+                  aria-label={timer.state.phase === 'paused' ? 'Tiếp tục hẹn giờ' : 'Bắt đầu hẹn giờ'}
+                  disabled={timer.busy || timer.state.phase === 'uncertain' || (timerMode === 'focus' && !timer.state.session && !presenceReady)}
+                  title={timerMode === 'focus' && !presenceReady ? 'Đang kết nối vào phòng…' : undefined}
+                  onClick={handleStartTimer}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  <span>{primaryBtnLabel}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="focus-timer__ctrl-btn"
+                aria-label="Đặt lại"
+                title="Đặt lại"
+                disabled={timer.busy || timer.state.phase === 'uncertain'}
+                onClick={handleResetTimer}
               >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-              <span>Xem giờ thực tế</span>
-            </button>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+              </button>
+
+              {timer.state.session && (
+                <button
+                  type="button"
+                  className="focus-timer__ctrl-btn focus-timer__ctrl-btn--end"
+                  aria-label="Kết thúc phiên học"
+                  disabled={timer.busy || timer.state.phase === 'uncertain'}
+                  onClick={() => { void timer.end(); }}
+                >
+                  Kết thúc
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="focus-timer__ctrl-btn"
+                aria-label="Tùy chỉnh thời lượng"
+                title="Tùy chỉnh thời lượng"
+                disabled={timer.busy}
+                onClick={() => openSettings('timer')}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" />
+                  <line x1="9" y1="8" x2="15" y2="8" />
+                  <line x1="17" y1="16" x2="23" y2="16" />
+                </svg>
+              </button>
+            </div>
+
+            {timer.state.phase === 'paused' && timerMode === 'focus' && timer.state.session && (
+              <p className="focus-timer__help">Đồng hồ đang tạm dừng — nhấn Kết thúc khi xong buổi học.</p>
+            )}
           </div>
         )}
+        {completionNotice && <p className="focus-timer__notice" role={timer.state.phase === 'uncertain' ? 'alert' : undefined}>{completionNotice}</p>}
+        {!presenceReady && timer.hasUnfinished && <p className="focus-timer__notice" role="status">Mất kết nối tạm thời. Phiên học vẫn tiếp tục và sẽ đồng bộ khi có mạng lại.</p>}
+        {blocker.state === 'blocked' && <section className="focus-timer__leave" aria-label="Rời phiên học" role="alert">
+          <p>Bạn đang trong phiên học. Lưu kết quả trước khi rời phòng?</p>
+          <div className="focus-timer__leave-actions">
+            <button type="button" className="focus-toggle-btn focus-toggle-btn--primary" disabled={timer.busy || timer.state.phase === 'uncertain'} onClick={async () => { if (await timer.end()) blocker.proceed(); }}>Lưu và rời phòng</button>
+            <button type="button" className="focus-toggle-btn" onClick={() => blocker.reset()}>Ở lại</button>
+            {timer.state.phase === 'uncertain' && <button type="button" className="focus-toggle-btn" onClick={() => {
+              if (window.confirm('Phiên học chưa được lưu. Bạn vẫn muốn rời phòng?')) { timer.abandon(); blocker.proceed(); }
+            }}>Vẫn rời phòng</button>}
+          </div>
+        </section>}
+        {seats}
       </section>
 
       {/* Bottom Bar: Tasks & Dock */}
@@ -401,7 +437,7 @@ export function FocusRoomPage() {
             className="focus-tasks__toggle"
             aria-expanded={isTasksOpen}
             aria-controls="focus-tasks-panel"
-            aria-label="Danh sách công việc"
+            aria-label={incompleteCount > 0 ? `Công việc (${incompleteCount} việc chưa xong)` : 'Danh sách công việc'}
             onClick={() => setIsTasksOpen((v) => !v)}
           >
             <svg
@@ -413,6 +449,7 @@ export function FocusRoomPage() {
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
+              aria-hidden="true"
             >
               <line x1="8" y1="6" x2="21" y2="6" />
               <line x1="8" y1="12" x2="21" y2="12" />
@@ -422,17 +459,20 @@ export function FocusRoomPage() {
               <line x1="3" y1="18" x2="3.01" y2="18" />
             </svg>
             <span>Công việc</span>
+            {incompleteCount > 0 && (
+              <span className="focus-tasks__badge" aria-hidden="true">{incompleteCount}</span>
+            )}
           </button>
 
           {isTasksOpen && (
             <div id="focus-tasks-panel" className="focus-tasks__panel">
               <div className="focus-tasks__header">
                 <h2 className="focus-tasks__title">Công việc hôm nay</h2>
-                <small className="focus-tasks__sub">Tạm thời · mất khi rời phòng</small>
+                <small className="focus-tasks__sub">Lưu trong phiên này</small>
               </div>
 
               {tasks.length === 0 ? (
-                <p className="focus-tasks__empty">Chưa có công việc nào.</p>
+                <p className="focus-tasks__empty">Chưa có việc nào. Thêm mục tiêu cho buổi học này.</p>
               ) : (
                 <ul className="focus-tasks__list">
                   {tasks.map((task) => (
@@ -524,22 +564,19 @@ export function FocusRoomPage() {
         {/* Tools Dock Corner */}
         <div className="focus-tools">
           <div className="focus-tools__dock">
-            <button
-              type="button"
-              className="focus-tool"
-              aria-label="Âm thanh tự nhiên"
-              title="Âm thanh tự nhiên"
-              onClick={handleAmbientClick}
-            >
-              <img src="/room-assets/cloud.svg" alt="" width="20" height="20" />
-            </button>
+            <AmbientAudioControls key={room.id} defaultPreset={scene.preset} />
+            <RoomMediaControls key={`media-${room.id}`} />
+            <RoomChat key={`chat-${room.id}`} />
             <Link
               to="/rooms"
               className="focus-tool"
               aria-label="Khám phá phòng khác"
               title="Khám phá phòng"
             >
-              <img src="/room-assets/home.svg" alt="" width="20" height="20" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+                <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
             </Link>
             <button
               type="button"
@@ -548,29 +585,49 @@ export function FocusRoomPage() {
               title="Mẹo học tập"
               onClick={handleTipsClick}
             >
-              <img src="/room-assets/bulb.svg" alt="" width="20" height="20" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" />
+                <path d="M9 18h6" />
+                <path d="M10 22h4" />
+              </svg>
+            </button>
+            <span className="focus-tools__divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="focus-tool"
+              aria-label="Cài đặt phòng"
+              title="Cài đặt"
+              onClick={() => openSettings('theme')}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="focus-tool"
+              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              onClick={handleFullscreenClick}
+            >
+              {isFullscreen ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+                  <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+                  <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+                  <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+                </svg>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+                  <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+                  <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+                  <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+                </svg>
+              )}
             </button>
           </div>
-
-          <button
-            type="button"
-            className="focus-tool focus-tool--standalone"
-            aria-label="Cài đặt phòng"
-            title="Cài đặt"
-            onClick={() => openSettings('theme')}
-          >
-            <img src="/room-assets/settings.svg" alt="" width="20" height="20" />
-          </button>
-
-          <button
-            type="button"
-            className="focus-tool focus-tool--standalone"
-            aria-label="Toàn màn hình"
-            title="Toàn màn hình"
-            onClick={handleFullscreenClick}
-          >
-            <img src="/room-assets/fullscreen.svg" alt="" width="20" height="20" />
-          </button>
         </div>
       </footer>
     </main>

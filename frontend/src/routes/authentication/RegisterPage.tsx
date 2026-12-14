@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
+import { useBackendReadiness } from '@/api/useBackendReadiness';
+import { ensureBackendReady, isBackendReadinessFresh } from '@/api/backendReadiness';
+import { BackendReadinessNotice } from '@/components/auth/BackendReadinessNotice';
 import { Link, useNavigate } from 'react-router';
 import { register } from '@/auth/session';
 import { AuthLayout } from '@/components/auth/authlayout';
@@ -18,6 +22,13 @@ export const RegisterPage: React.FC = () => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const readiness = useBackendReadiness();
+  const submitting = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value, type, checked } = e.target;
@@ -29,6 +40,11 @@ export const RegisterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting.current || readiness.status !== 'ready') return;
+    if (!isBackendReadinessFresh()) {
+      void ensureBackendReady();
+      return;
+    }
     setError('');
 
     if (formData.name.trim().length < 2 || formData.name.trim().length > 50) {
@@ -49,22 +65,32 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    submitting.current = true;
     setIsLoading(true);
     try {
+      if (!await ensureBackendReady() || !mounted.current) return;
       await register(formData.name, formData.email, formData.password);
+      if (!mounted.current) return;
       navigate('/login', { replace: true, state: { registered: true, email: formData.email.trim() } });
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Đăng ký thất bại. Vui lòng thử lại.');
+      if (mounted.current) setError(error instanceof Error ? error.message : 'Đăng ký thất bại. Vui lòng thử lại.');
     } finally {
-      setIsLoading(false);
+      submitting.current = false;
+      if (mounted.current) setIsLoading(false);
     }
   };
 
+  const hasLength = formData.password.length >= 8 && formData.password.length <= 72;
+  const hasLetter = /[A-Za-z]/.test(formData.password);
+  const hasDigit = /[0-9]/.test(formData.password);
+  const passwordScore = (hasLength ? 1 : 0) + (hasLetter ? 1 : 0) + (hasDigit ? 1 : 0);
+
   return (
-    <AuthLayout title="Tạo tài khoản" subtitle="Tham gia Focoya ngay hôm nay">
+    <AuthLayout title="Tạo tài khoản" subtitle="Tạo tài khoản để bắt đầu học cùng cộng đồng.">
       {error && <div className="auth-error-alert" role="alert">{error}</div>}
 
-      <form onSubmit={handleSubmit}>
+      <BackendReadinessNotice readiness={readiness} />
+      <form onSubmit={handleSubmit} aria-busy={isLoading}>
         <InputField
           label="Họ và tên"
           id="name"
@@ -98,6 +124,30 @@ export const RegisterPage: React.FC = () => {
           required
         />
 
+        {formData.password.length > 0 && (
+          <div className="auth-strength" aria-live="polite">
+            <div className="auth-strength-bars" aria-hidden="true">
+              {[0, 1, 2].map((idx) => (
+                <span
+                  key={idx}
+                  className="auth-strength-seg"
+                  data-level={idx < passwordScore ? passwordScore : 0}
+                />
+              ))}
+            </div>
+            <div className="auth-strength-checks">
+              <span className="auth-strength-item" data-ok={hasLength}>
+                <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+                <span>8–72 ký tự</span>
+              </span>
+              <span className="auth-strength-item" data-ok={hasLetter && hasDigit}>
+                <Check size={13} strokeWidth={2.4} aria-hidden="true" />
+                <span>Gồm chữ cái &amp; chữ số</span>
+              </span>
+            </div>
+          </div>
+        )}
+
         <InputField
           label="Xác nhận mật khẩu"
           id="confirmPassword"
@@ -109,7 +159,7 @@ export const RegisterPage: React.FC = () => {
           required
         />
 
-        <div style={{ margin: '16px 0' }}>
+        <div className="auth-form-spacing">
           <Checkbox
             label="Tôi đồng ý với Điều khoản dịch vụ và Chính sách bảo mật"
             id="agreeTerms"
@@ -119,8 +169,8 @@ export const RegisterPage: React.FC = () => {
           />
         </div>
 
-        <PrimaryButton type="submit" disabled={isLoading}>
-          {isLoading ? 'Đang xử lý...' : 'Đăng ký'}
+        <PrimaryButton type="submit" disabled={isLoading || readiness.status !== 'ready'}>
+          {isLoading ? 'Đang tạo tài khoản…' : 'Đăng ký'}
         </PrimaryButton>
       </form>
 
