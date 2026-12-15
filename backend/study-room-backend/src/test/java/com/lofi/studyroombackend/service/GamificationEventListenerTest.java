@@ -1,0 +1,31 @@
+package com.lofi.studyroombackend.service;
+
+import com.lofi.studyroombackend.event.StudySessionCompletedEvent;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
+import java.util.UUID;
+
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+
+// Unit test cho GamificationEventListener: đảm bảo cộng XP/streak xong rồi mới xét mở khóa badge.
+class GamificationEventListenerTest {
+
+    @Test
+    void recordsGamificationBeforeEvaluatingBadges() {
+        GamificationService gamificationService = mock(GamificationService.class);
+        AchievementService achievementService = mock(AchievementService.class);
+        GamificationEventListener listener = new GamificationEventListener(gamificationService, achievementService);
+
+        UUID sessionId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        StudySessionCompletedEvent event = new StudySessionCompletedEvent(sessionId, userId, 25, 25);
+
+        listener.onStudySessionCompleted(event);
+
+        InOrder order = inOrder(gamificationService, achievementService);
+        order.verify(gamificationService).recordCompletedSession(userId, 25, 25);
+        order.verify(achievementService).evaluateAndUnlockBadges(userId);
+    }
+}

@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="28" viewBox="0 0 120 28" fill="none">
-  <circle cx="12" cy="14" r="8.5" stroke="#7432FF" stroke-width="3"/>
-  <circle cx="12" cy="14" r="3.5" fill="#7432FF"/>
-  <text x="28" y="21" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="800" fill="currentColor" letter-spacing="-0.04em">Focoya</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="32" viewBox="0 0 132 32" fill="none" role="img" aria-labelledby="title">
+  <title id="title">Focoya</title>
+  <g transform="translate(2 3) scale(0.10156)">
+    <path fill="#2563EB" d="M 219.8 75 A 106 106 0 1 1 75 36.2 A 15 15 0 0 1 90 62.2 A 76 76 0 1 0 193.8 90 A 15 15 0 0 1 219.8 75 Z M 133.6 40.1 A 18 18 0 1 1 169.6 40.1 A 18 18 0 1 1 133.6 40.1 Z M 102 128 A 26 26 0 1 1 154 128 A 26 26 0 1 1 102 128 Z"/>
+  </g>
+  <text x="36" y="22.5" font-family="Manrope, system-ui, -apple-system, sans-serif" font-size="20" font-weight="800" fill="#15243B" letter-spacing="-0.03em">Focoya</text>
 </svg>

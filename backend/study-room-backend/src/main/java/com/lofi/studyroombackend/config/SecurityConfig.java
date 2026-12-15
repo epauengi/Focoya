@@ -50,8 +50,12 @@ public class SecurityConfig {
             // WebSocket handshake is anonymous; STOMP CONNECT authenticates the JWT.
             auth.requestMatchers("/ws-room").permitAll();
             // Explore + Preview: khách chưa đăng nhập vẫn xem được phòng (giống FE). Chỉ mở GET.
+            // "/api/rooms/me" phải đứng TRƯỚC "/api/rooms/{roomId}" để không bị coi là roomId công khai.
             // "/api/rooms/{roomId}" chỉ khớp đúng 1 đoạn sau /rooms, nên /api/rooms/join/{code} vẫn cần đăng nhập.
+            auth.requestMatchers(HttpMethod.GET, "/api/rooms/me").authenticated();
             auth.requestMatchers(HttpMethod.GET, "/api/rooms", "/api/rooms/{roomId}").permitAll();
+            // Danh mục huy hiệu (TSK-26): công khai; /api/users/me/badges vẫn yêu cầu đăng nhập.
+            auth.requestMatchers(HttpMethod.GET, "/api/badges").permitAll();
             // File hợp đồng API của Tiên + Swagger UI (sau này).
             auth.requestMatchers("/openapi.yaml", "/swagger-ui/**", "/v3/api-docs/**").permitAll();
             // Spring chuyển lỗi (400, 409...) sang /error để trả JSON. Không mở thì mọi lỗi đều biến thành 401.

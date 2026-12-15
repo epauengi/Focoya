@@ -1,91 +1,197 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { Link } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Check,
+  ChevronDown,
+  HelpCircle,
+  LayoutGrid,
+  Palette,
+  RotateCcw,
+  Settings,
+  Timer,
+  User,
+  Volume2,
+  X,
+} from 'lucide-react';
+import { ProfileAvatar } from '../profile/ProfileAvatar';
+import { profileQuery } from '../profile/profileQueries';
+import { PomodoroSettings } from './PomodoroSettings';
+import { readAmbientVolume } from './ambientAudio';
+import {
+  getNotificationPermissionState,
+  requestNotificationPermission,
+  type NotificationPermissionState,
+  type PomodoroDurations,
+} from './pomodoroPreferences';
+import { BUNDLED_WALLPAPERS, type WallpaperOption } from './roomPreferences';
 import './settings.css';
 
-// ponytail: temporary client state; wire to REST API when backend ready.
+export type SettingsTab = 'theme' | 'timer' | 'account' | 'help';
 
-export type SettingsTab = 'theme' | 'stats' | 'account' | 'help';
+export type LocalResetResult = {
+  ok?: boolean;
+  preservedActive?: boolean;
+} | void;
 
-interface WallpaperOption {
-  id: string;
-  name: string;
-  src: string;
-  preview: string;
-}
+const formatNumber = new Intl.NumberFormat('vi-VN').format;
 
-const WALLPAPERS: WallpaperOption[] = [
-  { id: 'default', name: 'Mặc định', src: '', preview: '/room-assets/bg.png' },
-  { id: 'rainy', name: 'Mưa', src: '/room-assets/rainy.jpg', preview: '/room-assets/rainy.jpg' },
-  { id: 'autumn', name: 'Mùa thu', src: '/room-assets/autumn.png', preview: '/room-assets/autumn.png' },
-  { id: 'midnight', name: 'Đêm', src: '/room-assets/midnight.png', preview: '/room-assets/midnight.png' },
-];
-
-const DAYS_OF_WEEK = [
-  { key: 'T2', label: 'T2', isToday: false },
-  { key: 'T3', label: 'T3', isToday: false },
-  { key: 'T4', label: 'T4', isToday: false },
-  { key: 'T5', label: 'T5', isToday: false },
-  { key: 'T6', label: 'T6', isToday: false },
-  { key: 'T7', label: 'T7', isToday: false },
-  { key: 'CN', label: 'CN', isToday: true },
-];
-
-const HEATMAP_HOURS = ['08:00', '10:00', '12:00', '14:00', '16:00', '20:00', '22:00'];
-
-const HEATMAP_ROWS: Array<{ day: string; levels: number[] }> = [
-  { day: 'Thứ 2', levels: [2, 3, 0, 2, 1, 0, 0] },
-  { day: 'Thứ 3', levels: [3, 3, 0, 2, 3, 1, 1] },
-  { day: 'Thứ 4', levels: [1, 3, 0, 3, 2, 0, 0] },
-  { day: 'Thứ 5', levels: [3, 3, 0, 2, 3, 1, 0] },
-  { day: 'Thứ 6', levels: [2, 3, 0, 3, 1, 0, 0] },
-  { day: 'Thứ 7', levels: [0, 1, 0, 1, 0, 2, 3] },
-  { day: 'Chủ Nhật', levels: [0, 1, 0, 2, 0, 1, 2] },
-];
-
-const HEAT_LEVEL_LABELS: Record<number, string> = {
-  0: 'Nghỉ (0 phiên)',
-  1: 'Nhẹ (1 phiên ~25p)',
-  2: 'Trung bình (2 phiên ~50p)',
-  3: 'Cao (3+ phiên ~90p+)',
+const TAB_HEADER: Record<SettingsTab, { title: string; desc: string }> = {
+  theme: {
+    title: 'Chủ đề & Không gian',
+    desc: 'Tùy chỉnh khung cảnh, âm thanh nền và thông báo trên thiết bị này.',
+  },
+  timer: {
+    title: 'Bộ hẹn giờ Pomodoro',
+    desc: 'Chọn nhịp gợi ý hoặc tùy chỉnh thời lượng học và nghỉ theo phút.',
+  },
+  account: {
+    title: 'Tài khoản',
+    desc: 'Xem thông tin hồ sơ hiện tại hoặc quản lý phiên đăng nhập.',
+  },
+  help: {
+    title: 'Trợ giúp',
+    desc: 'Mẹo học tập ngắn gọn và giải đáp các câu hỏi thường gặp.',
+  },
 };
 
 export function RoomSettings(props: {
   initialTab: SettingsTab;
   wallpaper: string;
-  onWallpaperChange: (src: string) => void;
+  onWallpaperChange: (src: string) => boolean | void;
+  ambientVolume: number;
+  onAmbientVolumeChange: (volume: number) => boolean | void;
   notifications: boolean;
-  onNotificationsChange: (value: boolean) => void;
+  onNotificationsChange: (value: boolean) => boolean | void;
   autoStart: boolean;
-  onAutoStartChange: (value: boolean) => void;
+  onAutoStartChange: (value: boolean) => boolean | void;
+  durations: PomodoroDurations;
+  onDurationsChange: (next: PomodoroDurations) => boolean | void;
+  timerPending?: boolean;
+  authenticated: boolean;
+  userId?: string;
   displayName: string;
-  onDisplayNameChange: (value: string) => void;
+  email: string;
+  avatarKey?: string | null;
+  onResetLocalSettings: () => LocalResetResult;
   onClose: () => void;
-  onSignOut: () => void;
+  onSignOut: () => Promise<boolean> | boolean | void;
   notify: (message: string) => void;
 }) {
   const {
     initialTab,
     wallpaper,
     onWallpaperChange,
+    ambientVolume,
+    onAmbientVolumeChange,
     notifications,
     onNotificationsChange,
     autoStart,
     onAutoStartChange,
+    durations,
+    onDurationsChange,
+    timerPending = false,
+    authenticated,
+    userId,
     displayName,
-    onDisplayNameChange,
+    email,
+    avatarKey,
+    onResetLocalSettings,
     onClose,
     onSignOut,
     notify,
   } = props;
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
-  const [localDisplayName, setLocalDisplayName] = useState(displayName);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [notificationPermission, setNotificationPermission] =
+    useState<NotificationPermissionState>(() => getNotificationPermissionState());
+  const [requestingPermission, setRequestingPermission] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const volumeId = useId();
+
+  const accountQuery = useQuery({
+    ...profileQuery(userId),
+    enabled: authenticated && Boolean(userId) && activeTab === 'account',
+  });
+  const profile = accountQuery.data;
 
   const pushStatus = (msg: string) => {
     setStatusMessage(msg);
     notify(msg);
   };
+
+  useEffect(() => {
+    const syncPermission = () => {
+      setNotificationPermission(getNotificationPermissionState());
+    };
+    syncPermission();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncPermission();
+      }
+    };
+    window.addEventListener('focus', syncPermission);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', syncPermission);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  async function handleNotificationsToggle() {
+    if (requestingPermission) return;
+    const next = !notifications;
+    const persisted = onNotificationsChange(next);
+    const localOnlySuffix = persisted === false ? ' (chỉ áp dụng phiên này)' : '';
+    if (!next) {
+      pushStatus(`Đã tắt thông báo trình duyệt${localOnlySuffix}.`);
+      return;
+    }
+
+    const current = getNotificationPermissionState();
+    setNotificationPermission(current);
+    if (current === 'default') {
+      setRequestingPermission(true);
+      try {
+        const nextPermission = await requestNotificationPermission();
+        setNotificationPermission(nextPermission);
+        if (nextPermission === 'granted') {
+          pushStatus(`Đã bật thông báo trình duyệt${localOnlySuffix}.`);
+        } else if (nextPermission === 'denied') {
+          pushStatus(`Trình duyệt đang chặn thông báo${localOnlySuffix}.`);
+        } else {
+          pushStatus(`Đã bật tùy chọn thông báo${localOnlySuffix}.`);
+        }
+      } finally {
+        setRequestingPermission(false);
+      }
+      return;
+    }
+
+    if (current === 'denied') {
+      pushStatus(`Trình duyệt đang chặn thông báo${localOnlySuffix}.`);
+      return;
+    }
+
+    if (current === 'unsupported') {
+      pushStatus(`Trình duyệt không hỗ trợ thông báo hệ thống${localOnlySuffix}.`);
+      return;
+    }
+
+    pushStatus(`Đã bật thông báo trình duyệt${localOnlySuffix}.`);
+  }
+
+  const notificationGuidance =
+    notificationPermission === 'granted'
+      ? 'Đã cấp quyền thông báo.'
+      : notificationPermission === 'denied'
+        ? 'Đang bị chặn — bật lại trong cài đặt trình duyệt nếu cần.'
+        : notificationPermission === 'default'
+          ? 'Bật công tắc để trình duyệt hỏi quyền thông báo.'
+          : 'Trình duyệt không hỗ trợ thông báo hệ thống.';
 
   useEffect(() => {
     if (!statusMessage) return;
@@ -138,22 +244,48 @@ export function RoomSettings(props: {
   };
 
   const isWallpaperSelected = (opt: WallpaperOption) => {
-    if (opt.src === '') {
-      return !wallpaper || wallpaper === '' || wallpaper === '/room-assets/bg.png';
+    if (!wallpaper) {
+      return opt.src === '';
     }
     return wallpaper === opt.src;
   };
 
-  const handleAccountSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = localDisplayName.trim();
-    if (!trimmed) {
-      pushStatus('Tên hiển thị không được để trống.');
+  function handleResetAllLocal() {
+    const result = onResetLocalSettings();
+    setNotificationPermission(getNotificationPermissionState());
+    const preserved = Boolean(result?.preservedActive || timerPending);
+    if (result && result.ok === false) {
+      pushStatus(
+        preserved
+          ? 'Đã đặt lại giao diện cho phiên này; giữ nguyên thời lượng đang chạy.'
+          : 'Đã đặt lại cài đặt cho phiên này.',
+      );
       return;
     }
-    onDisplayNameChange(trimmed);
-    pushStatus('Đã cập nhật tên hiển thị tạm thời');
-  };
+    if (preserved) {
+      pushStatus('Đã đặt lại hình nền, âm lượng và thông báo; giữ nguyên thời lượng đang chạy.');
+      return;
+    }
+    pushStatus('Đã khôi phục cài đặt mặc định.');
+  }
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const signedOut = await onSignOut();
+      if (signedOut !== false) {
+        onClose();
+      }
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  const resolvedDisplayName = profile?.displayName ?? displayName;
+  const resolvedEmail = profile?.email ?? email;
+  const resolvedAvatarKey = profile ? profile.avatarKey : avatarKey;
+  const tabMeta = TAB_HEADER[activeTab];
 
   return (
     <dialog
@@ -163,29 +295,21 @@ export function RoomSettings(props: {
       aria-label="Cài đặt phòng học"
     >
       <div className="room-settings-layout">
-        <button
-          type="button"
-          className="room-settings-close-btn"
-          onClick={onClose}
-          aria-label="Đóng cài đặt"
-        >
-          <span aria-hidden="true">&times;</span>
-        </button>
-
-        {statusMessage && (
-          <div role="status" aria-live="polite" className="room-settings-status-toast">
-            {statusMessage}
-          </div>
-        )}
-
         <aside className="room-settings-sidebar" aria-label="Danh mục cài đặt">
-          <h2 className="room-settings-sidebar-heading">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-            <span>Cài đặt</span>
-          </h2>
+          <div className="room-settings-sidebar-top">
+            <h2 className="room-settings-sidebar-heading">
+              <Settings size={16} strokeWidth={2} aria-hidden="true" />
+              <span>Cài đặt</span>
+            </h2>
+            <button
+              type="button"
+              className="room-settings-close-btn room-settings-close-btn--mobile"
+              onClick={onClose}
+              aria-label="Đóng cài đặt"
+            >
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
           <nav className="room-settings-nav" aria-label="Các mục thiết lập">
             <button
               type="button"
@@ -193,15 +317,17 @@ export function RoomSettings(props: {
               className={`room-settings-tab-btn ${activeTab === 'theme' ? 'room-settings-tab-btn--active' : ''}`}
               onClick={() => setActiveTab('theme')}
             >
-              Chủ đề
+              <Palette size={16} strokeWidth={1.9} aria-hidden="true" />
+              <span>Chủ đề</span>
             </button>
             <button
               type="button"
-              aria-pressed={activeTab === 'stats'}
-              className={`room-settings-tab-btn ${activeTab === 'stats' ? 'room-settings-tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('stats')}
+              aria-pressed={activeTab === 'timer'}
+              className={`room-settings-tab-btn ${activeTab === 'timer' ? 'room-settings-tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('timer')}
             >
-              Thống kê
+              <Timer size={16} strokeWidth={1.9} aria-hidden="true" />
+              <span>Hẹn giờ</span>
             </button>
             <button
               type="button"
@@ -209,7 +335,8 @@ export function RoomSettings(props: {
               className={`room-settings-tab-btn ${activeTab === 'account' ? 'room-settings-tab-btn--active' : ''}`}
               onClick={() => setActiveTab('account')}
             >
-              Tài khoản
+              <User size={16} strokeWidth={1.9} aria-hidden="true" />
+              <span>Tài khoản</span>
             </button>
             <button
               type="button"
@@ -217,530 +344,429 @@ export function RoomSettings(props: {
               className={`room-settings-tab-btn ${activeTab === 'help' ? 'room-settings-tab-btn--active' : ''}`}
               onClick={() => setActiveTab('help')}
             >
-              Trợ giúp
+              <HelpCircle size={16} strokeWidth={1.9} aria-hidden="true" />
+              <span>Trợ giúp</span>
             </button>
           </nav>
+          <p className="room-settings-sidebar-foot">Lưu cục bộ trên thiết bị này</p>
         </aside>
 
-        <main className="room-settings-content">
-          {activeTab === 'theme' && (
-            <section aria-label="Chủ đề và giao diện">
-              <div className="room-settings-panel-header">
-                <h3 className="room-settings-title">Chủ đề &amp; Giao diện</h3>
-                <p className="room-settings-desc">
-                  Tùy biến không gian làm việc theo cảm xúc và sở thích của bạn
-                </p>
-              </div>
+        <div className="room-settings-main">
+          <header className="room-settings-panel-bar">
+            <div className="room-settings-panel-header">
+              <h3 className="room-settings-title">{tabMeta.title}</h3>
+              <p className="room-settings-desc">{tabMeta.desc}</p>
+            </div>
+            <button
+              type="button"
+              className="room-settings-close-btn room-settings-close-btn--desktop"
+              onClick={onClose}
+              aria-label="Đóng cài đặt"
+            >
+              <X size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </header>
 
-              <hr className="room-settings-divider" />
-
-              <h4 className="room-settings-section-title">Bộ hình nền không gian</h4>
-              <div className="room-settings-wall-grid" aria-label="Lựa chọn hình nền">
-                {WALLPAPERS.map((item) => {
-                  const selected = isWallpaperSelected(item);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={selected}
-                      className={`room-settings-wall-btn ${selected ? 'room-settings-wall-btn--active' : ''}`}
-                      onClick={() => {
-                        onWallpaperChange(item.src);
-                        pushStatus(`Đã chuyển hình nền: ${item.name}`);
-                      }}
-                    >
-                      {item.preview ? (
-                        <img
-                          src={item.preview}
-                          alt=""
-                          className="room-settings-wall-img"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="room-settings-wall-fallback" />
-                      )}
-                      <span className="room-settings-wall-label">{item.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="room-settings-toggle-group">
-                <div className="room-settings-toggle-row">
-                  <div className="room-settings-toggle-text">
-                    <span className="room-settings-toggle-label">Thông báo hoàn thành</span>
-                    <span className="room-settings-toggle-hint">
-                      Hiển thị thông báo khi một phiên tập trung kết thúc
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={notifications}
-                    className="room-settings-switch"
-                    onClick={() => {
-                      const next = !notifications;
-                      onNotificationsChange(next);
-                      pushStatus(next ? 'Đã bật thông báo' : 'Đã tắt thông báo');
-                    }}
-                    aria-label="Bật hoặc tắt thông báo hoàn thành phiên"
-                  >
-                    <span className="room-settings-switch-thumb" />
-                  </button>
-                </div>
-
-                <div className="room-settings-toggle-row">
-                  <div className="room-settings-toggle-text">
-                    <span className="room-settings-toggle-label">Bộ hẹn giờ tự động</span>
-                    <span className="room-settings-toggle-hint">
-                      Bộ hẹn giờ tự động khởi động khi kết thúc phân đoạn
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={autoStart}
-                    className="room-settings-switch"
-                    onClick={() => {
-                      const next = !autoStart;
-                      onAutoStartChange(next);
-                      pushStatus(next ? 'Đã bật tự động chuyển phiên' : 'Đã tắt tự động chuyển phiên');
-                    }}
-                    aria-label="Bật hoặc tắt tự động bắt đầu phiên kế tiếp"
-                  >
-                    <span className="room-settings-switch-thumb" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="room-settings-sound-section">
-                <h4 className="room-settings-subheading">Âm thanh thông báo</h4>
-                <p className="room-settings-desc">Phát chuông báo khi một phiên tập trung hoàn tất.</p>
-                <div className="room-settings-sound-card">
-                  <div className="room-settings-sound-info">
-                    <span className="room-settings-sound-label">Mẫu giao diện:</span>
-                    <span className="room-settings-sound-value">Lấp lánh (Sparkle) — Xem trước (tắt)</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="room-settings-btn-secondary"
-                    disabled
-                    aria-disabled="true"
-                  >
-                    Thay đổi
-                  </button>
-                </div>
-
-                <div className="room-settings-field">
-                  <label htmlFor="room-settings-vol" className="room-settings-field-label">
-                    Âm lượng thông báo
-                  </label>
-                  <input
-                    id="room-settings-vol"
-                    type="range"
-                    min="0"
-                    max="100"
-                    defaultValue="45"
-                    disabled
-                    aria-disabled="true"
-                    className="room-settings-range"
-                  />
-                </div>
-
-                <p className="room-settings-truth-note">
-                  Âm thanh chuông báo và điều chỉnh âm lượng chưa khả dụng trong bản thử nghiệm này (chưa tích hợp Web Audio API).
-                </p>
-              </div>
-            </section>
+          {statusMessage && (
+            <div role="status" aria-live="polite" className="room-settings-status-toast">
+              <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+              <span>{statusMessage}</span>
+            </div>
           )}
 
-          {activeTab === 'stats' && (
-            <section aria-label="Thống kê học tập">
-              <div className="room-settings-panel-header">
-                <h3 className="room-settings-title">Thống kê học tập</h3>
-                <p className="room-settings-desc">
-                  Tổng hợp các chỉ số tập trung và bản đồ nhiệt theo giờ
-                </p>
-              </div>
-
-              <div className="room-settings-demo-banner">
-                <span className="room-settings-demo-tag">Số liệu minh họa</span>
-                <span>Dữ liệu thống kê mẫu phục vụ đánh giá UI đồ án SE347, chưa kết nối cơ sở dữ liệu thật.</span>
-              </div>
-
-              <div className="room-settings-stat-grid">
-                <div className="room-settings-stat-card">
-                  <div className="room-settings-stat-header">
-                    <span className="room-settings-stat-label">Chuỗi học liên tiếp</span>
-                    <span className="room-settings-stat-icon" aria-hidden="true">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-                      </svg>
-                    </span>
-                  </div>
-                  <div className="room-settings-stat-value">
-                    18<span className="room-settings-stat-unit">ngày</span>
-                  </div>
-                  <p className="room-settings-stat-sub">Kỷ lục: 18 ngày liên tục</p>
-                  <div className="room-settings-week-indicators" aria-label="Tiến độ học 7 ngày gần nhất">
-                    {DAYS_OF_WEEK.map((item) => (
-                      <span key={item.key} className="room-settings-week-day">
-                        <span>{item.label}</span>
-                        <i
-                          className={`room-settings-week-dot ${item.isToday ? 'room-settings-week-dot--today' : ''}`}
-                          title={item.isToday ? 'Hôm nay: Đã học' : `${item.label}: Đã học`}
-                        />
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="room-settings-stat-card">
-                  <div className="room-settings-stat-header">
-                    <span className="room-settings-stat-label">Tổng thời gian tuần này</span>
-                    <span className="room-settings-stat-icon" aria-hidden="true">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <polyline points="12 6 12 12 16 14" />
-                      </svg>
-                    </span>
-                  </div>
-                  <div className="room-settings-stat-value">34h 20m</div>
-                  <p className="room-settings-stat-sub">
-                    <b className="room-settings-badge-up">+14%</b> so với tuần trước
-                  </p>
-                  <div
-                    className="room-settings-progress-track"
-                    role="progressbar"
-                    aria-valuenow={100}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuetext="114% mục tiêu (34h 20m / 30 giờ)"
-                    aria-label="Tiến độ mục tiêu tuần"
-                  >
-                    <div className="room-settings-progress-fill" style={{ width: '100%' }} />
-                  </div>
-                  <p className="room-settings-stat-sub">114% mục tiêu (30 giờ)</p>
-                </div>
-
-                <div className="room-settings-stat-card room-settings-stat-card--full">
-                  <div className="room-settings-stat-header">
-                    <span className="room-settings-stat-label">Khung giờ hiệu quả nhất</span>
-                    <span className="room-settings-stat-icon" aria-hidden="true">
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M9 18h6" />
-                        <path d="M10 22h4" />
-                        <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.76.76 1.23 1.52 1.41 2.5" />
-                      </svg>
-                    </span>
-                  </div>
-                  <div className="room-settings-highlight-time">
-                    08:00 – 11:30 &nbsp;|&nbsp; 14:00 – 17:00
-                  </div>
-                  <p className="room-settings-highlight-hint">
-                    Năng suất tập trung đạt hiệu quả cao nhất vào các buổi học sáng và đầu chiều.
-                  </p>
-                </div>
-              </div>
-
-              <div className="room-settings-heatmap-wrapper">
-                <div className="room-settings-heatmap-header">
-                  <h4 className="room-settings-subheading">Bản đồ tập trung theo giờ (Demo)</h4>
-                  <span className="room-settings-demo-tag">Số liệu minh họa</span>
-                </div>
-
-                <div className="room-settings-heatmap-scroll">
-                  <table
-                    className="room-settings-heatmap-table"
-                    aria-label="Bản đồ mức độ tập trung theo khung giờ trong tuần"
-                  >
-                    <caption className="room-settings-sr-only">
-                      Bản đồ nhiệt thể hiện mật độ phiên tập trung theo ngày và khung giờ (Demo SE347)
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col" className="room-settings-heatmap-corner">KHUNG GIỜ</th>
-                        {HEATMAP_HOURS.map((hour) => (
-                          <th key={hour} scope="col" className="room-settings-heatmap-th">
-                            {hour}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {HEATMAP_ROWS.map((row) => (
-                        <tr key={row.day}>
-                          <th scope="row" className="room-settings-heatmap-rowhead">
-                            {row.day}
-                          </th>
-                          {row.levels.map((lvl, colIdx) => {
-                            const hourStr = HEATMAP_HOURS[colIdx];
-                            const descStr = HEAT_LEVEL_LABELS[lvl];
-                            return (
-                              <td key={colIdx} className="room-settings-heatmap-cell">
-                                <div
-                                  className={`room-settings-heat-box room-settings-heat-lvl-${lvl}`}
-                                  title={`${row.day} ${hourStr}: ${descStr}`}
-                                  aria-label={`${row.day} ${hourStr}: ${descStr}`}
-                                >
-                                  <span className="room-settings-heat-indicator" aria-hidden="true">
-                                    {lvl === 0 ? '·' : lvl}
-                                  </span>
+          <main className="room-settings-content">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {activeTab === 'theme' && (
+                  <section aria-label="Chủ đề và giao diện">
+                    <div className="room-settings-section">
+                      <h4 className="room-settings-section-title">Hình nền phòng học</h4>
+                      <div className="room-settings-wall-grid" aria-label="Lựa chọn hình nền">
+                        {BUNDLED_WALLPAPERS.map((item) => {
+                          const selected = isWallpaperSelected(item);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              aria-pressed={selected}
+                              className={`room-settings-wall-btn ${selected ? 'room-settings-wall-btn--active' : ''}`}
+                              onClick={() => {
+                                const persisted = onWallpaperChange(item.src);
+                                pushStatus(
+                                  persisted === false
+                                    ? `Đã chọn hình nền ${item.name} cho phiên này.`
+                                    : `Đã đổi hình nền: ${item.name}.`,
+                                );
+                              }}
+                            >
+                              {item.preview ? (
+                                <img
+                                  src={item.preview}
+                                  alt=""
+                                  className="room-settings-wall-img"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="room-settings-wall-auto" aria-hidden="true">
+                                  <LayoutGrid size={18} strokeWidth={1.7} />
                                 </div>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="room-settings-heatmap-legend" aria-label="Chú thích mức độ tập trung">
-                  <span className="room-settings-legend-label">Mức độ:</span>
-                  <span className="room-settings-legend-item">
-                    <span className="room-settings-heat-box room-settings-heat-lvl-0" aria-hidden="true">
-                      <span className="room-settings-heat-indicator">·</span>
-                    </span>{' '}
-                    0 phiên
-                  </span>
-                  <span className="room-settings-legend-item">
-                    <span className="room-settings-heat-box room-settings-heat-lvl-1" aria-hidden="true">
-                      <span className="room-settings-heat-indicator">1</span>
-                    </span>{' '}
-                    1 phiên (~25p)
-                  </span>
-                  <span className="room-settings-legend-item">
-                    <span className="room-settings-heat-box room-settings-heat-lvl-2" aria-hidden="true">
-                      <span className="room-settings-heat-indicator">2</span>
-                    </span>{' '}
-                    2 phiên (~50p)
-                  </span>
-                  <span className="room-settings-legend-item">
-                    <span className="room-settings-heat-box room-settings-heat-lvl-3" aria-hidden="true">
-                      <span className="room-settings-heat-indicator">3</span>
-                    </span>{' '}
-                    3+ phiên (~90p+)
-                  </span>
-                </div>
-
-                <p className="room-settings-tip">
-                  Khuyến nghị: Nghỉ giải lao 10 phút sau chuỗi học 90 phút
-                </p>
-              </div>
-            </section>
-          )}
-
-          {activeTab === 'account' && (
-            <section aria-label="Tài khoản người dùng">
-              <div className="room-settings-panel-header">
-                <h3 className="room-settings-title">Tài khoản người dùng</h3>
-                <p className="room-settings-desc">
-                  Quản lý thông tin cá nhân và múi giờ học tập
-                </p>
-              </div>
-
-              <div className="room-settings-account-card">
-                <form className="room-settings-form" onSubmit={handleAccountSubmit}>
-                  <div className="room-settings-form-row">
-                    <label htmlFor="room-settings-email" className="room-settings-input-label">
-                      Địa chỉ E-mail (Demo cố định)
-                    </label>
-                    <input
-                      id="room-settings-email"
-                      type="email"
-                      value="se347@gmail.com"
-                      readOnly
-                      className="room-settings-input room-settings-input-readonly"
-                    />
-                  </div>
-
-                  <div className="room-settings-form-row">
-                    <label htmlFor="room-settings-name" className="room-settings-input-label">
-                      Tên hiển thị (Lưu tạm trong phiên)
-                    </label>
-                    <input
-                      id="room-settings-name"
-                      type="text"
-                      value={localDisplayName}
-                      onChange={(e) => setLocalDisplayName(e.target.value)}
-                      className="room-settings-input"
-                      placeholder="Nhập tên hiển thị..."
-                    />
-                  </div>
-
-                  <div className="room-settings-form-row">
-                    <label htmlFor="room-settings-fullname" className="room-settings-input-label">
-                      Họ và tên đệm
-                    </label>
-                    <input
-                      id="room-settings-fullname"
-                      type="text"
-                      value="UIT Student"
-                      readOnly
-                      className="room-settings-input room-settings-input-readonly"
-                    />
-                  </div>
-
-                  <div className="room-settings-form-row">
-                    <label htmlFor="room-settings-tz" className="room-settings-input-label">
-                      Múi giờ học tập
-                    </label>
-                    <select
-                      id="room-settings-tz"
-                      defaultValue="Asia/Ho_Chi_Minh"
-                      disabled
-                      aria-disabled="true"
-                      className="room-settings-select room-settings-select-readonly"
-                    >
-                      <option value="Asia/Ho_Chi_Minh">Việt Nam (GMT+7)</option>
-                    </select>
-                  </div>
-
-                  <div className="room-settings-form-actions">
-                    <button type="submit" className="room-settings-btn-primary">
-                      Lưu thay đổi
-                    </button>
-                    <button
-                      type="button"
-                      className="room-settings-btn-danger"
-                      onClick={() => {
-                        onSignOut();
-                        onClose();
-                      }}
-                    >
-                      Đăng xuất
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              <p className="room-settings-demo-note">
-                Tài khoản dùng thử cho đồ án SE347. Các thay đổi chỉ có hiệu lực tạm thời trong phiên làm việc hiện tại và không lưu vào máy chủ.
-              </p>
-            </section>
-          )}
-
-          {activeTab === 'help' && (
-            <section aria-label="Trung tâm trợ giúp">
-              <div className="room-settings-panel-header">
-                <h3 className="room-settings-title">Trung tâm trợ giúp</h3>
-                <p className="room-settings-desc">
-                  Hướng dẫn sử dụng và câu hỏi thường gặp về Focoya
-                </p>
-              </div>
-
-              <div className="room-settings-help-container">
-                <details className="room-settings-accordion">
-                  <summary className="room-settings-accordion-summary">
-                    <span className="room-settings-accordion-icon" aria-hidden="true">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-                        <path d="M6 6h10" />
-                        <path d="M6 10h10" />
-                      </svg>
-                    </span>
-                    <span>Hướng dẫn học tập hiệu quả</span>
-                  </summary>
-                  <div className="room-settings-accordion-body">
-                    <ul className="room-settings-guide-list">
-                      <li>Lập kế hoạch các công việc cần hoàn thành trong danh sách Công việc.</li>
-                      <li>Khởi động chu kỳ Pomodoro chuẩn (25 phút tập trung, 5 phút giải lao).</li>
-                      <li>Lựa chọn không gian và hình nền làm việc phù hợp với tâm trạng.</li>
-                      <li>Theo dõi tiến độ hoàn thành các phân đoạn tập trung trong phiên.</li>
-                    </ul>
-                  </div>
-                </details>
-
-                <details className="room-settings-accordion" open>
-                  <summary className="room-settings-accordion-summary">
-                    <span className="room-settings-accordion-icon" aria-hidden="true">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                        <line x1="12" y1="17" x2="12.01" y2="17" />
-                      </svg>
-                    </span>
-                    <span>Câu hỏi thường gặp (FAQ)</span>
-                  </summary>
-                  <div className="room-settings-accordion-body">
-                    <div className="room-settings-faq-list">
-                      <details className="room-settings-faq-item">
-                        <summary className="room-settings-faq-summary">
-                          <span className="room-settings-faq-badge">1</span> Tại sao đồng hồ đếm ngược không chạy?
-                        </summary>
-                        <p className="room-settings-faq-answer">
-                          Hãy nhấn nút &quot;Bắt đầu&quot; (Play) trên thanh điều khiển Pomodoro. Bộ đếm thời gian được thực thi trực tiếp trên trình duyệt của bạn.
-                        </p>
-                      </details>
-
-                      <details className="room-settings-faq-item">
-                        <summary className="room-settings-faq-summary">
-                          <span className="room-settings-faq-badge">2</span> Hoàn thành phiên nhưng không nhận được XP?
-                        </summary>
-                        <p className="room-settings-faq-answer">
-                          Hệ thống hiện là bản thử nghiệm giao diện (Mock UI) của đề tài SE347, chưa kết nối máy chủ cơ sở dữ liệu nên tính năng điểm kinh nghiệm và bảng xếp hạng chưa hoạt động.
-                        </p>
-                      </details>
-
-                      <details className="room-settings-faq-item">
-                        <summary className="room-settings-faq-summary">
-                          <span className="room-settings-faq-badge">3</span> Tại sao chưa thấy camera của thành viên khác?
-                        </summary>
-                        <p className="room-settings-faq-answer">
-                          Phiên bản thử nghiệm tập trung hoàn thiện giao diện người dùng, chưa tích hợp WebRTC Media Server để truyền phát luồng video thời gian thực giữa các thành viên.
-                        </p>
-                      </details>
-
-                      <details className="room-settings-faq-item">
-                        <summary className="room-settings-faq-summary">
-                          <span className="room-settings-faq-badge">4</span> Trạng thái STUDYING / BREAK nghĩa là gì?
-                        </summary>
-                        <p className="room-settings-faq-answer">
-                          Trạng thái này phản ánh chế độ làm việc (STUDYING) hoặc nghỉ ngơi (BREAK) theo chu kỳ Pomodoro cục bộ hiện tại của bạn.
-                        </p>
-                      </details>
-
-                      <details className="room-settings-faq-item">
-                        <summary className="room-settings-faq-summary">
-                          <span className="room-settings-faq-badge">5</span> Cách bật âm thanh nền thiên nhiên (Ambient)?
-                        </summary>
-                        <p className="room-settings-faq-answer">
-                          Bản thử nghiệm giao diện chưa tích hợp phát tệp âm thanh thực tế. Nút điều khiển âm thanh hiện chỉ mang tính chất minh họa thao tác giao diện.
-                        </p>
-                      </details>
-
-                      <details className="room-settings-faq-item">
-                        <summary className="room-settings-faq-summary">
-                          <span className="room-settings-faq-badge">6</span> Dữ liệu học tập có được lưu khi tải lại trang?
-                        </summary>
-                        <p className="room-settings-faq-answer">
-                          Không. Mọi dữ liệu công việc và trạng thái đều lưu tạm trong bộ nhớ React state của phiên làm việc. Khi tải lại trang (F5), dữ liệu sẽ trở về mặc định do không có backend lưu trữ.
-                        </p>
-                      </details>
+                              )}
+                              <span className="room-settings-wall-scrim" aria-hidden="true" />
+                              {selected && (
+                                <span className="room-settings-wall-check" aria-hidden="true">
+                                  <Check size={12} strokeWidth={2.8} />
+                                </span>
+                              )}
+                              <span className="room-settings-wall-label">{item.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                </details>
 
-                <div className="room-settings-contact-box">
-                  <div className="room-settings-contact-text">
-                    <h5 className="room-settings-contact-title">Đồ án môn học SE347 - UIT</h5>
-                    <p className="room-settings-contact-desc">
-                      Không gian tự học trực tuyến Focoya — Phát triển bởi nhóm sinh viên Trường Đại học Công nghệ Thông tin (ĐHQG-HCM).
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="room-settings-btn-feedback"
-                    onClick={() => pushStatus('Cảm ơn bạn đã trải nghiệm bản thử nghiệm đồ án SE347!')}
-                  >
-                    Gửi phản hồi nhanh
-                  </button>
-                </div>
-              </div>
-            </section>
-          )}
-        </main>
+                    <div className="room-settings-section">
+                      <h4 className="room-settings-section-title">Tùy chọn phiên học</h4>
+                      <div className="room-settings-row-list">
+                        <div className="room-settings-toggle-row">
+                          <div className="room-settings-toggle-text">
+                            <span className="room-settings-toggle-label">Thông báo khi hết giờ</span>
+                            <span className="room-settings-toggle-hint">
+                              Nhận thông báo trên trình duyệt khi hết giờ Pomodoro.
+                            </span>
+                            <span
+                              className={`room-settings-toggle-guidance${
+                                notificationPermission === 'denied' || notificationPermission === 'unsupported'
+                                  ? ' room-settings-toggle-guidance--warn'
+                                  : ''
+                              }`}
+                            >
+                              {notificationGuidance}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={notifications}
+                            disabled={requestingPermission}
+                            className="room-settings-switch"
+                            onClick={() => {
+                              void handleNotificationsToggle();
+                            }}
+                            aria-label="Bật hoặc tắt thông báo trình duyệt khi hết phiên"
+                          >
+                            <span className="room-settings-switch-thumb" />
+                          </button>
+                        </div>
+
+                        <div className="room-settings-toggle-row">
+                          <div className="room-settings-toggle-text">
+                            <span className="room-settings-toggle-label">Tự động chuyển phiên</span>
+                            <span className="room-settings-toggle-hint">
+                              {timerPending
+                                ? 'Kết thúc phiên hiện tại để thay đổi.'
+                                : 'Tự động chạy phiên tiếp theo khi hết giờ.'}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={autoStart}
+                            disabled={timerPending}
+                            className="room-settings-switch"
+                            onClick={() => {
+                              if (timerPending) return;
+                              const next = !autoStart;
+                              const persisted = onAutoStartChange(next);
+                              const suffix = persisted === false ? ' cho phiên này' : '';
+                              pushStatus(next ? `Đã bật tự động chuyển phiên${suffix}.` : `Đã tắt tự động chuyển phiên${suffix}.`);
+                            }}
+                            aria-label="Bật hoặc tắt tự động bắt đầu phiên kế tiếp"
+                          >
+                            <span className="room-settings-switch-thumb" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="room-settings-section">
+                      <div className="room-settings-sound-section">
+                        <div className="room-settings-sound-header">
+                          <div className="room-settings-sound-meta">
+                            <h4 className="room-settings-subheading room-settings-subheading--icon">
+                              <Volume2 size={16} strokeWidth={2} aria-hidden="true" />
+                              <span>Âm thanh nền</span>
+                            </h4>
+                            <p className="room-settings-field-hint">
+                              Dùng chung với nút âm thanh trong phòng học.
+                            </p>
+                          </div>
+                          <span className="room-settings-volume-value" aria-hidden="true">
+                            {ambientVolume}%
+                          </span>
+                        </div>
+
+                        <label htmlFor={volumeId} className="room-settings-sr-only">
+                          Âm lượng âm thanh nền
+                        </label>
+                        <input
+                          id={volumeId}
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={ambientVolume}
+                          style={{ '--volume-pct': `${ambientVolume}%` } as CSSProperties}
+                          aria-valuetext={`${ambientVolume}%`}
+                          onChange={(e) => {
+                            const next = readAmbientVolume(e.target.valueAsNumber);
+                            const persisted = onAmbientVolumeChange(next);
+                            if (persisted === false) {
+                              pushStatus('Đã đổi âm lượng cho phiên này.');
+                            }
+                          }}
+                          className="room-settings-range"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="room-settings-reset-card">
+                      <div className="room-settings-reset-text">
+                        <h4 className="room-settings-subheading">Đặt lại mặc định</h4>
+                        <p className="room-settings-field-hint">
+                          Khôi phục hình nền, âm lượng và cài đặt Pomodoro về mặc định.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="room-settings-timer-reset"
+                        onClick={handleResetAllLocal}
+                      >
+                        <RotateCcw size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>Khôi phục mặc định</span>
+                      </button>
+                    </div>
+                  </section>
+                )}
+
+                {activeTab === 'timer' && (
+                  <PomodoroSettings
+                    durations={durations}
+                    onDurationsChange={onDurationsChange}
+                    disabled={timerPending}
+                    onStatus={pushStatus}
+                  />
+                )}
+
+                {activeTab === 'account' && (
+                  <section aria-label="Tài khoản người dùng">
+                    {!authenticated ? (
+                      <div className="room-settings-account-card">
+                        <p className="room-settings-desc">
+                          Bạn chưa đăng nhập. Cài đặt hiện tại vẫn được lưu trên trình duyệt này.
+                        </p>
+                        <div className="room-settings-form-actions">
+                          <Link
+                            to="/login"
+                            className="room-settings-btn-primary room-settings-link-btn"
+                            onClick={onClose}
+                          >
+                            Đăng nhập
+                          </Link>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="room-settings-account-card">
+                        <div className="room-settings-account-summary">
+                          <ProfileAvatar
+                            className="room-settings-account-avatar"
+                            avatarKey={resolvedAvatarKey}
+                            displayName={resolvedDisplayName}
+                          />
+                          <div className="room-settings-account-identity">
+                            <strong className="room-settings-account-name">
+                              {resolvedDisplayName || 'Chưa đặt tên'}
+                            </strong>
+                            <span className="room-settings-account-email">
+                              {resolvedEmail || '—'}
+                            </span>
+                            {profile && (
+                              <span className="room-settings-account-level">
+                                Cấp {formatNumber(profile.level)} · {formatNumber(profile.totalXp)} XP
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {accountQuery.isPending && !profile && (
+                          <p className="room-settings-field-hint" role="status">
+                            Đang tải hồ sơ…
+                          </p>
+                        )}
+
+                        {accountQuery.isError && (
+                          <div className="room-settings-account-error" role="alert">
+                            <span>
+                              {accountQuery.error instanceof Error
+                                ? accountQuery.error.message
+                                : 'Không thể tải thông tin hồ sơ.'}
+                            </span>
+                            <button
+                              type="button"
+                              className="room-settings-timer-reset"
+                              onClick={() => {
+                                void accountQuery.refetch();
+                              }}
+                            >
+                              Thử lại
+                            </button>
+                          </div>
+                        )}
+
+                        <dl className="room-settings-account-meta">
+                          <div className="room-settings-account-row">
+                            <dt>Email</dt>
+                            <dd>{resolvedEmail || '—'}</dd>
+                          </div>
+                          <div className="room-settings-account-row">
+                            <dt>Giới thiệu</dt>
+                            <dd>
+                              {profile
+                                ? profile.bio?.trim() || 'Chưa có giới thiệu.'
+                                : accountQuery.isPending
+                                  ? 'Đang tải…'
+                                  : 'Chưa có giới thiệu.'}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        <div className="room-settings-form-actions">
+                          <Link
+                            to="/profile"
+                            className="room-settings-btn-primary room-settings-link-btn"
+                            onClick={onClose}
+                          >
+                            Mở hồ sơ
+                          </Link>
+                          <button
+                            type="button"
+                            className="room-settings-btn-danger"
+                            disabled={signingOut}
+                            onClick={() => {
+                              void handleSignOut();
+                            }}
+                          >
+                            {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {activeTab === 'help' && (
+                  <section aria-label="Trung tâm trợ giúp">
+                    <div className="room-settings-help-section">
+                      <h4 className="room-settings-section-title">Mẹo học tập hiệu quả</h4>
+                      <ul className="room-settings-guide-list">
+                        <li>Ghi nhanh mục tiêu cần làm trong mục Công việc ở góc dưới bên trái.</li>
+                        <li>Bắt đầu chu kỳ Pomodoro (25 phút tập trung, 5 phút nghỉ ngắn).</li>
+                        <li>Chọn không gian và âm thanh nền giúp bạn dễ tập trung nhất.</li>
+                        <li>Hoàn thành phiên học để tích lũy XP và giữ chuỗi ngày học.</li>
+                      </ul>
+                    </div>
+
+                    <div className="room-settings-help-section">
+                      <h4 className="room-settings-section-title">Câu hỏi thường gặp</h4>
+                      <div className="room-settings-faq-list">
+                        <details className="room-settings-faq-item">
+                          <summary className="room-settings-faq-summary">
+                            <span>Làm sao để bắt đầu đếm giờ Pomodoro?</span>
+                            <ChevronDown size={16} strokeWidth={2} className="room-settings-faq-chevron" aria-hidden="true" />
+                          </summary>
+                          <p className="room-settings-faq-answer">
+                            Chuyển sang mục Pomodoro ở giữa màn hình và nhấn Bắt đầu. Bạn có thể tùy chỉnh thời lượng trong tab Hẹn giờ.
+                          </p>
+                        </details>
+
+                        <details className="room-settings-faq-item">
+                          <summary className="room-settings-faq-summary">
+                            <span>Cách tính XP khi học là gì?</span>
+                            <ChevronDown size={16} strokeWidth={2} className="room-settings-faq-chevron" aria-hidden="true" />
+                          </summary>
+                          <p className="room-settings-faq-answer">
+                            Mỗi phút tập trung từ 5 đến 60 phút được tính 1 XP khi bạn hoàn thành hoặc nhấn Kết thúc phiên học. Các phiên nghỉ không tính XP.
+                          </p>
+                        </details>
+
+                        <details className="room-settings-faq-item">
+                          <summary className="room-settings-faq-summary">
+                            <span>Vì sao không thấy camera của bạn học?</span>
+                            <ChevronDown size={16} strokeWidth={2} className="room-settings-faq-chevron" aria-hidden="true" />
+                          </summary>
+                          <p className="room-settings-faq-answer">
+                            Focoya không dùng camera hay micro để giữ không gian học tập nhẹ nhàng và riêng tư. Bạn chỉ thấy trạng thái học và trò chuyện bằng chữ cùng mọi người.
+                          </p>
+                        </details>
+
+                        <details className="room-settings-faq-item">
+                          <summary className="room-settings-faq-summary">
+                            <span>Trạng thái của tôi trong phòng cập nhật thế nào?</span>
+                            <ChevronDown size={16} strokeWidth={2} className="room-settings-faq-chevron" aria-hidden="true" />
+                          </summary>
+                          <p className="room-settings-faq-answer">
+                            Khi chạy Pomodoro, trạng thái tự động chuyển sang Đang học hoặc Đang nghỉ. Khi không chạy đồng hồ, bạn có thể tự đổi trong danh sách thành viên.
+                          </p>
+                        </details>
+
+                        <details className="room-settings-faq-item">
+                          <summary className="room-settings-faq-summary">
+                            <span>Làm sao bật âm thanh nền?</span>
+                            <ChevronDown size={16} strokeWidth={2} className="room-settings-faq-chevron" aria-hidden="true" />
+                          </summary>
+                          <p className="room-settings-faq-answer">
+                            Nhấn biểu tượng đám mây ở thanh công cụ bên dưới rồi chọn Phát. Bạn có thể đổi loại âm thanh và điều chỉnh âm lượng tùy thích.
+                          </p>
+                        </details>
+
+                        <details className="room-settings-faq-item">
+                          <summary className="room-settings-faq-summary">
+                            <span>Dữ liệu nào được lưu lại?</span>
+                            <ChevronDown size={16} strokeWidth={2} className="room-settings-faq-chevron" aria-hidden="true" />
+                          </summary>
+                          <p className="room-settings-faq-answer">
+                            Hồ sơ, lịch sử phiên học và XP được lưu vào tài khoản. Hình nền, âm lượng và thời lượng Pomodoro được lưu trên trình duyệt này, còn danh sách công việc chỉ lưu trong lúc bạn ở phòng.
+                          </p>
+                        </details>
+                      </div>
+                    </div>
+
+                    <div className="room-settings-contact-box">
+                      <div className="room-settings-contact-text">
+                        <h5 className="room-settings-contact-title">Focoya — Không gian tự học trực tuyến</h5>
+                        <p className="room-settings-contact-desc">
+                          Phát triển bởi nhóm sinh viên Trường Đại học Công nghệ Thông tin (ĐHQG-HCM).
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="room-settings-btn-feedback"
+                        onClick={() => pushStatus('Cảm ơn bạn đã góp ý cho Focoya.')}
+                      >
+                        Gửi phản hồi
+                      </button>
+                    </div>
+                  </section>
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
       </div>
     </dialog>
   );

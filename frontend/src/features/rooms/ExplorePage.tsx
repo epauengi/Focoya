@@ -1,21 +1,99 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
+import { ArrowRight, Compass, Search } from "lucide-react";
 import { THEMES, type Room, type RoomTheme } from "./rooms";
 import { roomsQuery } from "./roomQueries";
 import { RoomQueryState } from "./RoomQueryState";
 
+const THEME_LABELS: Record<RoomTheme, string> = {
+  "All Rooms": "Tất cả",
+  Study: "Học tập",
+  "Café": "Quán cà phê",
+  Nature: "Thiên nhiên",
+  Gaming: "Giải trí",
+  Chill: "Thư giãn",
+};
+
+function translateTheme(theme: string): string {
+  return THEME_LABELS[theme as RoomTheme] ?? theme;
+}
+
+function formatRoomOccupancy(room: Room): string {
+  return room.online > 0 ? `${room.online}/${room.maxSlots} người` : `${room.maxSlots} chỗ`;
+}
+
+function FeaturedRoomCard({ room }: { room: Room }) {
+  const description = room.description.trim();
+  const themeLabel = translateTheme(room.theme);
+  return (
+    <Link className="rooms-featured" to={`/rooms/${room.id}/preview`}>
+      <img
+        src={room.image}
+        alt={`Không gian ${room.name}`}
+        width="1280"
+        height="560"
+        decoding="async"
+        fetchPriority="high"
+      />
+      <div className="rooms-featured-scrim" aria-hidden="true" />
+      <div className="rooms-featured-content">
+        <div className="rooms-featured-text">
+          <h2>{room.name}</h2>
+          <p className="rooms-featured-meta">
+            <span>{themeLabel}</span>
+            <span className="rooms-meta-sep" aria-hidden="true">/</span>
+            <span className="rooms-occupancy-text" data-live={room.online > 0 || undefined}>
+              {room.online > 0 && <i aria-hidden="true" />}
+              {formatRoomOccupancy(room)}
+            </span>
+          </p>
+          {description && <p className="rooms-featured-desc">{description}</p>}
+        </div>
+        <span className="rooms-featured-cta" aria-hidden="true">
+          <span>Mở không gian</span>
+          <ArrowRight size={15} strokeWidth={2.2} />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
 function RoomCard({ room }: { room: Room }) {
-  return <Link className="rooms-card" to={`/rooms/${room.id}/preview`}>
-    <div className="rooms-thumb">
-      <img src={room.image} alt={`Không gian ${room.name}`} width="640" height="400" loading="lazy" />
-      <span className="rooms-tag">{room.theme}</span>
+  const description = room.description.trim();
+  const themeLabel = translateTheme(room.theme);
+  return (
+    <Link className="rooms-card" to={`/rooms/${room.id}/preview`}>
+      <div className="rooms-thumb">
+        <img src={room.image} alt={`Không gian ${room.name}`} width="640" height="400" decoding="async" />
+      </div>
+      <div className="rooms-card-body">
+        <h2>{room.name}</h2>
+        <div className="rooms-card-meta">
+          <span className="rooms-card-theme">{themeLabel}</span>
+          <span className="rooms-online" data-live={room.online > 0 || undefined}>
+            {room.online > 0 && <i aria-hidden="true" />}
+            <span>{formatRoomOccupancy(room)}</span>
+          </span>
+        </div>
+        {description && <p className="rooms-card-desc">{description}</p>}
+      </div>
+    </Link>
+  );
+}
+
+function RoomsSkeletonGrid() {
+  return (
+    <div className="rooms-grid" aria-busy="true" aria-label="Đang tải danh sách phòng học">
+      {Array.from({ length: 6 }, (_, idx) => (
+        <div key={idx} className="rooms-card rooms-card--skeleton" aria-hidden="true">
+          <div className="rooms-skeleton-box rooms-skeleton-thumb" />
+          <div className="rooms-skeleton-box rooms-skeleton-line" />
+          <div className="rooms-skeleton-box rooms-skeleton-line rooms-skeleton-line--short" />
+        </div>
+      ))}
     </div>
-    <div className="rooms-card-meta">
-      <h2>{room.name}</h2>
-      <span className="rooms-online">Tối đa {room.maxSlots} người</span>
-    </div>
-  </Link>;
+  );
 }
 
 export function ExplorePage() {
@@ -40,6 +118,9 @@ export function ExplorePage() {
   const result = useQuery(roomsQuery(theme, query));
   const rooms = result.data ?? [];
   const updating = input !== query || result.isFetching;
+  const showFeatured = theme === "All Rooms" && !query.trim() && rooms.length > 1;
+  const featuredRoom = showFeatured ? rooms[0] : null;
+  const gridRooms = showFeatured ? rooms.slice(1) : rooms;
 
   function updateFilter(key: string, value: string) {
     setParams((previous) => {
@@ -50,39 +131,69 @@ export function ExplorePage() {
     }, { replace: true });
   }
 
-  return <main className="rooms-container" id="room-main" tabIndex={-1}>
-    <section className="rooms-intro" aria-labelledby="explore-title">
-      <div><h1 id="explore-title">Explore Rooms</h1><p>Khám phá không gian học tập, kết nối cùng bạn bè và nâng cao hiệu suất.</p></div>
-      <label className="rooms-search"><span className="rooms-sr-only">Tìm kiếm phòng học</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg><input type="search" maxLength={100} value={input} placeholder="Tìm kiếm phòng học…" onChange={(event) => setInput(event.target.value)} /></label>
-    </section>
-    <div className="rooms-filters" aria-label="Lọc theo chủ đề">
-      {THEMES.map((item) => <button key={item} className={theme === item ? "is-active" : ""} aria-pressed={theme === item} onClick={() => updateFilter("theme", item)}>{item}</button>)}
-    </div>
-    <div className="rooms-result-info"><p aria-live="polite">{updating ? "Đang tải phòng..." : result.isError ? "Không tải được danh sách phòng" : `${rooms.length} không gian học tập`}</p><span>Chưa hỗ trợ trạng thái online realtime</span></div>
-    {result.isPending || result.isError ? <RoomQueryState pending={result.isPending} error={result.error} retry={() => { void result.refetch(); }} />
-      : rooms.length ? <div className="rooms-grid" aria-busy={updating}>{rooms.map((room) => <RoomCard room={room} key={room.id} />)}</div>
-      : <section className="rooms-empty" aria-labelledby="rooms-empty-title"><h2 id="rooms-empty-title">Không tìm thấy phòng nào</h2><p>Thử từ khóa hoặc chủ đề khác nhé.</p><button className="rooms-button" onClick={() => setParams({})}>Xem tất cả phòng</button></section>}
-  </main>;
-}
+  return (
+    <main className="rooms-container" id="room-main" tabIndex={-1}>
+      <section className="rooms-intro" aria-labelledby="explore-title">
+        <div>
+          <h1 id="explore-title" className="rooms-display-title">Khám phá phòng học</h1>
+          <p>Chọn một khung cửa sổ yên tĩnh và bắt đầu phiên tập trung cùng mọi người.</p>
+        </div>
+        <label className="rooms-search">
+          <span className="rooms-sr-only">Tìm kiếm phòng học</span>
+          <Search size={17} strokeWidth={1.9} aria-hidden="true" />
+          <input
+            type="search"
+            maxLength={100}
+            value={input}
+            placeholder="Tìm kiếm phòng học…"
+            onChange={(event) => setInput(event.target.value)}
+          />
+        </label>
+      </section>
 
-export function MyRoomsPage() {
-  const [selectedRoom, setSelectedRoom] = useState("");
-  const result = useQuery(roomsQuery());
-  const rooms = result.data ?? [];
-  const selected = rooms.find((room) => room.id === selectedRoom);
-  return <main className="rooms-container" id="room-main" tabIndex={-1}>
-    <section className="rooms-intro"><div><h1>My Rooms</h1><p>Chọn một không gian tập trung dành cho bạn.</p></div></section>
-    <section className="rooms-my-space">
-      <img src="/room-assets/rainy.jpg" alt="Góc bàn học nhìn ra cửa sổ mưa" width="640" height="400" />
-      <div><h2>Không gian của bạn</h2><p>Bạn có thể chọn phòng công khai để dùng Pomodoro và danh sách công việc.</p>
-        {result.isPending || result.isError ? <RoomQueryState pending={result.isPending} error={result.error} retry={() => { void result.refetch(); }} /> : <>
-          {!rooms.length && <p role="status">Chưa có phòng công khai.</p>}
-          <label htmlFor="personal-room">Chọn không gian</label>
-          <select id="personal-room" value={selected?.id ?? ""} onChange={(event) => setSelectedRoom(event.target.value)}><option value="">Chọn một phòng…</option>{rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</select>
-          {selected ? <Link className="rooms-button" to={`/rooms/${selected.id}`}>Mở không gian tập trung</Link> : <button className="rooms-button" disabled>Chọn phòng để tiếp tục</button>}
-        </>}
-        <Link className="rooms-text-link" to="/rooms">Khám phá tất cả phòng</Link>
+      <div className="rooms-toolbar">
+        <div className="rooms-filters" role="group" aria-label="Lọc theo chủ đề">
+          {THEMES.map((item) => {
+            const active = theme === item;
+            return (
+              <button
+                key={item}
+                type="button"
+                className={`rooms-filter-btn${active ? " is-active" : ""}`}
+                aria-pressed={active}
+                onClick={() => updateFilter("theme", item)}
+              >
+                <span className="rooms-filter-label">{THEME_LABELS[item]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="rooms-result-count" aria-live="polite">
+          {updating ? "Đang tải phòng…" : result.isError ? "Không tải được danh sách phòng" : `${rooms.length} không gian học tập`}
+        </p>
       </div>
-    </section>
-  </main>;
+
+      {result.isPending ? (
+        <RoomsSkeletonGrid />
+      ) : result.isError ? (
+        <RoomQueryState pending={false} error={result.error} retry={() => { void result.refetch(); }} />
+      ) : rooms.length ? (
+        <div className="rooms-gallery" aria-busy={updating}>
+          {featuredRoom && <FeaturedRoomCard room={featuredRoom} />}
+          <div className="rooms-grid">
+            {gridRooms.map((room) => <RoomCard room={room} key={room.id} />)}
+          </div>
+        </div>
+      ) : (
+        <section className="rooms-empty" aria-labelledby="rooms-empty-title">
+          <div className="rooms-empty-badge" aria-hidden="true">
+            <Compass size={26} strokeWidth={1.75} />
+          </div>
+          <h2 id="rooms-empty-title">Chưa tìm thấy phòng phù hợp</h2>
+          <p>Thử từ khóa hoặc chủ đề khác.</p>
+          <button className="rooms-button" onClick={() => setParams({})}>Xem tất cả phòng</button>
+        </section>
+      )}
+    </main>
+  );
 }

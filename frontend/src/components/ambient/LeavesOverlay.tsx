@@ -1,9 +1,10 @@
-export function LeavesOverlay({ count = 6 }: { count?: number }) {
+export function LeavesOverlay({ count = 8 }: { count?: number }) {
   const leaves = Array.from({ length: count }, (_, i) => ({
     id: i,
-    left: `${i * (100 / count) + 5}%`,
-    delay: `${i * 1.2}s`,
-    duration: `${6 + (i % 3)}s`,
+    left: `${((i * 100) / count + ((i * 11) % 9)) % 95}%`,
+    delay: `${(i * 1.15).toFixed(2)}s`,
+    duration: `${(7.5 + (i % 4) * 1.4).toFixed(1)}s`,
+    scale: (0.75 + (i % 3) * 0.25).toFixed(2),
   }));
 
   return (
@@ -16,6 +17,8 @@ export function LeavesOverlay({ count = 6 }: { count?: number }) {
             left: leaf.left,
             animationDelay: leaf.delay,
             animationDuration: leaf.duration,
+            width: `${Math.round(9 * Number(leaf.scale))}px`,
+            height: `${Math.round(7 * Number(leaf.scale))}px`,
           }}
         />
       ))}
