@@ -22,6 +22,20 @@ public interface StudySessionRepository extends JpaRepository<StudySessionEntity
             WHERE s.user.id = :userId AND s.status = :status""")
     long sumDurationMinutes(@Param("userId") UUID userId, @Param("status") StudySessionStatus status);
 
+    // Tổng số phút học của 1 user trong khoảng [fromInstant, toInstant) (dùng cho tiến độ Daily Goal hôm nay).
+    // Khớp index idx_ss_user_started (user_id, started_at).
+    @Query("""
+            SELECT COALESCE(SUM(s.durationMinutes), 0L) FROM StudySessionEntity s
+            WHERE s.user.id = :userId
+              AND s.status = :status
+              AND s.startedAt >= :fromInstant
+              AND s.startedAt < :toInstant""")
+    long sumDurationMinutesInRange(
+            @Param("userId") UUID userId,
+            @Param("status") StudySessionStatus status,
+            @Param("fromInstant") Instant fromInstant,
+            @Param("toInstant") Instant toInstant);
+
     // Lịch sử học có phân trang + filter
     @Query(
             value = """

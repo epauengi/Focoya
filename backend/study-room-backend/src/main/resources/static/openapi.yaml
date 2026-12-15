@@ -573,10 +573,18 @@ paths:
   /gamification/me:
     get:
       tags: [Gamification]
-      summary: Lấy XP, streak và daily goal
+      summary: Lấy XP, level, streak và tiến độ daily goal
       operationId: getMyGamification
       security:
         - bearerAuth: []
+      parameters:
+        - name: tz
+          in: query
+          required: false
+          description: Múi giờ IANA để tính phút học hôm nay và streak hiệu lực (mặc định Asia/Ho_Chi_Minh)
+          schema:
+            type: string
+            default: Asia/Ho_Chi_Minh
       responses:
         "200":
           description: Thông tin gamification của user
@@ -584,6 +592,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/GamificationProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -1126,15 +1136,30 @@ components:
       required:
         - totalXp
         - level
+        - levelTitle
+        - currentLevelMinXp
+        - nextLevelXp
+        - xpToNextLevel
         - currentStreak
         - longestStreak
         - dailyGoalMinutes
+        - todayStudyMinutes
+        - dailyGoalReached
       properties:
         totalXp:
           type: integer
         level:
           type: integer
-          description: Level được backend tính từ totalXp.
+          description: Level được backend tính động từ totalXp theo công thức floor(sqrt(totalXp / 100)) + 1.
+        levelTitle:
+          type: string
+          description: Danh hiệu tương ứng với level (Newbie, Scholar, Focus Pro, Master, Legend).
+        currentLevelMinXp:
+          type: integer
+        nextLevelXp:
+          type: integer
+        xpToNextLevel:
+          type: integer
         currentStreak:
           type: integer
         longestStreak:
@@ -1145,6 +1170,11 @@ components:
           nullable: true
         dailyGoalMinutes:
           type: integer
+        todayStudyMinutes:
+          type: integer
+          format: int64
+        dailyGoalReached:
+          type: boolean
 
     UpdateDailyGoalRequest:
       type: object
@@ -1152,6 +1182,8 @@ components:
       properties:
         dailyGoalMinutes:
           type: integer
+          minimum: 15
+          maximum: 720
 
     DailyGoalResponse:
       type: object
