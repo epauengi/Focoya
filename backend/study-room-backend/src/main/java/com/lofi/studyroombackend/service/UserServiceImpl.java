@@ -70,7 +70,7 @@ public class UserServiceImpl implements UserService {
             totalXp = profile.get().getTotalXp();
         }
 
-        return new PublicUserResponse(user, calculateLevel(totalXp),
+        return new PublicUserResponse(user, GamificationCalculator.calculateLevel(totalXp),
                 calculateTotalStudyHours(userId), userBadgeRepository.countByUserId(userId));
     }
 
@@ -95,15 +95,9 @@ public class UserServiceImpl implements UserService {
             longestStreak = profile.get().getLongestStreak();
         }
 
-        return new UserProfileResponse(user, totalXp, calculateLevel(totalXp), currentStreak, longestStreak,
+        return new UserProfileResponse(user, totalXp, GamificationCalculator.calculateLevel(totalXp),
+                currentStreak, longestStreak,
                 calculateTotalStudyHours(user.getId()), userBadgeRepository.countByUserId(user.getId()));
-    }
-
-    // Công thức đã chốt: Level = floor(sqrt(xp / 100)) + 1. Không lưu DB, lần nào cần thì tính lại từ totalXp.
-    // Ví dụ: 0 XP -> Lv1, 100 XP -> Lv2, 400 XP -> Lv3, 900 XP -> Lv4.
-    // Khi Tiên làm phần gamification (TSK-25) thì chuyển hàm này sang đó để dùng chung.
-    private int calculateLevel(int totalXp) {
-        return (int) Math.floor(Math.sqrt(totalXp / 100.0)) + 1;
     }
 
     // Tổng phút của các session đã hoàn thành, đổi ra giờ, làm tròn 1 chữ số thập phân. Ví dụ 95 phút -> 1.6 giờ.
