@@ -3,16 +3,31 @@ import test from 'node:test';
 import { resolveRoomScene } from './roomScene.ts';
 
 const scenes = [
-  ['rainy.jpg', 'Study', 'rain'], ['midnight.png', 'Gaming', 'library'],
-  ['autumn.png', 'Nature', 'forest'], ['sunset.jpg', 'Chill', 'ocean'],
+  ['rainy.jpg', 'Study', 'rain'],
+  ['midnight.png', 'Gaming', 'library'],
+  ['autumn.png', 'Nature', 'forest'],
+  ['sunset.jpg', 'Chill', 'ocean'],
 ];
 
-test('resolve four presets by artwork, even when API theme differs', () => {
-  for (const [file, , preset] of scenes) {
+const allArtworks = [
+  ['rainy.jpg', 'rain', 'rain'],
+  ['study-corner.jpg', 'study', 'library'],
+  ['sakura-garden.jpg', 'sakura', 'forest'],
+  ['space-station.jpg', 'space', 'library'],
+  ['midnight.png', 'library', 'library'],
+  ['autumn.png', 'forest', 'forest'],
+  ['sunset.jpg', 'ocean', 'ocean'],
+];
+
+test('resolve seven presets by artwork, even when API theme differs', () => {
+  for (const [file, effect, preset] of allArtworks) {
     const image = `/room-assets/${file}`;
-    assert.deepEqual(resolveRoomScene({ image, theme: 'Custom' }, ''), { image, fallback: image, effect: preset, preset });
+    assert.deepEqual(resolveRoomScene({ image, theme: 'Custom' }, ''), { image, fallback: image, effect, preset });
   }
   assert.equal(resolveRoomScene({ image: '/room-assets/midnight.png', theme: 'Study' }, '').preset, 'library');
+  assert.equal(resolveRoomScene({ image: '/room-assets/sakura-garden.jpg', theme: 'Nature' }, '').effect, 'sakura');
+  assert.equal(resolveRoomScene({ image: '/room-assets/space-station.jpg', theme: 'Gaming' }, '').effect, 'space');
+  assert.equal(resolveRoomScene({ image: '/room-assets/study-corner.jpg', theme: 'Study' }, '').effect, 'study');
 });
 
 test('missing or unsafe artwork falls back to theme, unknown to static default', () => {

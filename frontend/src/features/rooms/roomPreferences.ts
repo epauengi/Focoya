@@ -16,11 +16,14 @@ export type WallpaperOption = {
 
 export const BUNDLED_WALLPAPERS: readonly WallpaperOption[] = [
   { id: 'room', name: 'Theo phòng', src: '', preview: '' },
+  { id: 'rainy', name: 'Quán mưa', src: '/room-assets/rainy.jpg', preview: '/room-assets/rainy.jpg' },
+  { id: 'study-corner', name: 'Góc học chiều', src: '/room-assets/study-corner.jpg', preview: '/room-assets/study-corner.jpg' },
+  { id: 'sakura-garden', name: 'Vườn anh đào', src: '/room-assets/sakura-garden.jpg', preview: '/room-assets/sakura-garden.jpg' },
+  { id: 'space-station', name: 'Trạm vũ trụ', src: '/room-assets/space-station.jpg', preview: '/room-assets/space-station.jpg' },
+  { id: 'sunset', name: 'Hoàng hôn biển', src: '/room-assets/sunset.jpg', preview: '/room-assets/sunset.jpg' },
+  { id: 'autumn', name: 'Rừng thu', src: '/room-assets/autumn.png', preview: '/room-assets/autumn.png' },
+  { id: 'midnight', name: 'Thư viện đêm', src: '/room-assets/midnight.png', preview: '/room-assets/midnight.png' },
   { id: 'default', name: 'Mặc định', src: '/room-assets/bg.png', preview: '/room-assets/bg.png' },
-  { id: 'rainy', name: 'Mưa', src: '/room-assets/rainy.jpg', preview: '/room-assets/rainy.jpg' },
-  { id: 'autumn', name: 'Mùa thu', src: '/room-assets/autumn.png', preview: '/room-assets/autumn.png' },
-  { id: 'midnight', name: 'Đêm', src: '/room-assets/midnight.png', preview: '/room-assets/midnight.png' },
-  { id: 'sunset', name: 'Hoàng hôn', src: '/room-assets/sunset.jpg', preview: '/room-assets/sunset.jpg' },
 ];
 
 const ALLOWED_WALLPAPERS = new Set<string>(BUNDLED_WALLPAPERS.map((item) => item.src));

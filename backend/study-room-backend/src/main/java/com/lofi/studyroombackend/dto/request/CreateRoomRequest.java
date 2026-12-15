@@ -27,9 +27,9 @@ public class CreateRoomRequest {
     @Pattern(regexp = "Study|Café|Nature|Gaming|Chill", message = "Theme phải là Study, Café, Nature, Gaming hoặc Chill")
     private String theme;
 
-    // Không bắt buộc. Nếu gửi thì phải là một trong 5 ảnh có sẵn trong FE (thư mục public/room-assets).
+    // Không bắt buộc. Nếu gửi thì phải là một trong các ảnh có sẵn trong FE (thư mục public/room-assets).
     @Pattern(
-            regexp = "/room-assets/(?:rainy\\.jpg|midnight\\.png|autumn\\.png|sunset\\.jpg|bg\\.png)",
+            regexp = "/room-assets/(?:rainy\\.jpg|study-corner\\.jpg|sakura-garden\\.jpg|space-station\\.jpg|midnight\\.png|autumn\\.png|sunset\\.jpg|bg\\.png)",
             message = "Ảnh phải thuộc danh sách /room-assets/ hợp lệ"
     )
     @Size(max = 50, message = "Đường dẫn ảnh tối đa 50 ký tự")

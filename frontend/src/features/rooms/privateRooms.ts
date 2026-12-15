@@ -2,7 +2,16 @@ import { ApiError, apiRequest, getSession, getSessionGeneration } from '../../au
 import { parseRoom, THEMES, type Room } from './rooms';
 
 export const ROOM_THEMES = THEMES.slice(1);
-export const ROOM_IMAGES = ['/room-assets/rainy.jpg', '/room-assets/midnight.png', '/room-assets/autumn.png', '/room-assets/sunset.jpg', '/room-assets/bg.png'] as const;
+export const ROOM_IMAGES = [
+  '/room-assets/rainy.jpg',
+  '/room-assets/study-corner.jpg',
+  '/room-assets/sakura-garden.jpg',
+  '/room-assets/space-station.jpg',
+  '/room-assets/midnight.png',
+  '/room-assets/autumn.png',
+  '/room-assets/sunset.jpg',
+  '/room-assets/bg.png',
+] as const;
 export type CreatePrivateRoomInput = { name: string; description: string; theme: string; image: string; maxSlots: number };
 
 export function validatePrivateRoom(input: CreatePrivateRoomInput): Record<string, string> {

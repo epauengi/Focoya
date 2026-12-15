@@ -839,7 +839,7 @@ components:
         image:
           type: string
           maxLength: 50
-          pattern: "^/room-assets/(?:rainy\\.jpg|midnight\\.png|autumn\\.png|sunset\\.jpg|bg\\.png)$"
+          pattern: "^/room-assets/(?:rainy\\.jpg|study-corner\\.jpg|sakura-garden\\.jpg|space-station\\.jpg|midnight\\.png|autumn\\.png|sunset\\.jpg|bg\\.png)$"
           nullable: true
         maxSlots:
           type: integer

@@ -130,6 +130,16 @@ const inviteCodeShareDataUrl = transpileModule("./InviteCodeShare.tsx", [
   [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
   [/(from\s+["'])react(["'])/g, reactShimUrl],
 ]);
+const ambientAudioDataUrl = transpileModule("./ambientAudio.ts");
+const roomSceneDataUrl = transpileModule("./roomScene.ts", [
+  [/(from\s+["'])\.\/ambientAudio(["'])/g, ambientAudioDataUrl],
+]);
+const rainOverlayDataUrl = transpileModule("../../components/ambient/RainOverlay.tsx", [
+  [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
+]);
+const leavesOverlayDataUrl = transpileModule("../../components/ambient/LeavesOverlay.tsx", [
+  [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
+]);
 const previewDataUrl = transpileModule("./RoomPreviewPage.tsx", [
   [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
   [/(from\s+["'])react(["'])/g, reactShimUrl],
@@ -139,6 +149,9 @@ const previewDataUrl = transpileModule("./RoomPreviewPage.tsx", [
   [/(from\s+["'])\.\/RoomQueryState(["'])/g, roomQueryStateDataUrl],
   [/(from\s+["'])\.\/PrivateRoomGate(["'])/g, privateRoomGateDataUrl],
   [/(from\s+["'])\.\/InviteCodeShare(["'])/g, inviteCodeShareDataUrl],
+  [/(from\s+["'])\.\/roomScene(["'])/g, roomSceneDataUrl],
+  [/(from\s+["'])\.\.\/\.\.\/components\/ambient\/RainOverlay(["'])/g, rainOverlayDataUrl],
+  [/(from\s+["'])\.\.\/\.\.\/components\/ambient\/LeavesOverlay(["'])/g, leavesOverlayDataUrl],
 ]);
 
 const { privateRoomDetailQuery } = await import(privateRoomQueriesDataUrl);

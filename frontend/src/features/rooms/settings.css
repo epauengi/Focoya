@@ -262,7 +262,7 @@ dialog.room-settings::backdrop {
   align-items: center;
   justify-content: flex-end;
   min-height: 72px;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
   padding: 8px;
   border: 2px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;

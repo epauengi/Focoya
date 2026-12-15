@@ -204,14 +204,15 @@
   width: 100%;
 }
 
-/* Floating seats in center stage */
+/* Floating seats in center stage — compact avatar cluster without boxy cages */
 .focus-seats {
-  --seat-width: min(92px, calc((100vw - 64px) / 4));
-  --seat-gap: 10px;
+  --seat-width: min(76px, calc((100vw - 64px) / 4));
+  --seat-gap: 12px;
   position: relative;
-  min-height: 86px;
+  min-height: 76px;
   max-width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
+  transition: opacity 0.3s ease;
 }
 
 .focus-seats__list {
@@ -227,51 +228,48 @@
   display: grid;
   align-content: start;
   justify-items: center;
-  gap: 4px;
+  gap: 5px;
   width: var(--seat-width);
   min-width: 0;
-  padding: 10px 6px;
-  border-radius: 16px;
-  border: 1px solid var(--room-border, rgba(255, 255, 255, 0.13));
-  background: var(--room-glass, rgba(14, 17, 26, 0.56));
-  backdrop-filter: blur(16px);
+  padding: 4px;
+  border-radius: 12px;
   color: var(--room-ink, #f5f6fa);
   font-size: 12px;
   font-weight: 600;
-  line-height: 1.3;
-  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+  line-height: 1.25;
+  text-shadow: 0 1px 8px rgba(4, 6, 14, 0.65);
+  transition: transform 0.18s ease;
 }
 
 .focus-seat:hover {
   transform: translateY(-2px);
-  border-color: var(--room-border-strong, rgba(255, 255, 255, 0.26));
-  background: var(--room-glass-hover, rgba(20, 24, 38, 0.8));
 }
 
 .focus-seat__portrait {
   position: relative;
   border-radius: 50%;
   padding: 2px;
-  border: 2px solid transparent;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(14, 17, 26, 0.45);
 }
 
 .focus-seat__portrait[data-status='STUDYING'] {
-  border-color: rgba(110, 231, 183, 0.72);
+  border-color: rgba(110, 231, 183, 0.85);
 }
 
 .focus-seat__portrait[data-status='BREAK'] {
-  border-color: rgba(252, 211, 77, 0.72);
+  border-color: rgba(252, 211, 77, 0.85);
 }
 
 .focus-seat__portrait[data-self='true'] {
-  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.45);
+  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.55);
 }
 
 .focus-seat__avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   overflow: hidden;
   background: #27324b;
@@ -288,7 +286,7 @@
 .focus-seat__status {
   font-size: 11px;
   font-weight: 500;
-  color: var(--room-ink-muted, rgba(214, 220, 238, 0.65));
+  color: var(--room-ink-soft, rgba(235, 238, 248, 0.8));
 }
 
 .focus-seat__status[data-status='STUDYING'] {
@@ -300,19 +298,20 @@
 }
 
 .focus-seat--more {
-  align-content: center;
+  align-content: start;
 }
 
 .focus-seat--more button {
   min-width: 44px;
   min-height: 44px;
-  border: 1px solid var(--room-border, rgba(255, 255, 255, 0.2));
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(14, 17, 26, 0.56);
+  backdrop-filter: blur(12px);
   color: #ffffff;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .focus-seat--more button:hover {
