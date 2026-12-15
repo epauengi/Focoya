@@ -1194,7 +1194,7 @@ components:
 
     Badge:
       type: object
-      required: [id, code, name, description, iconKey]
+      required: [id, code, name, description, iconKey, conditionType, conditionValue]
       properties:
         id:
           type: string
@@ -1209,6 +1209,10 @@ components:
         iconKey:
           type: string
           nullable: true
+        conditionType:
+          type: string
+        conditionValue:
+          type: integer
 
     UserBadge:
       type: object
