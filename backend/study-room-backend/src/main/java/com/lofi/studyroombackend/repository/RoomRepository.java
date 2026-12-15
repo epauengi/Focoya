@@ -50,4 +50,6 @@ public interface RoomRepository extends JpaRepository<RoomEntity, UUID> {
 
     // DataSeeder: phòng mẫu này đã có chưa (chống seed trùng khi restart).
     boolean existsByNameAndVisibility(String name, RoomVisibility visibility);
+
+    Optional<RoomEntity> findByNameAndVisibility(String name, RoomVisibility visibility);
 }

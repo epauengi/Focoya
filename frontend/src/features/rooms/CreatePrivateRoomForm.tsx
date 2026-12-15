@@ -33,11 +33,14 @@ type FormState = {
 };
 
 const IMAGE_LABELS: Record<string, string> = {
-  "rainy.jpg": "Cửa sổ mưa",
+  "rainy.jpg": "Quán mưa",
+  "study-corner.jpg": "Góc học chiều",
+  "sakura-garden.jpg": "Vườn anh đào",
+  "space-station.jpg": "Trạm vũ trụ",
   "midnight.png": "Thư viện đêm",
   "autumn.png": "Rừng thu",
-  "sunset.jpg": "Hoàng hôn",
-  "bg.png": "Pastel mặc định",
+  "sunset.jpg": "Hoàng hôn biển",
+  "bg.png": "Mặc định",
 };
 
 function imageLabel(path: string): string {

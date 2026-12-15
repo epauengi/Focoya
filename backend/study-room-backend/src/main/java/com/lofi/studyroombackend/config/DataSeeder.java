@@ -8,10 +8,20 @@ import com.lofi.studyroombackend.repository.RoomRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+
 // Nạp dữ liệu mẫu mỗi lần app khởi động (CommandLineRunner: Spring gọi run() sau khi app khởi động xong).
 // Không có Flyway nên seed bằng code. Mỗi dòng đều kiểm tra "đã có chưa" -> restart bao nhiêu lần cũng không trùng.
 @Component
 public class DataSeeder implements CommandLineRunner {
+
+    private static final Set<String> LEGACY_SCENE_KEYS = Set.of(
+            "/room-assets/rainy.jpg",
+            "/room-assets/autumn.png",
+            "/room-assets/midnight.png",
+            "/room-assets/sunset.jpg",
+            "/room-assets/bg.png"
+    );
 
     private final RoomRepository roomRepository;
     private final BadgeRepository badgeRepository;
@@ -23,14 +33,14 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Phòng public lấy đúng theo mock ROOMS của FE (frontend/src/features/rooms/rooms.ts), nhóm chốt FE làm chuẩn.
+        // 6 phòng public mẫu — mỗi phòng gắn 1 ảnh không gian riêng biệt trong /room-assets/.
         seedPublicRoom("Cozy Café", "Café", 16, "/room-assets/rainy.jpg",
                 "Một góc quán cà phê ấm cúng với tiếng nhạc jazz êm dịu và hương cà phê thơm ngát.");
-        seedPublicRoom("Sakura Garden", "Nature", 12, "/room-assets/autumn.png",
+        seedPublicRoom("Sakura Garden", "Nature", 12, "/room-assets/sakura-garden.jpg",
                 "Cánh hoa anh đào rơi nhẹ trên con đường vắng lặng. Thanh bình và thư thái.");
-        seedPublicRoom("Space Station", "Gaming", 24, "/room-assets/midnight.png",
+        seedPublicRoom("Space Station", "Gaming", 24, "/room-assets/space-station.jpg",
                 "Trạm vũ trụ trong màn đêm tĩnh mịch, không gian lý tưởng cho các game thủ tập trung.");
-        seedPublicRoom("Study Corner", "Study", 10, "/room-assets/rainy.jpg",
+        seedPublicRoom("Study Corner", "Study", 10, "/room-assets/study-corner.jpg",
                 "Bàn học ngăn nắp với ánh đèn vàng dịu nhẹ, thích hợp cho những buổi học sâu.");
         seedPublicRoom("Sunset Lounge", "Chill", 20, "/room-assets/sunset.jpg",
                 "Bầu trời hoàng hôn rực rỡ, những giai điệu lo-fi chill và những câu chuyện nhẹ nhàng.");
@@ -53,8 +63,13 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedPublicRoom(String name, String theme, int maxSlots, String image, String description) {
-        // Đã có phòng public trùng tên -> bỏ qua.
-        if (roomRepository.existsByNameAndVisibility(name, RoomVisibility.PUBLIC)) {
+        var existing = roomRepository.findByNameAndVisibility(name, RoomVisibility.PUBLIC);
+        if (existing.isPresent()) {
+            RoomEntity room = existing.get();
+            if (room.getSceneKey() != null && LEGACY_SCENE_KEYS.contains(room.getSceneKey()) && !image.equals(room.getSceneKey())) {
+                room.setSceneKey(image);
+                roomRepository.save(room);
+            }
             return;
         }
 

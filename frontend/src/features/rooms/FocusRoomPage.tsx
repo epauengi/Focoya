@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router';
 import type { ReactNode } from 'react';
-import type { Room } from './rooms';
+import { Check, Eye, EyeOff, Image as ImageIcon } from 'lucide-react';
+import { type Room, type RoomTheme } from './rooms';
 import { usePomodoro } from './usePomodoro';
 import { profileQuery } from '../profile/profileQueries';
 import { getSession } from '../../auth/session';
@@ -22,6 +23,20 @@ import { RoomScene } from './RoomSceneLayer';
 import { AmbientAudioControls } from './AmbientAudioControls';
 import { RoomMediaControls } from './RoomMediaControls';
 import { resolveRoomScene } from './roomScene';
+import { BUNDLED_WALLPAPERS } from './roomPreferences';
+
+const THEME_LABELS: Record<RoomTheme, string> = {
+  'All Rooms': 'Tất cả',
+  Study: 'Học tập',
+  'Café': 'Quán cà phê',
+  Nature: 'Thiên nhiên',
+  Gaming: 'Giải trí',
+  Chill: 'Thư giãn',
+};
+
+function translateTheme(theme: string): string {
+  return (THEME_LABELS as Record<string, string>)[theme] ?? theme;
+}
 
 type TimerModeKey = keyof typeof TIMER_MODES;
 
@@ -54,7 +69,13 @@ export function FocusRoomPage() {
 }
 
 function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: ReactNode; seats: ReactNode }) {
-  const { wallpaper, displayName, notifications, autoStart, durations, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } = useRoomPreferences();
+  const { wallpaper, setWallpaper, displayName, notifications, autoStart, durations, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } = useRoomPreferences();
+  const [stageMood, setStageMood] = useState<'vivid' | 'calm'>('vivid');
+  const [isZenHud, setIsZenHud] = useState(false);
+  const [isScenePickerOpen, setIsScenePickerOpen] = useState(false);
+  const scenePickerRef = useRef<HTMLDivElement>(null);
+  const scenePickerBtnRef = useRef<HTMLButtonElement>(null);
+  const scenePickerId = useId();
   const { ready: presenceReady, setTimerStatus } = useTimerPresence();
   const queryClient = useQueryClient();
   const onProfileRefresh = useCallback((userId: string) => {
@@ -179,6 +200,30 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  useEffect(() => {
+    if (!isScenePickerOpen && !isZenHud) return;
+    function onPointerDown(event: MouseEvent) {
+      if (isScenePickerOpen && event.target instanceof Node && !scenePickerRef.current?.contains(event.target)) {
+        setIsScenePickerOpen(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      if (isScenePickerOpen) {
+        setIsScenePickerOpen(false);
+        scenePickerBtnRef.current?.focus();
+      } else if (isZenHud) {
+        setIsZenHud(false);
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isScenePickerOpen, isZenHud]);
+
   // Tool actions
   const handleTipsClick = () => {
     notify('Mẹo: Tập trung 25 phút, sau đó nghỉ ngắn 5 phút để giữ tinh thần thoải mái.');
@@ -221,9 +266,28 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
       : 'Bắt đầu';
 
   return (
-    <main className="focus-room" id="room-main" data-focusing={isRunning && timerMode === 'focus' ? 'true' : undefined}>
+    <main
+      className="focus-room"
+      id="room-main"
+      data-scene={scene.effect ?? 'default'}
+      data-stage-mood={stageMood}
+      data-zen={isZenHud ? 'true' : undefined}
+      data-focusing={isRunning && timerMode === 'focus' ? 'true' : undefined}
+    >
       <RoomScene {...scene} />
       <div className="focus-room__overlay" aria-hidden="true" />
+
+      {isZenHud && (
+        <button
+          type="button"
+          className="focus-zen-restore"
+          aria-label="Hiện lại thanh công cụ"
+          onClick={() => setIsZenHud(false)}
+        >
+          <Eye size={16} strokeWidth={1.9} aria-hidden="true" />
+          <span>Hiện giao diện</span>
+        </button>
+      )}
 
       {/* Screen reader only announcement for Pomodoro completion */}
       <div className="focus-sr-only" aria-live="polite" role="status">
@@ -239,9 +303,10 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
             </svg>
             <span>Focoya</span>
           </Link>
+          <span className="focus-room__sep" aria-hidden="true" />
           <div className="focus-room__identity">
             <span className="focus-room__name">{room.name}</span>
-            <span className="focus-room__theme">{room.theme}</span>
+            <span className="focus-room__theme">{translateTheme(room.theme)}</span>
           </div>
         </div>
         <div className="focus-room__meta">
@@ -591,7 +656,84 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
                 <path d="M10 22h4" />
               </svg>
             </button>
+            <div className="focus-scene-picker" ref={scenePickerRef}>
+              <button
+                ref={scenePickerBtnRef}
+                type="button"
+                className="focus-tool"
+                aria-expanded={isScenePickerOpen}
+                aria-controls={scenePickerId}
+                aria-label="Đổi nhanh không gian"
+                title="Đổi nhanh không gian"
+                onClick={() => setIsScenePickerOpen((open) => !open)}
+              >
+                <ImageIcon size={19} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+              {isScenePickerOpen && (
+                <section id={scenePickerId} className="focus-scene-picker__panel" aria-label="Chọn nhanh không gian nền">
+                  <div className="focus-scene-picker__head">
+                    <h2>Không gian</h2>
+                    <div className="focus-scene-picker__mood" role="group" aria-label="Độ sáng khung cảnh">
+                      <button
+                        type="button"
+                        aria-pressed={stageMood === 'vivid'}
+                        onClick={() => setStageMood('vivid')}
+                      >
+                        Cảnh rõ
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={stageMood === 'calm'}
+                        onClick={() => setStageMood('calm')}
+                      >
+                        Dịu mắt
+                      </button>
+                    </div>
+                  </div>
+                  <div className="focus-scene-picker__grid">
+                    {BUNDLED_WALLPAPERS.map((option) => {
+                      const active = wallpaper === option.src;
+                      const previewSrc = option.preview || room.image;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={active}
+                          className={`focus-scene-picker__item${active ? ' is-active' : ''}`}
+                          onClick={() => {
+                            setWallpaper(option.src);
+                            notify(`Đã chuyển không gian: ${option.name}`);
+                          }}
+                        >
+                          <img src={previewSrc} alt="" loading="lazy" />
+                          <span className="focus-scene-picker__label">{option.name}</span>
+                          {active && (
+                            <span className="focus-scene-picker__check" aria-hidden="true">
+                              <Check size={12} strokeWidth={2.8} />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+            </div>
             <span className="focus-tools__divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="focus-tool"
+              aria-pressed={isZenHud}
+              aria-label={isZenHud ? 'Hiện lại thanh công cụ' : 'Ẩn thanh công cụ'}
+              title={isZenHud ? 'Hiện thanh công cụ' : 'Ẩn thanh công cụ'}
+              onClick={() => {
+                setIsScenePickerOpen(false);
+                setIsTasksOpen(false);
+                setIsZenHud((v) => !v);
+              }}
+            >
+              {isZenHud ? <Eye size={19} strokeWidth={1.85} aria-hidden="true" /> : <EyeOff size={19} strokeWidth={1.85} aria-hidden="true" />}
+            </button>
             <button
               type="button"
               className="focus-tool"

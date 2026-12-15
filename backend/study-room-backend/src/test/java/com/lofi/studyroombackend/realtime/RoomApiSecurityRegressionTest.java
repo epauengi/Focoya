@@ -158,6 +158,9 @@ class RoomApiSecurityRegressionTest {
 
         List<String> validImages = List.of(
                 "/room-assets/rainy.jpg",
+                "/room-assets/study-corner.jpg",
+                "/room-assets/sakura-garden.jpg",
+                "/room-assets/space-station.jpg",
                 "/room-assets/midnight.png",
                 "/room-assets/autumn.png",
                 "/room-assets/sunset.jpg",

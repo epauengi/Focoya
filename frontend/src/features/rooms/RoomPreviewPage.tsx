@@ -5,6 +5,9 @@ import { useAccessibleRoom } from './useAccessibleRoom';
 import { RoomQueryState } from './RoomQueryState';
 import { PrivateRoomGate } from './PrivateRoomGate';
 import { InviteCodeShare } from './InviteCodeShare';
+import { resolveRoomScene } from './roomScene';
+import { RainOverlay } from '../../components/ambient/RainOverlay';
+import { LeavesOverlay } from '../../components/ambient/LeavesOverlay';
 
 export function RoomPreviewPage() {
   const { roomId } = useParams();
@@ -13,13 +16,20 @@ export function RoomPreviewPage() {
   if (rejection) return <main className="rooms-container" id="room-main" tabIndex={-1}><PrivateRoomGate roomId={roomId} errorCode={rejection.code} /></main>;
   if (!guest && result.error instanceof ApiError && result.error.status === 403) return <main className="rooms-container" id="room-main" tabIndex={-1}><PrivateRoomGate roomId={roomId} /></main>;
 
+  const sceneEffect = room ? resolveRoomScene(room, '').effect : undefined;
+
   return <main className="rooms-container" id="room-main" tabIndex={-1} aria-busy={!guest && result.isPending}>
     <Link className="rooms-back" to={room?.visibility === 'PRIVATE' ? '/my-rooms' : '/rooms'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>{room?.visibility === 'PRIVATE' ? 'Quay lại My Rooms' : 'Quay lại Explore'}</Link>
     {(!guest && (result.isPending || result.isError)) || !room ? <RoomQueryState pending={result.isPending} error={result.error} retry={() => { void result.refetch(); }} /> : <div className="rooms-preview">
       <div className="rooms-scene">
         {failedImage === room.image ? <p className="rooms-scene-fallback" role="status">Không tải được ảnh không gian. Bạn vẫn có thể vào phòng.</p> : <img key={room.image} src={room.image} alt={`Không gian ${room.name}`} width="960" height="800" decoding="async" fetchPriority="high" onError={() => setFailedImage(room.image)} />}
+        {failedImage !== room.image && sceneEffect && (
+          <div className="rooms-scene-atmosphere" data-effect={sceneEffect} aria-hidden="true">
+            {sceneEffect === 'rain' && <RainOverlay count={10} />}
+            {sceneEffect === 'forest' && <LeavesOverlay count={5} />}
+          </div>
+        )}
         <div className="rooms-scene-sheen" aria-hidden="true" />
-        <span className="rooms-tag">{room.theme}</span>
       </div>
       <section className="rooms-preview-info" aria-labelledby="preview-title">
         <h1 id="preview-title">{room.name}</h1>

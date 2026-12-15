@@ -16,17 +16,17 @@ colors:
   settings-text: "#F1F5F9"
 typography:
   rooms-heading:
-    fontFamily: "Manrope Variable"
-    fontSize: "clamp(32px, 4vw, 46px)"
-    fontWeight: 800
-    lineHeight: 1.2
-    letterSpacing: "-0.035em"
+    fontFamily: "Newsreader"
+    fontSize: "clamp(34px, 4.2vw, 48px)"
+    fontWeight: 500
+    lineHeight: 1.1
+    letterSpacing: "-0.028em"
   room-title:
-    fontFamily: "Manrope Variable"
-    fontSize: "16px"
-    fontWeight: 750
-    lineHeight: 1.4
-    letterSpacing: "-0.025em"
+    fontFamily: "Newsreader"
+    fontSize: "19px"
+    fontWeight: 500
+    lineHeight: 1.25
+    letterSpacing: "-0.02em"
   rooms-body:
     fontFamily: "Manrope Variable"
     fontSize: "15px"
@@ -68,7 +68,7 @@ Global tokens remain in `:root`. Room tokens stay under `.rooms-shell`; do not h
 
 ## Typography
 
-Self-hosted `@fontsource-variable/manrope`; shared `--font-manrope` fallback stack. Explore headings use the recorded heading role; at ≤640px they become 34px. Room titles are 16px. Live clock/countdown remain the dominant focus content. Timer and slot numerals use tabular figures.
+Self-hosted `@fontsource-variable/manrope` (`--font-manrope`) paired with `Newsreader` (loaded in `frontend/index.html`) for room display headings and titles. Explore headings use the recorded heading role; at ≤640px they become 34px. Room card titles are 19px `Newsreader`. Live clock/countdown remain the dominant focus content. Timer and slot numerals use tabular figures.
 
 ## Layout
 

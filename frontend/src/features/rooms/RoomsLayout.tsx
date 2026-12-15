@@ -31,6 +31,7 @@ import { retainPrivateRoomAccessForPath } from './privateRoomAccess';
 
 export type RoomPreferences = {
   wallpaper: string;
+  setWallpaper: (src: string) => boolean;
   ambientVolume: number;
   setAmbientVolume: (volume: number) => boolean;
   displayName: string;
@@ -368,7 +369,7 @@ export function RoomsLayout() {
           </header>
         </div>
       )}
-      <Outlet context={{ wallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } satisfies RoomPreferences} />
+      <Outlet context={{ wallpaper, setWallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } satisfies RoomPreferences} />
       {settings !== null && <RoomSettings
         initialTab={settings}
         wallpaper={wallpaper}

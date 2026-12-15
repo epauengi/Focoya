@@ -106,6 +106,9 @@ describe("privateRooms unit tests", () => {
       assert.equal(ROOM_THEMES.includes("All Rooms"), false);
       assert.deepEqual(ROOM_IMAGES, [
         "/room-assets/rainy.jpg",
+        "/room-assets/study-corner.jpg",
+        "/room-assets/sakura-garden.jpg",
+        "/room-assets/space-station.jpg",
         "/room-assets/midnight.png",
         "/room-assets/autumn.png",
         "/room-assets/sunset.jpg",
