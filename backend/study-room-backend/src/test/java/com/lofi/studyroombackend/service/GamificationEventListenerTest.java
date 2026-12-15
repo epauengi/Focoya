@@ -2,19 +2,21 @@ package com.lofi.studyroombackend.service;
 
 import com.lofi.studyroombackend.event.StudySessionCompletedEvent;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 import java.util.UUID;
 
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 
-// Unit test cho GamificationEventListener: đảm bảo event từ TSK-20 được chuyển tiếp đúng sang GamificationService.
+// Unit test cho GamificationEventListener: đảm bảo cộng XP/streak xong rồi mới xét mở khóa badge.
 class GamificationEventListenerTest {
 
     @Test
-    void delegatesCompletedSessionEventToGamificationService() {
+    void recordsGamificationBeforeEvaluatingBadges() {
         GamificationService gamificationService = mock(GamificationService.class);
-        GamificationEventListener listener = new GamificationEventListener(gamificationService);
+        AchievementService achievementService = mock(AchievementService.class);
+        GamificationEventListener listener = new GamificationEventListener(gamificationService, achievementService);
 
         UUID sessionId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
@@ -22,6 +24,8 @@ class GamificationEventListenerTest {
 
         listener.onStudySessionCompleted(event);
 
-        verify(gamificationService).recordCompletedSession(userId, 25, 25);
+        InOrder order = inOrder(gamificationService, achievementService);
+        order.verify(gamificationService).recordCompletedSession(userId, 25, 25);
+        order.verify(achievementService).evaluateAndUnlockBadges(userId);
     }
 }
