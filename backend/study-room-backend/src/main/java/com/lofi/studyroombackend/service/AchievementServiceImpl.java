@@ -36,7 +36,7 @@ import java.util.UUID;
 public class AchievementServiceImpl implements AchievementService {
 
     static final String DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
-    static final int NIGHT_OWL_END_HOUR_EXCLUSIVE = 5; // 00:00 - 04:59 giờ Việt Nam
+    static final int NIGHT_OWL_END_HOUR_EXCLUSIVE = 5; 
 
     private final BadgeRepository badgeRepository;
     private final UserBadgeRepository userBadgeRepository;

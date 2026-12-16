@@ -81,7 +81,7 @@ export function DashboardPage() {
 
   const summaryQuery = useQuery(dashboardSummaryQuery(timeZone));
   const studyTimeQuery = useQuery(dashboardStudyTimeQuery(chartDays, timeZone));
-  const heatmapQuery = useQuery(dashboardHeatmapQuery(90, timeZone));
+  const heatmapQuery = useQuery(dashboardHeatmapQuery(365, timeZone));
   const recentQuery = useQuery(dashboardRecentSessionsQuery(5, timeZone));
   const badgesCatalog = useQuery(badgesCatalogQuery());
   const myBadges = useQuery(myBadgesQuery());
@@ -374,11 +374,11 @@ export function DashboardPage() {
         )}
       </section>
 
-      {/* 3. Heatmap hoạt động 90 ngày */}
+      {/* 3. Heatmap hoạt động */}
       <section className="dash-panel" aria-label="Heatmap hoạt động học tập">
         <div className="dash-panel-head">
           <div>
-            <h2>Heatmap hoạt động (90 ngày gần nhất)</h2>
+            <h2>Heatmap hoạt động</h2>
             <p>
               {heatmapQuery.data
                 ? `${heatmapQuery.data.activeDays} ngày có phiên học hoàn thành · Tổng ${formatDuration(heatmapQuery.data.totalMinutes)}`
@@ -399,7 +399,7 @@ export function DashboardPage() {
         ) : heatmapQuery.data ? (
           <>
             <div className="dash-heatmap-scroll">
-              <div className="dash-heatmap-grid" role="grid" aria-label="Lưới hoạt động 90 ngày">
+              <div className="dash-heatmap-grid" role="grid" aria-label="Lưới hoạt động theo ngày">
                 {heatmapQuery.data.days.map((day) => (
                   <div
                     key={day.date}
