@@ -263,7 +263,7 @@
 
 .dash-heatmap-wrap {
   display: inline-grid;
-  grid-template-columns: 28px auto;
+  grid-template-columns: 32px auto;
   grid-template-rows: 20px auto;
   column-gap: 8px;
   row-gap: 6px;

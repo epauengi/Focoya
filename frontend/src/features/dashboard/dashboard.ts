@@ -407,6 +407,11 @@ export function buildHeatmapCalendar(days: HeatmapDay[]): HeatmapCalendarData {
     weeks.push(flatCells.slice(i, i + 7));
   }
 
+const MONTH_SHORT_NAMES = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
   const monthLabels: HeatmapMonthLabel[] = [];
   let lastMonth = -1;
   let lastLabelCol = -10;
@@ -420,7 +425,7 @@ export function buildHeatmapCalendar(days: HeatmapDay[]): HeatmapCalendarData {
       if (col - lastLabelCol < 2 && monthLabels.length > 0) {
         monthLabels.pop();
       }
-      monthLabels.push({ colIndex: col, label: `Th${month}` });
+      monthLabels.push({ colIndex: col, label: MONTH_SHORT_NAMES[month - 1] ?? `M${month}` });
       lastMonth = month;
       lastLabelCol = col;
     }

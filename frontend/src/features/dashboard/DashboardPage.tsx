@@ -426,11 +426,11 @@ export function DashboardPage() {
 
                 <div className="dash-heatmap-weekdays" aria-hidden="true">
                   <span className="dash-heatmap-weekday" />
-                  <span className="dash-heatmap-weekday">T2</span>
+                  <span className="dash-heatmap-weekday">Mon</span>
                   <span className="dash-heatmap-weekday" />
-                  <span className="dash-heatmap-weekday">T4</span>
+                  <span className="dash-heatmap-weekday">Wed</span>
                   <span className="dash-heatmap-weekday" />
-                  <span className="dash-heatmap-weekday">T6</span>
+                  <span className="dash-heatmap-weekday">Fri</span>
                   <span className="dash-heatmap-weekday" />
                 </div>
 
