@@ -53,6 +53,14 @@ import "./dashboard.css";
 const CHART_RANGES = [7, 14, 30] as const;
 type ChartRange = typeof CHART_RANGES[number];
 
+const HEATMAP_LEGEND = [
+  { level: 0, label: "0 phút (không học)" },
+  { level: 1, label: "1 – 24 phút" },
+  { level: 2, label: "25 – 59 phút" },
+  { level: 3, label: "60 – 119 phút" },
+  { level: 4, label: "Từ 120 phút trở lên" },
+] as const;
+
 function renderBadgeIcon(iconKey: string | null) {
   switch (iconKey) {
     case "sprout":
@@ -463,8 +471,15 @@ export function DashboardPage() {
               </span>
               <div className="dash-legend-scale" aria-label="Thang mức độ tập trung">
                 <span>Ít</span>
-                {[0, 1, 2, 3, 4].map((lvl) => (
-                  <span key={lvl} className={`dash-heatmap-cell dash-heatmap-cell--${lvl}`} />
+                {HEATMAP_LEGEND.map((item) => (
+                  <span
+                    key={item.level}
+                    className={`dash-heatmap-cell dash-heatmap-cell--${item.level} dash-legend-cell`}
+                    title={item.label}
+                    aria-label={item.label}
+                    data-tooltip={item.label}
+                    tabIndex={0}
+                  />
                 ))}
                 <span>Nhiều</span>
               </div>

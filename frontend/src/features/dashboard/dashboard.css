@@ -364,6 +364,37 @@
   gap: 5px;
 }
 
+.dash-legend-cell {
+  position: relative;
+  cursor: help;
+}
+
+.dash-legend-cell::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--rooms-ink);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.14s ease;
+  z-index: 10;
+}
+
+.dash-legend-cell:hover::after,
+.dash-legend-cell:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+
 /* Khu 2 cột dưới: Phiên học gần đây & Huy hiệu */
 .dash-split {
   display: grid;
