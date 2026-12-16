@@ -147,6 +147,10 @@ export function DashboardPage() {
 
   const dailyPct = summary ? computeProgressPercent(summary.todayMinutes, summary.dailyGoalMinutes) : 0;
   const weeklyPct = summary ? computeProgressPercent(summary.weekMinutes, summary.weeklyGoalMinutes) : 0;
+  const goalMetDays = useMemo(() => {
+    if (!summary || !studyTimeQuery.data) return 0;
+    return studyTimeQuery.data.daily.filter((day) => day.totalMinutes >= summary.dailyGoalMinutes).length;
+  }, [summary, studyTimeQuery.data]);
   const levelSpan = summary ? Math.max(1, summary.nextLevelXp - summary.currentLevelMinXp) : 100;
   const levelProgress = summary
     ? computeProgressPercent(summary.totalXp - summary.currentLevelMinXp, levelSpan)
@@ -377,7 +381,8 @@ export function DashboardPage() {
               {goalMutation.isPending ? "Đang lưu..." : "Lưu mục tiêu"}
             </button>
             <span className="dash-goal-hint">
-              Weekly goal tự động = mục tiêu ngày × 7 ({formatDuration(summary.weeklyGoalMinutes)}/tuần)
+              Đạt mục tiêu ngày nhận +20 XP
+              {studyTimeQuery.data ? ` · Đạt ${goalMetDays}/${chartDays} ngày gần đây` : ""}
             </span>
             {goalError && (
               <span className="dash-goal-error" role="alert">
