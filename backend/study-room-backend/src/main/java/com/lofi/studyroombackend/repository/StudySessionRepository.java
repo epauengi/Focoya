@@ -100,4 +100,25 @@ public interface StudySessionRepository extends JpaRepository<StudySessionEntity
             @Param("status") StudySessionStatus status,
             @Param("fromInstant") Instant fromInstant,
             @Param("toInstant") Instant toInstant);
+
+    // Bảng xếp hạng tuần (TSK-27): gộp theo user trên các phiên COMPLETED trong khoảng [weekStartInstant, weekEndInstant).
+    // Xếp hạng theo tổng phút tập trung giảm dần, hòa thì ưu tiên số phiên nhiều hơn, sau đó theo tên hiển thị.
+    @Query("""
+            SELECT s.user.id AS userId,
+                   s.user.displayName AS displayName,
+                   s.user.avatarKey AS avatarKey,
+                   COALESCE(SUM(s.durationMinutes), 0L) AS totalMinutes,
+                   COUNT(s) AS completedSessions
+            FROM StudySessionEntity s
+            WHERE s.status = :status
+              AND s.endedAt >= :weekStartInstant
+              AND s.endedAt < :weekEndInstant
+              AND s.durationMinutes IS NOT NULL
+              AND s.durationMinutes > 0
+            GROUP BY s.user.id, s.user.displayName, s.user.avatarKey
+            ORDER BY COALESCE(SUM(s.durationMinutes), 0L) DESC, COUNT(s) DESC, s.user.displayName ASC""")
+    List<WeeklyLeaderboardRow> findWeeklyLeaderboard(
+            @Param("status") StudySessionStatus status,
+            @Param("weekStartInstant") Instant weekStartInstant,
+            @Param("weekEndInstant") Instant weekEndInstant);
 }
