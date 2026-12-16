@@ -370,3 +370,61 @@ export function computeProgressPercent(current: number, target: number): number 
   if (target <= 0) return 0;
   return Math.min(100, Math.max(0, Math.round((current / target) * 100)));
 }
+
+export type HeatmapMonthLabel = {
+  colIndex: number;
+  label: string;
+};
+
+export type HeatmapCalendarData = {
+  weeks: Array<Array<HeatmapDay | null>>;
+  monthLabels: HeatmapMonthLabel[];
+};
+
+// Sắp xếp danh sách ngày thành các cột tuần (CN=0..T7=6) giống GitHub Contribution Graph,
+// kèm vị trí mốc tháng ở hàng trên cùng (tránh chồng chữ giữa 2 tháng sát nhau).
+export function buildHeatmapCalendar(days: HeatmapDay[]): HeatmapCalendarData {
+  if (days.length === 0) {
+    return { weeks: [], monthLabels: [] };
+  }
+
+  const [firstY, firstM, firstD] = days[0].date.split("-").map(Number);
+  const startDow = new Date(Date.UTC(firstY, firstM - 1, firstD)).getUTCDay(); // 0 = CN .. 6 = T7
+
+  const flatCells: Array<HeatmapDay | null> = [];
+  for (let i = 0; i < startDow; i++) {
+    flatCells.push(null);
+  }
+  for (const day of days) {
+    flatCells.push(day);
+  }
+  while (flatCells.length % 7 !== 0) {
+    flatCells.push(null);
+  }
+
+  const weeks: Array<Array<HeatmapDay | null>> = [];
+  for (let i = 0; i < flatCells.length; i += 7) {
+    weeks.push(flatCells.slice(i, i + 7));
+  }
+
+  const monthLabels: HeatmapMonthLabel[] = [];
+  let lastMonth = -1;
+  let lastLabelCol = -10;
+
+  for (let col = 0; col < weeks.length; col++) {
+    const firstRealDay = weeks[col].find((cell) => cell !== null);
+    if (!firstRealDay) continue;
+    const month = Number(firstRealDay.date.split("-")[1]);
+    if (month !== lastMonth) {
+      // Nếu cột đầu quá sát tháng kế tiếp (< 2 cột) thì bỏ qua nhãn cũ để khỏi đè chữ.
+      if (col - lastLabelCol < 2 && monthLabels.length > 0) {
+        monthLabels.pop();
+      }
+      monthLabels.push({ colIndex: col, label: `Th${month}` });
+      lastMonth = month;
+      lastLabelCol = col;
+    }
+  }
+
+  return { weeks, monthLabels };
+}

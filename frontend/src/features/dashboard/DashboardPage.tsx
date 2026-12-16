@@ -32,6 +32,7 @@ import {
   getBrowserTimeZone,
 } from "../history/history";
 import {
+  buildHeatmapCalendar,
   computeProgressPercent,
   formatHourRange,
   formatShortDate,
@@ -109,6 +110,11 @@ export function DashboardPage() {
         sessions: item.completedSessions,
       })),
     [studyTimeQuery.data],
+  );
+
+  const heatmapCalendar = useMemo(
+    () => buildHeatmapCalendar(heatmapQuery.data?.days ?? []),
+    [heatmapQuery.data],
   );
 
   const unlockedByCode = useMemo(() => {
@@ -399,15 +405,55 @@ export function DashboardPage() {
         ) : heatmapQuery.data ? (
           <>
             <div className="dash-heatmap-scroll">
-              <div className="dash-heatmap-grid" role="grid" aria-label="Lưới hoạt động theo ngày">
-                {heatmapQuery.data.days.map((day) => (
-                  <div
-                    key={day.date}
-                    className={`dash-heatmap-cell dash-heatmap-cell--${day.intensity}`}
-                    title={`${day.date}: ${day.totalMinutes} phút (${day.completedSessions} phiên)`}
-                    aria-label={`${day.date}: ${day.totalMinutes} phút`}
-                  />
-                ))}
+              <div className="dash-heatmap-wrap">
+                <div
+                  className="dash-heatmap-months"
+                  style={{
+                    gridTemplateColumns: `repeat(${heatmapCalendar.weeks.length}, 14px)`,
+                  }}
+                  aria-hidden="true"
+                >
+                  {heatmapCalendar.monthLabels.map((item) => (
+                    <span
+                      key={`${item.colIndex}-${item.label}`}
+                      className="dash-heatmap-month"
+                      style={{ gridColumnStart: item.colIndex + 1 }}
+                    >
+                      {item.label}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="dash-heatmap-weekdays" aria-hidden="true">
+                  <span className="dash-heatmap-weekday" />
+                  <span className="dash-heatmap-weekday">T2</span>
+                  <span className="dash-heatmap-weekday" />
+                  <span className="dash-heatmap-weekday">T4</span>
+                  <span className="dash-heatmap-weekday" />
+                  <span className="dash-heatmap-weekday">T6</span>
+                  <span className="dash-heatmap-weekday" />
+                </div>
+
+                <div className="dash-heatmap-grid" role="grid" aria-label="Lưới hoạt động theo ngày">
+                  {heatmapCalendar.weeks.flatMap((week, wIdx) =>
+                    week.map((day, dIdx) =>
+                      day ? (
+                        <div
+                          key={day.date}
+                          className={`dash-heatmap-cell dash-heatmap-cell--${day.intensity}`}
+                          title={`${day.date}: ${day.totalMinutes} phút (${day.completedSessions} phiên)`}
+                          aria-label={`${day.date}: ${day.totalMinutes} phút`}
+                        />
+                      ) : (
+                        <div
+                          key={`pad-${wIdx}-${dIdx}`}
+                          className="dash-heatmap-cell dash-heatmap-cell--pad"
+                          aria-hidden="true"
+                        />
+                      ),
+                    ),
+                  )}
+                </div>
               </div>
             </div>
 
