@@ -1,9 +1,11 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter } from "react-router";
 import { RoomsLayout } from "@/features/rooms/RoomsLayout";
 import { ExplorePage } from "@/features/rooms/ExplorePage";
 import { MyRoomsPage } from "@/features/rooms/MyRoomsPage";
 import { RoomPreviewPage } from "@/features/rooms/RoomPreviewPage";
 import { FocusRoomPage } from "@/features/rooms/FocusRoomPage";
+import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { LeaderboardPage } from "@/features/dashboard/LeaderboardPage";
 import { StudyHistoryPage } from "@/features/history/StudyHistoryPage";
 import { GamesHubPage } from "@/features/games/GamesHubPage";
 import { GameLobbyPage } from "@/features/games/GameLobbyPage";
@@ -23,10 +25,11 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: "/dashboard", element: <Navigate to="/rooms" replace /> },
       {
         element: <RoomsLayout />,
         children: [
+          { path: "/dashboard", element: <DashboardPage /> },
+          { path: "/leaderboard", element: <LeaderboardPage /> },
           { path: "/rooms", element: <ExplorePage /> },
           { path: "/rooms/:roomId/preview", element: <RoomPreviewPage /> },
           { path: "/rooms/:roomId", element: <FocusRoomPage /> },
