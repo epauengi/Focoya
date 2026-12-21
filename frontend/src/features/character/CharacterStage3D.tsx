@@ -5,6 +5,7 @@ import {
   applyCharacterPose,
   buildCharacterRig,
   disposeCharacterRig,
+  loadCharacter,
   type CharacterRig,
 } from "./characterBuilder3D";
 import {
@@ -17,7 +18,6 @@ interface CharacterStage3DProps {
   appearance: CharacterAppearance;
   pose: CharacterPose;
   accentColor?: string;
-  silhouette?: boolean;
   className?: string;
 }
 
@@ -25,7 +25,6 @@ export function CharacterStage3D({
   appearance,
   pose,
   accentColor = "#60a5fa",
-  silhouette = false,
   className,
 }: CharacterStage3DProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -224,28 +223,25 @@ export function CharacterStage3D({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Rebuild modular chibi rig whenever appearance or silhouette changes
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene) return;
-    if (rigRef.current) {
-      scene.remove(rigRef.current.root);
-      disposeCharacterRig(rigRef.current.root);
-      rigRef.current = null;
-    }
-    const nextRig = buildCharacterRig(appearance);
-    if (silhouette) {
-      nextRig.root.traverse((node) => {
-        if (node instanceof THREE.Mesh && node !== nextRig.pedestalGlow) {
-          node.material = new THREE.MeshBasicMaterial({ color: "#0b1020" });
-        }
-      });
-    }
-    nextRig.root.rotation.y = dragRef.current.yaw;
-    scene.add(nextRig.root);
-    rigRef.current = nextRig;
-    renderOnceRef.current?.();
-  }, [appearance, silhouette]);
+    let cancelled = false;
+    loadCharacter(appearance).then((source) => {
+      if (cancelled) return;
+      const rig = buildCharacterRig(appearance, source);
+      if (rigRef.current) {
+        scene.remove(rigRef.current.root);
+        disposeCharacterRig(rigRef.current.root);
+      }
+      scene.add(rig.root);
+      rigRef.current = rig;
+      renderOnceRef.current?.();
+    }).catch(() => {
+      if (!cancelled) setWebglFailed(true);
+    });
+    return () => { cancelled = true; };
+  }, [appearance]);
 
   if (webglFailed) {
     const svg = renderCharacterSvgFallback(appearance, "full");
