@@ -6,6 +6,8 @@ import com.lofi.studyroombackend.game.engine.GameType;
 import com.lofi.studyroombackend.game.engine.GameWinReason;
 import com.lofi.studyroombackend.game.engine.PlayerSlot;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,7 +38,11 @@ public record GameStateEvent(
         int draws,
         int inMatchScoreP1,
         int inMatchScoreP2,
-        Map<String, Object> state
+        Map<String, Object> state,
+        int maxPlayers,
+        Map<String, GameSeatInfo> seats,
+        Map<String, Integer> scores,
+        Map<String, Integer> inMatchScores
 ) {
     public static final String TYPE = "GAME_STATE";
 
@@ -44,5 +50,11 @@ public record GameStateEvent(
         config = config == null ? Map.of() : Map.copyOf(config);
         spectators = spectators == null ? List.of() : List.copyOf(spectators);
         state = state == null ? Map.of() : state;
+        seats = seats == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(seats));
+        scores = scores == null ? Map.of() : Map.copyOf(scores);
+        inMatchScores = inMatchScores == null ? Map.of() : Map.copyOf(inMatchScores);
+        if (maxPlayers < 2) {
+            maxPlayers = 2;
+        }
     }
 }

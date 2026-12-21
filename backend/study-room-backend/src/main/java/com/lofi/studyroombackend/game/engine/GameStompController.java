@@ -30,6 +30,8 @@ public class GameStompController {
     public record SeatPayload(String seat) {}
     public record ReadyPayload(boolean ready) {}
     public record ActionPayload(String actionType, JsonNode payload, String clientActionId) {}
+    public record BotAddPayload(String slot, String difficulty) {}
+    public record BotRemovePayload(String slot) {}
 
     @MessageMapping("/games/{roomId}/join")
     public void join(@DestinationVariable String roomId,
@@ -115,6 +117,32 @@ public class GameStompController {
         UUID parsedRoomId = parseUuid(roomId);
         if (sessionId == null || userId == null || parsedRoomId == null) return;
         sessionService.requestRematch(sessionId, userId, parsedRoomId);
+    }
+
+    @MessageMapping("/games/{roomId}/bot/add")
+    public void addBot(@DestinationVariable String roomId,
+                       @Payload(required = false) BotAddPayload payload,
+                       Principal principal,
+                       SimpMessageHeaderAccessor headers) {
+        String sessionId = session(headers);
+        UUID userId = user(principal);
+        UUID parsedRoomId = parseUuid(roomId);
+        if (sessionId == null || userId == null || parsedRoomId == null) return;
+        sessionService.addBot(sessionId, userId, parsedRoomId,
+                payload == null ? null : payload.slot(),
+                payload == null ? null : payload.difficulty());
+    }
+
+    @MessageMapping("/games/{roomId}/bot/remove")
+    public void removeBot(@DestinationVariable String roomId,
+                          @Payload(required = false) BotRemovePayload payload,
+                          Principal principal,
+                          SimpMessageHeaderAccessor headers) {
+        String sessionId = session(headers);
+        UUID userId = user(principal);
+        UUID parsedRoomId = parseUuid(roomId);
+        if (sessionId == null || userId == null || parsedRoomId == null) return;
+        sessionService.removeBot(sessionId, userId, parsedRoomId, payload == null ? null : payload.slot());
     }
 
     @MessageMapping("/games/{roomId}/chat")

@@ -17,6 +17,7 @@ import com.lofi.studyroombackend.game.games.HexGameEngine;
 import com.lofi.studyroombackend.game.games.MancalaGameEngine;
 import com.lofi.studyroombackend.game.games.MathDuelGameEngine;
 import com.lofi.studyroombackend.game.games.MemoryMatchGameEngine;
+import com.lofi.studyroombackend.game.games.MonopolyGameEngine;
 import com.lofi.studyroombackend.game.games.NumberRaceGameEngine;
 import com.lofi.studyroombackend.game.games.ReactionBattleGameEngine;
 import com.lofi.studyroombackend.game.games.ReversiGameEngine;
@@ -94,7 +95,8 @@ class GameSessionServiceTest {
                 new UltimateTttGameEngine(),
                 new CheckersGameEngine(),
                 new HexGameEngine(),
-                new WordDuelGameEngine()
+                new WordDuelGameEngine(),
+                new MonopolyGameEngine()
         ));
         userRepository = mock(UserRepository.class);
         users = new HashMap<>();
@@ -163,7 +165,7 @@ class GameSessionServiceTest {
 
     @Test
     void catalogListsAllFifteenGamesAndLobbyFiltersByGameType() {
-        assertThat(service.listCatalog()).hasSize(15);
+        assertThat(service.listCatalog()).hasSize(16);
         UserEntity host = createUser("Host");
 
         GameRoomSummaryResponse c4 = service.createRoom(roomReq("connect-four", "C4 Room", "PUBLIC"), host.getId());
@@ -295,6 +297,51 @@ class GameSessionServiceTest {
         clock.advance(GameRoomRegistry.IDLE_EXPIRY.plusSeconds(1));
         registry.pruneIdleRooms();
         assertThat(registry.getRoom(priv.id())).isNull();
+    }
+
+    @Test
+    void fourPlayerMonopolyStartsWithThreeSeatedAndContinuesAfterOneResigns() {
+        UserEntity p1 = createUser("An");
+        UserEntity p2 = createUser("Binh");
+        UserEntity p3 = createUser("Chi");
+
+        CreateGameRoomRequest req = new CreateGameRoomRequest();
+        req.setGameType("monopoly");
+        req.setName("Cờ Tỷ Phú 4 người");
+        req.setVisibility("PUBLIC");
+        req.setTurnSeconds(45);
+        req.setConfig(Map.of("maxRounds", 40, "maxPlayers", 4));
+
+        GameRoomSummaryResponse room = service.createRoom(req, p1.getId());
+        assertThat(room.maxPlayers()).isEqualTo(4);
+        assertThat(room.seats()).containsKeys("P1", "P2", "P3", "P4");
+
+        authenticateSession("s1", p1);
+        authenticateSession("s2", p2);
+        authenticateSession("s3", p3);
+
+        service.join("s1", p1.getId(), room.id(), null);
+        service.join("s2", p2.getId(), room.id(), null);
+        service.join("s3", p3.getId(), room.id(), null);
+
+        GameRoomRegistry.GameRoom live = registry.getRoom(room.id());
+        assertThat(live.occupiedSlots()).containsExactly(PlayerSlot.P1, PlayerSlot.P2, PlayerSlot.P3);
+
+        service.setReady("s1", p1.getId(), room.id(), true);
+        service.setReady("s2", p2.getId(), room.id(), true);
+        assertThat(live.status()).isEqualTo(GameRoomStatus.WAITING);
+
+        service.setReady("s3", p3.getId(), room.id(), true);
+        assertThat(live.status()).isEqualTo(GameRoomStatus.PLAYING);
+
+        // P2 resigns -> match continues between P1 and P3
+        service.resign("s2", p2.getId(), room.id());
+        assertThat(live.status()).isEqualTo(GameRoomStatus.PLAYING);
+
+        // P3 resigns -> P1 wins as sole survivor
+        service.resign("s3", p3.getId(), room.id());
+        assertThat(live.status()).isEqualTo(GameRoomStatus.FINISHED);
+        assertThat(live.winner()).isEqualTo(PlayerSlot.P1);
     }
 
     private static final class MutableClock extends Clock {
