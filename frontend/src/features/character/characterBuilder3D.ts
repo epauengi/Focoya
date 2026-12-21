@@ -244,6 +244,44 @@ export function applyCharacterPose(rig: CharacterRig, pose: CharacterPose, elaps
   });
 }
 
+export function applyBoardCharacterPose(
+  rig: CharacterRig,
+  clipName: "Idle" | "Cheer" | "Sit_Floor_Idle",
+  elapsed: number,
+  reduced = false,
+) {
+  const { root, mixer, actions, model, book, cup, particles, appearance } = rig;
+  const t = reduced ? 0.35 : elapsed;
+  const action = actions.find((a) => a.getClip().name === clipName) ?? actions[0];
+  if (action && !action.isRunning()) {
+    mixer.stopAllAction();
+    action.play();
+  }
+  mixer.setTime(t * 0.72);
+  model.updateWorldMatrix(true, true);
+  function follow(group: THREE.Group, bone: string) {
+    const target = model.getObjectByName(bone);
+    if (!target) return;
+    target.getWorldPosition(group.position);
+    root.worldToLocal(group.position);
+  }
+  book.visible = appearance.accessoryCode === "a6";
+  if (book.visible) {
+    follow(book, "handl");
+    book.rotation.set(0, -0.4, 0);
+  }
+  cup.visible = appearance.accessoryCode === "a4";
+  if (cup.visible) {
+    follow(cup, "handr");
+    cup.position.z += 0.18;
+  }
+  particles.forEach((dot, i) => {
+    const angle = i * Math.PI / 5 + t * 0.4;
+    dot.position.set(Math.cos(angle) * 1.05, -0.55 + (i % 4) * 0.56 + Math.sin(i + t) * 0.1, Math.sin(angle) * 0.92);
+    dot.rotation.z = angle;
+  });
+}
+
 export function disposeCharacterRig(root: THREE.Object3D) {
   const materials = new Set<THREE.Material>();
   root.traverse((node) => {
