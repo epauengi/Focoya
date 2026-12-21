@@ -289,7 +289,7 @@ describe('pomodoro controller lifecycle', () => {
     h.controller.dispose();
   });
 
-  it('subtracts monotonic start API RTT instead of skewed server wallclock and refreshes profile on start', async () => {
+  it('counts down full focus duration after start RTT without using skewed server wallclock and refreshes profile on start', async () => {
     const h = createHarness({ durations: { focus: 5, short: 5, long: 15 } });
     const startGate = deferred();
 
@@ -331,10 +331,14 @@ describe('pomodoro controller lifecycle', () => {
     assert.equal(runningSnap.state.phase, 'running');
     assert.equal(runningSnap.intent, 'STUDYING');
     assert.equal(runningSnap.busy, false);
-    assert.equal(runningSnap.state.remaining, 299); // 300s - 1.5s = 298.5s -> ceil 299s
+    assert.equal(runningSnap.state.remaining, 300);
 
-    // Advance 298.5s more (not 300s!) to verify monotonic RTT deduction triggered completion.
+    // Must not finish early at 298.5s (would cause server to floor 4m59s down to 4m).
     await h.advance(298_500, 500);
+    assert.equal(h.finishCalls.length, 0);
+
+    // Completes after the full 300s countdown.
+    await h.advance(1_500, 500);
     assert.equal(h.finishCalls.length, 1);
     assert.equal(h.finishCalls[0].expectedSessionId, 'sess-rtt');
     assert.equal(h.controller.getSnapshot().state.phase, 'completed');

@@ -210,6 +210,42 @@ class StudySessionServiceImplTest {
     }
 
     @Test
+    void finish_4Minutes58Seconds_withinGracePeriod_completedAs5Minutes() {
+        StudySessionEntity session = new StudySessionEntity();
+        session.setId(UUID.randomUUID());
+        session.setUser(user);
+        session.setRoom(room);
+        session.setStartedAt(Instant.now().minusSeconds(4 * 60L + 58));
+        when(studySessionRepository.findFirstByUserIdAndStatusOrderByStartedAtDesc(
+                user.getId(), StudySessionStatus.IN_PROGRESS)).thenReturn(Optional.of(session));
+
+        StudySessionResponse response = service.finish(user.getId());
+
+        assertEquals("COMPLETED", response.getStatus());
+        assertEquals(5, response.getDurationMinutes());
+        assertEquals(5, response.getXpEarned());
+        verify(eventPublisher).publishEvent(any(StudySessionCompletedEvent.class));
+    }
+
+    @Test
+    void finish_4Minutes55Seconds_outsideGracePeriod_cancelledAs4Minutes() {
+        StudySessionEntity session = new StudySessionEntity();
+        session.setId(UUID.randomUUID());
+        session.setUser(user);
+        session.setRoom(room);
+        session.setStartedAt(Instant.now().minusSeconds(4 * 60L + 55));
+        when(studySessionRepository.findFirstByUserIdAndStatusOrderByStartedAtDesc(
+                user.getId(), StudySessionStatus.IN_PROGRESS)).thenReturn(Optional.of(session));
+
+        StudySessionResponse response = service.finish(user.getId());
+
+        assertEquals("CANCELLED", response.getStatus());
+        assertEquals(4, response.getDurationMinutes());
+        assertEquals(0, response.getXpEarned());
+        verify(eventPublisher, never()).publishEvent(any(StudySessionCompletedEvent.class));
+    }
+
+    @Test
     void finish_30Minutes_completedAndPublishesEventWith30Xp() {
         StudySessionEntity session = givenRunningSession(30);
 

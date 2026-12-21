@@ -32,6 +32,8 @@ public class StudySessionServiceImpl implements StudySessionService {
     // Một Pomodoro dài nhất FE cho đặt là 60 phút (Excel TSK-21).
     // Quên bấm kết thúc rồi hôm sau mới bấm thì cũng chỉ được tính 60 phút, không phải 24 giờ.
     private static final int MAX_SESSION_MINUTES = 60;
+    // Cho phép sai số nhỏ (3 giây) cho độ trễ mạng / lệch đồng hồ client để phiên 5 phút kết thúc ở 4p59s không bị làm tròn xuống 4 phút.
+    private static final long DURATION_GRACE_SECONDS = 3;
     // Excel TSK-20: 1 phút học = 1 XP.
     private static final int XP_PER_MINUTE = 1;
 
@@ -125,8 +127,9 @@ public class StudySessionServiceImpl implements StudySessionService {
 
     // Chốt một phiên đang chạy. Dùng chung cho finish() và cho start() khi còn phiên cũ.
     private StudySessionEntity closeSession(StudySessionEntity session, Instant now) {
-        // Thời lượng = giờ server lúc chốt - giờ server lúc start. toMinutes() làm tròn xuống: 5 phút 59 giây -> 5.
-        long minutes = Duration.between(session.getStartedAt(), now).toMinutes();
+        // Thời lượng = giờ server lúc chốt - giờ server lúc start, cộng grace 3 giây chống lệch đồng hồ/mạng.
+        long elapsedSeconds = Math.max(0L, Duration.between(session.getStartedAt(), now).getSeconds());
+        long minutes = (elapsedSeconds + DURATION_GRACE_SECONDS) / 60;
         if (minutes > MAX_SESSION_MINUTES) {
             minutes = MAX_SESSION_MINUTES;
         }

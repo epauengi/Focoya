@@ -573,7 +573,6 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
     activeIdentity = identity;
 
     const targetSec = durationSecondsForMode('focus', durations);
-    const requestStartMono = clock.nowMono();
     inFlightPosts += 1;
 
     let started: StudySession;
@@ -610,7 +609,6 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
     }
 
     inFlightPosts -= 1;
-    const responseMono = clock.nowMono();
 
     if (!isOperationCurrent(opEpoch, identity)) {
       if (lockRelease === acquiredRelease) lockRelease = null;
@@ -618,15 +616,15 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
       return false;
     }
 
-    const rttMs = Math.max(0, responseMono - requestStartMono);
-    const effectiveMs = Math.max(0, targetSec * 1000 - rttMs);
+    // Count down the full target duration after start succeeds so server elapsed time
+    // (measured from server startedAt to finish) is never cut short by uplink/DB RTT.
     session = started;
     try {
       onProfileRefresh?.(identity.userId);
     } catch {
       // Profile refresh callback errors must not corrupt timer state.
     }
-    beginCountdown(effectiveMs);
+    beginCountdown(targetSec * 1000);
     return true;
   }
 
