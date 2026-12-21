@@ -29,6 +29,8 @@ export function GameLobbyPage() {
   const [gomokuRule, setGomokuRule] = useState<CaroRule>('VN_BLOCK_TWO_ENDS');
   const [monopolyMaxRounds, setMonopolyMaxRounds] = useState<number>(40);
   const [monopolyMaxPlayers, setMonopolyMaxPlayers] = useState<number>(4);
+  const [werewolfMaxPlayers, setWerewolfMaxPlayers] = useState<number>(6);
+  const [monopolyBotSpeed, setMonopolyBotSpeed] = useState<'RELAXED' | 'NORMAL' | 'FAST'>('NORMAL');
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('MEDIUM');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -79,8 +81,12 @@ export function GameLobbyPage() {
       const config = gameType === 'gomoku'
         ? { rule: gomokuRule }
         : gameType === 'monopoly'
-          ? { maxRounds: monopolyMaxRounds, maxPlayers: monopolyMaxPlayers }
-          : {};
+          ? { maxRounds: monopolyMaxRounds, maxPlayers: monopolyMaxPlayers, botSpeed: monopolyBotSpeed }
+          : gameType === 'ludo'
+            ? { maxPlayers: monopolyMaxPlayers, pawnsToWin: 4, botSpeed: monopolyBotSpeed }
+            : gameType === 'werewolf'
+              ? { maxPlayers: werewolfMaxPlayers }
+              : {};
       const created = await createGameRoom({
         gameType,
         name: trimmed,
@@ -124,12 +130,20 @@ export function GameLobbyPage() {
     setCreating(true);
     setCreateError('');
     try {
-      const botCount = gameType === 'monopoly' ? monopolyMaxPlayers - 1 : 1;
+      const botCount = gameType === 'monopoly' || gameType === 'ludo'
+        ? monopolyMaxPlayers - 1
+        : gameType === 'werewolf'
+          ? werewolfMaxPlayers - 1
+          : 1;
       const config = gameType === 'gomoku'
         ? { rule: gomokuRule }
         : gameType === 'monopoly'
-          ? { maxRounds: monopolyMaxRounds, maxPlayers: monopolyMaxPlayers }
-          : {};
+          ? { maxRounds: monopolyMaxRounds, maxPlayers: monopolyMaxPlayers, botSpeed: monopolyBotSpeed }
+          : gameType === 'ludo'
+            ? { maxPlayers: monopolyMaxPlayers, pawnsToWin: 4, botSpeed: monopolyBotSpeed }
+            : gameType === 'werewolf'
+              ? { maxPlayers: werewolfMaxPlayers }
+              : {};
       const created = await createGameRoom({
         gameType,
         name: `${meta.name} với Bot`,
@@ -179,7 +193,11 @@ export function GameLobbyPage() {
               </span>
               <span>
                 {meta.mode === 'SIMULTANEOUS' ? <Zap size={14} aria-hidden="true" /> : <Users size={14} aria-hidden="true" />}
-                {meta.mode === 'SIMULTANEOUS' ? 'Đấu đồng thời' : 'Theo lượt 1v1'}
+                {meta.mode === 'SIMULTANEOUS'
+                  ? 'Đấu đồng thời'
+                  : (meta.maxPlayers ?? 2) > 2
+                    ? `Theo lượt ${meta.minPlayers ?? 2}–${meta.maxPlayers} người`
+                    : 'Theo lượt 1v1'}
               </span>
               <span>
                 <Clock size={14} aria-hidden="true" />
@@ -282,7 +300,7 @@ export function GameLobbyPage() {
               </div>
             )}
 
-            {gameType === 'monopoly' && (
+            {(gameType === 'monopoly' || gameType === 'ludo') && (
               <>
                 <div className="games-form-row">
                   <span>Số người chơi tối đa</span>
@@ -300,21 +318,43 @@ export function GameLobbyPage() {
                     ))}
                   </div>
                 </div>
+                {gameType === 'monopoly' && (
+                  <div className="games-form-row">
+                    <span>Giới hạn số vòng chơi</span>
+                    <div className="games-seg-group" role="group" aria-label="Giới hạn số vòng chơi">
+                      {[
+                        { value: 30, label: '30 vòng (Nhanh)' },
+                        { value: 40, label: '40 vòng (Chuẩn)' },
+                        { value: 50, label: '50 vòng (Dài)' },
+                        { value: 0, label: 'Tới phá sản' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          className={`games-seg-btn${monopolyMaxRounds === opt.value ? ' is-active' : ''}`}
+                          aria-pressed={monopolyMaxRounds === opt.value}
+                          onClick={() => setMonopolyMaxRounds(opt.value)}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="games-form-row">
-                  <span>Giới hạn số vòng chơi</span>
-                  <div className="games-seg-group" role="group" aria-label="Giới hạn số vòng chơi">
-                    {[
-                      { value: 30, label: '30 vòng (Nhanh)' },
-                      { value: 40, label: '40 vòng (Chuẩn)' },
-                      { value: 50, label: '50 vòng (Dài)' },
-                      { value: 0, label: 'Tới phá sản' },
-                    ].map((opt) => (
+                  <span>Tốc độ lượt Bot</span>
+                  <div className="games-seg-group" role="group" aria-label="Tốc độ lượt Bot">
+                    {([
+                      { value: 'RELAXED', label: 'Chậm rãi' },
+                      { value: 'NORMAL', label: 'Chuẩn' },
+                      { value: 'FAST', label: 'Nhanh' },
+                    ] as const).map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
-                        className={`games-seg-btn${monopolyMaxRounds === opt.value ? ' is-active' : ''}`}
-                        aria-pressed={monopolyMaxRounds === opt.value}
-                        onClick={() => setMonopolyMaxRounds(opt.value)}
+                        className={`games-seg-btn${monopolyBotSpeed === opt.value ? ' is-active' : ''}`}
+                        aria-pressed={monopolyBotSpeed === opt.value}
+                        onClick={() => setMonopolyBotSpeed(opt.value)}
                       >
                         {opt.label}
                       </button>
@@ -322,6 +362,25 @@ export function GameLobbyPage() {
                   </div>
                 </div>
               </>
+            )}
+
+            {gameType === 'werewolf' && (
+              <div className="games-form-row">
+                <span>Số người chơi trong làng</span>
+                <div className="games-seg-group" role="group" aria-label="Số người chơi trong làng">
+                  {[4, 5, 6].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      className={`games-seg-btn${werewolfMaxPlayers === count ? ' is-active' : ''}`}
+                      aria-pressed={werewolfMaxPlayers === count}
+                      onClick={() => setWerewolfMaxPlayers(count)}
+                    >
+                      {count} người
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
 
             {createError && <p className="games-form-error" role="alert">{createError}</p>}
@@ -350,9 +409,11 @@ export function GameLobbyPage() {
               >
                 <Bot size={17} aria-hidden="true" />
                 <span>
-                  {gameType === 'monopoly'
+                  {gameType === 'monopoly' || gameType === 'ludo'
                     ? `Chơi ngay với ${monopolyMaxPlayers - 1} Bot`
-                    : 'Chơi ngay với Bot'}
+                    : gameType === 'werewolf'
+                      ? `Chơi ngay với ${werewolfMaxPlayers - 1} Bot`
+                      : 'Chơi ngay với Bot'}
                 </span>
               </button>
             </div>

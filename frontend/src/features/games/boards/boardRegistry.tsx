@@ -8,6 +8,7 @@ import { ConnectFourBoard } from './ConnectFourBoard';
 import { DotsAndBoxesBoard } from './DotsAndBoxesBoard';
 import { GomokuBoard } from './GomokuBoard';
 import { HexBoard } from './HexBoard';
+import { LudoBoard } from './ludo/LudoBoard';
 import { MancalaBoard } from './MancalaBoard';
 import { MathDuelBoard } from './MathDuelBoard';
 import { MemoryMatchBoard } from './MemoryMatchBoard';
@@ -16,6 +17,7 @@ import { NumberRaceBoard } from './NumberRaceBoard';
 import { ReactionBattleBoard } from './ReactionBattleBoard';
 import { ReversiBoard } from './ReversiBoard';
 import { UltimateTttBoard } from './UltimateTttBoard';
+import { WerewolfBoard } from './werewolf/WerewolfBoard';
 import { WordDuelBoard } from './WordDuelBoard';
 
 export const GAME_BOARD_REGISTRY: Record<GameType, ComponentType<GameBoardProps>> = {
@@ -35,4 +37,6 @@ export const GAME_BOARD_REGISTRY: Record<GameType, ComponentType<GameBoardProps>
   hex: HexBoard,
   'word-duel': WordDuelBoard,
   monopoly: MonopolyBoard,
+  ludo: LudoBoard,
+  werewolf: WerewolfBoard,
 };

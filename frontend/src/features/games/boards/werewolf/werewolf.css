@@ -1,0 +1,332 @@
+.ww-arena {
+  position: relative;
+  width: 100%;
+  min-height: 540px;
+  height: clamp(510px, 69vh, 720px);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0c1328;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.6);
+}
+
+.ww-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.ww-fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #cbd5e1;
+}
+
+.ww-overlays {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.ww-anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  will-change: transform;
+}
+
+.ww-anchor.is-dead .ww-nameplate {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.ww-anchor.is-selected .ww-nameplate {
+  border-color: #fbbf24;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+}
+
+.ww-speech-bubble {
+  max-width: 170px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: rgba(248, 250, 252, 0.94);
+  color: #0f172a;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.28;
+  text-align: center;
+  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.35);
+}
+
+.ww-emote-pop {
+  font-size: 1.25rem;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+}
+
+.ww-nameplate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ww-vote-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ww-role-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.ww-hud-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ww-phase-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 0.86rem;
+}
+
+.ww-top-tools {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.ww-role-card-btn,
+.ww-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: #f1f5f9;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.ww-tool-btn.is-active,
+.ww-tool-btn:hover {
+  background: rgba(30, 41, 59, 0.96);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.ww-log-panel {
+  position: absolute;
+  top: 58px;
+  right: 14px;
+  width: min(290px, calc(100% - 28px));
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+  z-index: 5;
+}
+
+.ww-log-panel h3 {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+}
+
+.ww-log-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.ww-hud-bottom {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ww-latest-log {
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ww-action-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  pointer-events: auto;
+  max-width: 100%;
+}
+
+.ww-action-dock--discuss {
+  display: grid;
+  gap: 8px;
+  width: min(640px, 100%);
+}
+
+.ww-quick-lines {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ww-line-btn {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ww-line-btn:hover {
+  background: rgba(51, 65, 85, 0.95);
+  border-color: rgba(251, 191, 36, 0.5);
+}
+
+.ww-speak-form {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.ww-speak-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(2, 6, 23, 0.65);
+  color: #f8fafc;
+  font-size: 0.82rem;
+}
+
+.ww-hint-chip,
+.ww-wait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.ww-primary-btn,
+.ww-danger-btn,
+.ww-ghost-btn,
+.ww-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: filter 140ms ease, transform 120ms ease;
+}
+
+.ww-primary-btn {
+  background: #6366f1;
+  color: #fff;
+}
+
+.ww-danger-btn {
+  background: #dc2626;
+  color: #fff;
+}
+
+.ww-ghost-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #e2e8f0;
+}
+
+.ww-icon-btn {
+  background: #3b82f6;
+  color: #fff;
+  padding: 8px 10px;
+}
+
+.ww-primary-btn:disabled,
+.ww-danger-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
