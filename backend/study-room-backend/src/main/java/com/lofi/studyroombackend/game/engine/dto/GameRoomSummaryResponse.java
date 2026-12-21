@@ -5,6 +5,8 @@ import com.lofi.studyroombackend.game.engine.GameRoomStatus;
 import com.lofi.studyroombackend.game.engine.GameType;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -26,9 +28,17 @@ public record GameRoomSummaryResponse(
         int scoreP1,
         int scoreP2,
         int draws,
-        Instant createdAt
+        Instant createdAt,
+        int maxPlayers,
+        Map<String, GameSeatInfo> seats,
+        Map<String, Integer> scores
 ) {
     public GameRoomSummaryResponse {
         config = config == null ? Map.of() : Map.copyOf(config);
+        seats = seats == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(seats));
+        scores = scores == null ? Map.of() : Map.copyOf(scores);
+        if (maxPlayers < 2) {
+            maxPlayers = 2;
+        }
     }
 }

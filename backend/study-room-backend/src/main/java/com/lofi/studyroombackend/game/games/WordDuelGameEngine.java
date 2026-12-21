@@ -61,6 +61,10 @@ public class WordDuelGameEngine implements GameEngine {
             .distinct()
             .toList();
 
+    public static List<String> wordBank() {
+        return CLEAN_WORDS;
+    }
+
     public record WordGuessEntry(String word, List<Integer> statuses) {}
 
     public static final class WordDuelState {

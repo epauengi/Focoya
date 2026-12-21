@@ -20,7 +20,8 @@ public enum GameType {
     ULTIMATE_TTT("ultimate-ttt"),
     CHECKERS("checkers"),
     HEX("hex"),
-    WORD_DUEL("word-duel");
+    WORD_DUEL("word-duel"),
+    MONOPOLY("monopoly");
 
     private final String slug;
 

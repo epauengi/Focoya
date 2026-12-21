@@ -1,6 +1,7 @@
 import { Client, ReconnectionTimeMode, type IMessage, type StompSubscription } from '@stomp/stompjs';
 import {
   parseGameServerEvent,
+  type BotDifficulty,
   type GameChatMessage,
   type GameSeatChoice,
   type GameStateEvent,
@@ -329,6 +330,12 @@ export function createGameClient(options: {
     },
     sendChat(content: string) {
       return sendCommand('chat', { clientMessageId: createActionId(), content });
+    },
+    addBot(slot: 'P1' | 'P2' | 'P3' | 'P4' | null, difficulty: BotDifficulty) {
+      return sendCommand('bot/add', { slot: slot ?? undefined, difficulty });
+    },
+    removeBot(slot: 'P1' | 'P2' | 'P3' | 'P4') {
+      return sendCommand('bot/remove', { slot });
     },
   };
 }

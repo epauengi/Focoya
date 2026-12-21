@@ -4,6 +4,7 @@ import {
   normalizeGameInviteCode,
   parseGameCatalogEntry,
   parseGameRoomSummary,
+  type BotDifficulty,
   type GameCatalogEntry,
   type GameRoomSummary,
   type GameType,
@@ -16,6 +17,8 @@ export type CreateGameRoomInput = {
   visibility: GameVisibility;
   turnSeconds?: number;
   config?: Record<string, unknown>;
+  botCount?: number;
+  botDifficulty?: BotDifficulty;
 };
 
 export async function listGameCatalog(signal?: AbortSignal): Promise<GameCatalogEntry[]> {
@@ -59,6 +62,8 @@ export async function createGameRoom(input: CreateGameRoomInput): Promise<GameRo
       visibility: input.visibility,
       turnSeconds: input.turnSeconds,
       config: input.config ?? {},
+      botCount: input.botCount,
+      botDifficulty: input.botDifficulty,
     }),
   });
   return parseGameRoomSummary(await response.json());

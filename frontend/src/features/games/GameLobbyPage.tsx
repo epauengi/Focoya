@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Clock, Layers, Lock, Plus, ShieldCheck, Timer, Users, Zap } from 'lucide-react';
+import { ArrowLeft, Bot, Clock, Layers, Lock, Plus, ShieldCheck, Timer, Users, Zap } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { getSession, getSessionGeneration, subscribeSession } from '../../auth/session';
 import { RULE_LABELS, type CaroRule } from './caroTypes';
@@ -11,7 +11,7 @@ import { grantGameAccess } from './engine/gameAccess';
 import { createGameRoom, gameApiErrorMessage, joinGameByCode } from './engine/gameApi';
 import { resolveGameSlug, STATIC_GAME_CATALOG } from './engine/gameCatalog';
 import { gameKeys, gameRoomsQuery } from './engine/gameQueries';
-import type { GameVisibility } from './engine/gameTypes';
+import { BOT_DIFFICULTY_LABELS, type BotDifficulty, type GameVisibility } from './engine/gameTypes';
 import './games.css';
 import './game-boards.css';
 
@@ -27,6 +27,9 @@ export function GameLobbyPage() {
   const [visibility, setVisibility] = useState<GameVisibility>('PUBLIC');
   const [turnSeconds, setTurnSeconds] = useState<number>(() => meta?.defaultTurnSeconds ?? 30);
   const [gomokuRule, setGomokuRule] = useState<CaroRule>('VN_BLOCK_TWO_ENDS');
+  const [monopolyMaxRounds, setMonopolyMaxRounds] = useState<number>(40);
+  const [monopolyMaxPlayers, setMonopolyMaxPlayers] = useState<number>(4);
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('MEDIUM');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
 
@@ -73,7 +76,11 @@ export function GameLobbyPage() {
     setCreating(true);
     setCreateError('');
     try {
-      const config = gameType === 'gomoku' ? { rule: gomokuRule } : {};
+      const config = gameType === 'gomoku'
+        ? { rule: gomokuRule }
+        : gameType === 'monopoly'
+          ? { maxRounds: monopolyMaxRounds, maxPlayers: monopolyMaxPlayers }
+          : {};
       const created = await createGameRoom({
         gameType,
         name: trimmed,
@@ -109,6 +116,39 @@ export function GameLobbyPage() {
       setJoinError(gameApiErrorMessage(error, 'Không tìm thấy bàn với mã này.'));
     } finally {
       setJoiningCode(false);
+    }
+  }
+
+  async function handleQuickPlayBot() {
+    if (creating || !gameType || !meta) return;
+    setCreating(true);
+    setCreateError('');
+    try {
+      const botCount = gameType === 'monopoly' ? monopolyMaxPlayers - 1 : 1;
+      const config = gameType === 'gomoku'
+        ? { rule: gomokuRule }
+        : gameType === 'monopoly'
+          ? { maxRounds: monopolyMaxRounds, maxPlayers: monopolyMaxPlayers }
+          : {};
+      const created = await createGameRoom({
+        gameType,
+        name: `${meta.name} với Bot`,
+        visibility: 'PRIVATE',
+        turnSeconds,
+        config,
+        botCount,
+        botDifficulty,
+      });
+      if (created.visibility === 'PRIVATE' && created.inviteCode && user) {
+        grantGameAccess(created.id, created.inviteCode, user.id, getSessionGeneration());
+      }
+      await queryClient.invalidateQueries({ queryKey: gameKeys.list() });
+      await queryClient.invalidateQueries({ queryKey: gameKeys.list(gameType) });
+      navigate(`/games/${created.gameType}/${created.id}?autostart=1`);
+    } catch (error) {
+      setCreateError(gameApiErrorMessage(error, 'Không thể tạo bàn chơi với Bot. Vui lòng thử lại.'));
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -154,7 +194,11 @@ export function GameLobbyPage() {
             <div className="games-panel-head">
               <div>
                 <h2>Tạo bàn {meta.name}</h2>
-                <p>Hỗ trợ 2 người chơi chính và tối đa 6 khán giả theo dõi trực tiếp.</p>
+                <p>
+                  {(meta.maxPlayers ?? 2) > 2
+                    ? `Hỗ trợ ${meta.minPlayers ?? 2}–${meta.maxPlayers} người chơi chính và tối đa 6 khán giả theo dõi trực tiếp.`
+                    : 'Hỗ trợ 2 người chơi chính và tối đa 6 khán giả theo dõi trực tiếp.'}
+                </p>
               </div>
             </div>
 
@@ -238,7 +282,80 @@ export function GameLobbyPage() {
               </div>
             )}
 
+            {gameType === 'monopoly' && (
+              <>
+                <div className="games-form-row">
+                  <span>Số người chơi tối đa</span>
+                  <div className="games-seg-group" role="group" aria-label="Số người chơi tối đa">
+                    {[2, 3, 4].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        className={`games-seg-btn${monopolyMaxPlayers === count ? ' is-active' : ''}`}
+                        aria-pressed={monopolyMaxPlayers === count}
+                        onClick={() => setMonopolyMaxPlayers(count)}
+                      >
+                        {count} người
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="games-form-row">
+                  <span>Giới hạn số vòng chơi</span>
+                  <div className="games-seg-group" role="group" aria-label="Giới hạn số vòng chơi">
+                    {[
+                      { value: 30, label: '30 vòng (Nhanh)' },
+                      { value: 40, label: '40 vòng (Chuẩn)' },
+                      { value: 50, label: '50 vòng (Dài)' },
+                      { value: 0, label: 'Tới phá sản' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`games-seg-btn${monopolyMaxRounds === opt.value ? ' is-active' : ''}`}
+                        aria-pressed={monopolyMaxRounds === opt.value}
+                        onClick={() => setMonopolyMaxRounds(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
             {createError && <p className="games-form-error" role="alert">{createError}</p>}
+
+            <div className="games-bot-quick-row">
+              <div className="games-bot-diff-wrap" role="group" aria-label="Độ khó Bot">
+                <Bot size={16} aria-hidden="true" />
+                <span>Độ khó Bot</span>
+                {(['EASY', 'MEDIUM', 'HARD'] as BotDifficulty[]).map((diff) => (
+                  <button
+                    key={diff}
+                    type="button"
+                    className={`games-seg-btn games-bot-diff-pill${botDifficulty === diff ? ' is-active' : ''}`}
+                    aria-pressed={botDifficulty === diff}
+                    onClick={() => setBotDifficulty(diff)}
+                  >
+                    {BOT_DIFFICULTY_LABELS[diff]}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="games-bot-play-btn"
+                disabled={creating}
+                onClick={() => { void handleQuickPlayBot(); }}
+              >
+                <Bot size={17} aria-hidden="true" />
+                <span>
+                  {gameType === 'monopoly'
+                    ? `Chơi ngay với ${monopolyMaxPlayers - 1} Bot`
+                    : 'Chơi ngay với Bot'}
+                </span>
+              </button>
+            </div>
 
             <div className="games-create-actions">
               <button type="submit" className="rooms-button" disabled={creating}>

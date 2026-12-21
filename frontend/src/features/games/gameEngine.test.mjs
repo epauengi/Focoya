@@ -201,8 +201,8 @@ function waitFor(predicate, message, timeoutMs = 800) {
 }
 
 describe("shared gameTypes & catalog", () => {
-  it("contains all 15 games and resolves caro alias to gomoku", () => {
-    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 15);
+  it("contains all 16 games and resolves caro alias to gomoku", () => {
+    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 16);
     assert.equal(gameCatalog.resolveGameSlug("caro"), "gomoku");
     assert.equal(gameCatalog.resolveGameSlug("connect-four"), "connect-four");
     assert.equal(gameCatalog.resolveGameSlug("mancala"), "mancala");
@@ -210,6 +210,7 @@ describe("shared gameTypes & catalog", () => {
     assert.equal(gameCatalog.resolveGameSlug("checkers"), "checkers");
     assert.equal(gameCatalog.resolveGameSlug("hex"), "hex");
     assert.equal(gameCatalog.resolveGameSlug("word-duel"), "word-duel");
+    assert.equal(gameCatalog.resolveGameSlug("monopoly"), "monopoly");
     assert.equal(gameCatalog.resolveGameSlug("unknown"), null);
   });
 
@@ -218,6 +219,37 @@ describe("shared gameTypes & catalog", () => {
     assert.equal(parsed.type, "GAME_STATE");
     assert.equal(parsed.hiddenState, true);
     assert.equal(parsed.inMatchScoreP1, 0);
+
+    const monoParsed = gameTypes.parseGameServerEvent(JSON.stringify(makeStateEvent({
+      gameType: "monopoly",
+      hiddenState: false,
+      status: "PLAYING",
+      maxPlayers: 4,
+      currentTurn: "P3",
+      seats: {
+        P1: { userId: HOST_ID, displayName: "An", avatarKey: null, ready: true, connected: true, rematchRequested: false, bot: false, botDifficulty: null },
+        P2: { userId: GUEST_ID, displayName: "Bot Hải Âu", avatarKey: "char:v1:p1:h2:o9:a2:u2", ready: true, connected: true, rematchRequested: true, bot: true, botDifficulty: "HARD" },
+        P3: { userId: "33333333-3333-4333-8333-333333333333", displayName: "Chi", avatarKey: null, ready: true, connected: true, rematchRequested: false },
+        P4: null,
+      },
+      inMatchScores: { P1: 1500, P2: 1400, P3: 1800, P4: 0 },
+    })));
+    assert.equal(monoParsed.gameType, "monopoly");
+    assert.equal(monoParsed.maxPlayers, 4);
+    assert.equal(monoParsed.currentTurn, "P3");
+    assert.equal(monoParsed.seats.P2?.bot, true);
+    assert.equal(monoParsed.seats.P2?.botDifficulty, "HARD");
+    assert.equal(monoParsed.seats.P3?.displayName, "Chi");
+    assert.equal(monoParsed.inMatchScores.P3, 1800);
+
+    const monoWin = gameTypes.parseGameServerEvent(JSON.stringify(makeStateEvent({
+      gameType: "monopoly",
+      hiddenState: false,
+      status: "FINISHED",
+      winner: "P1",
+      winReason: "BANKRUPTCY",
+    })));
+    assert.equal(monoWin.winReason, "BANKRUPTCY");
 
     assert.throws(() => gameTypes.parseGameServerEvent(JSON.stringify(makeStateEvent({ gameType: "bad" }))));
     assert.throws(() => gameTypes.parseGameCatalogEntry({ id: "gomoku", name: 123 }));
@@ -294,6 +326,15 @@ describe("createGameClient shared STOMP transport", () => {
 
     await waitFor(() => snapshots.at(-1)?.connection === "connected", "connected state");
     assert.ok(client.sendAction("AUTO_PLACE", {}));
+    assert.ok(client.addBot("P2", "HARD"));
+    assert.ok(client.removeBot("P2"));
+
+    const addBotFrame = socket.frames.find((f) => f.command === "SEND" && f.headers.destination === `/app/games/${ROOM_ID}/bot/add`);
+    assert.ok(addBotFrame);
+    assert.equal(JSON.parse(addBotFrame.body).difficulty, "HARD");
+    const removeBotFrame = socket.frames.find((f) => f.command === "SEND" && f.headers.destination === `/app/games/${ROOM_ID}/bot/remove`);
+    assert.ok(removeBotFrame);
+    assert.equal(JSON.parse(removeBotFrame.body).slot, "P2");
 
     const actionFrame = socket.frames.find((f) => f.command === "SEND" && f.headers.destination === `/app/games/${ROOM_ID}/action`);
     assert.ok(actionFrame);

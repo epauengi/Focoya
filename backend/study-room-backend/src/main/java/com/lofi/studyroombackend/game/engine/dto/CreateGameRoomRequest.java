@@ -25,4 +25,8 @@ public class CreateGameRoomRequest {
     private Integer turnSeconds;
 
     private Map<String, Object> config;
+
+    private Integer botCount;
+
+    private String botDifficulty;
 }

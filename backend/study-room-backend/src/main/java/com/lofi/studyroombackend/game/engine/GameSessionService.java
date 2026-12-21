@@ -4,6 +4,10 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lofi.studyroombackend.entity.UserEntity;
+import com.lofi.studyroombackend.game.bot.BotDecision;
+import com.lofi.studyroombackend.game.bot.BotDifficulty;
+import com.lofi.studyroombackend.game.bot.GameBotCatalog;
+import com.lofi.studyroombackend.game.bot.GameBotStrategy;
 import com.lofi.studyroombackend.game.engine.GameRoomRegistry.ChatDedupKey;
 import com.lofi.studyroombackend.game.engine.GameRoomRegistry.GameRoom;
 import com.lofi.studyroombackend.game.engine.GameRoomRegistry.Participant;
@@ -40,8 +44,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 
 @Service
@@ -64,13 +70,24 @@ public class GameSessionService {
     private final StompSecurityInterceptor security;
     private final SimpMessagingTemplate messaging;
     private final TaskScheduler scheduler;
+    private final GameBotCatalog botCatalog;
+    private final TaskScheduler botScheduler;
 
     public GameSessionService(GameRoomRegistry registry,
                               GameEngineCatalog catalog,
                               UserRepository userRepository,
                               StompSecurityInterceptor security,
                               SimpMessagingTemplate messaging) {
-        this(registry, catalog, userRepository, security, messaging, null);
+        this(registry, catalog, userRepository, security, messaging, null, null, null);
+    }
+
+    public GameSessionService(GameRoomRegistry registry,
+                              GameEngineCatalog catalog,
+                              UserRepository userRepository,
+                              StompSecurityInterceptor security,
+                              SimpMessagingTemplate messaging,
+                              ObjectProvider<TaskScheduler> schedulerProvider) {
+        this(registry, catalog, userRepository, security, messaging, schedulerProvider, null, null);
     }
 
     @Autowired
@@ -79,13 +96,17 @@ public class GameSessionService {
                               UserRepository userRepository,
                               StompSecurityInterceptor security,
                               SimpMessagingTemplate messaging,
-                              @Qualifier("gameTurnScheduler") ObjectProvider<TaskScheduler> schedulerProvider) {
+                              @Qualifier("gameTurnScheduler") ObjectProvider<TaskScheduler> schedulerProvider,
+                              ObjectProvider<GameBotCatalog> botCatalogProvider,
+                              @Qualifier("gameBotScheduler") ObjectProvider<TaskScheduler> botSchedulerProvider) {
         this.registry = registry;
         this.catalog = catalog;
         this.userRepository = userRepository;
         this.security = security;
         this.messaging = messaging;
         this.scheduler = schedulerProvider == null ? null : schedulerProvider.getIfAvailable();
+        this.botCatalog = botCatalogProvider == null ? null : botCatalogProvider.getIfAvailable();
+        this.botScheduler = botSchedulerProvider == null ? null : botSchedulerProvider.getIfAvailable();
         if (this.scheduler != null) {
             this.scheduler.scheduleAtFixedRate(registry::pruneIdleRooms, PRUNE_INTERVAL);
         }
@@ -166,10 +187,45 @@ public class GameSessionService {
                     "Bạn chỉ được tạo tối đa " + GameRoomRegistry.MAX_ROOMS_PER_HOST + " bàn đang mở");
         }
 
+        int roomMaxPlayers = entry.maxPlayers();
+        if (config.get("maxPlayers") instanceof Number num) {
+            int requested = num.intValue();
+            roomMaxPlayers = Math.max(entry.minPlayers(), Math.min(entry.maxPlayers(), requested));
+        }
+
+        int botCount = request.getBotCount() == null ? 0 : request.getBotCount();
+        if (botCount < 0 || botCount > roomMaxPlayers - 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Số lượng Bot cần từ 0 đến " + (roomMaxPlayers - 1) + ".");
+        }
+        BotDifficulty botDifficulty = BotDifficulty.MEDIUM;
+        if (botCount > 0) {
+            if (botCatalog == null || !botCatalog.supports(gameType)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Trò chơi này chưa hỗ trợ chế độ Bot.");
+            }
+            try {
+                botDifficulty = BotDifficulty.fromString(request.getBotDifficulty());
+            } catch (IllegalArgumentException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+            }
+        }
+
         GameRoom room = registry.createRoom(gameType, entry.mode(), name, visibility, turnSeconds,
-                config, userId, user.getDisplayName());
+                config, userId, user.getDisplayName(), roomMaxPlayers);
         if (room == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Hệ thống bàn chơi đang quá tải, vui lòng thử lại sau");
+        }
+        if (botCount > 0) {
+            List<PlayerSlot> allowed = room.allowedSlots();
+            room.lock().lock();
+            try {
+                for (int i = 0; i < botCount && i + 1 < allowed.size(); i++) {
+                    PlayerSlot botSlot = allowed.get(i + 1);
+                    room.setSeatFor(botSlot, SeatState.bot(botSlot, botDifficulty));
+                }
+            } finally {
+                room.lock().unlock();
+            }
         }
         return room.toSummary(true);
     }
@@ -279,7 +335,7 @@ public class GameSessionService {
 
             if (!alreadyParticipant) {
                 boolean hasFreeSeat = room.status() == GameRoomStatus.WAITING
-                        && (room.player1() == null || room.player2() == null);
+                        && room.firstOpenSlot() != null;
                 if (!hasFreeSeat && room.spectators().size() >= GameRoomRegistry.MAX_SPECTATORS) {
                     sendError(userId, sessionId, roomId, null, "ROOM_FULL", "Bàn chơi và khu vực khán giả đã đầy.");
                     return;
@@ -304,10 +360,9 @@ public class GameSessionService {
                     room.cancelDisconnectTimer(slot);
                 }
             } else if (!room.spectators().contains(userId)) {
-                if (room.status() == GameRoomStatus.WAITING && room.player1() == null) {
-                    room.setPlayer1(new SeatState(userId, user.getDisplayName(), user.getAvatarKey(), true));
-                } else if (room.status() == GameRoomStatus.WAITING && room.player2() == null) {
-                    room.setPlayer2(new SeatState(userId, user.getDisplayName(), user.getAvatarKey(), true));
+                PlayerSlot openSlot = room.status() == GameRoomStatus.WAITING ? room.firstOpenSlot() : null;
+                if (openSlot != null) {
+                    room.setSeatFor(openSlot, new SeatState(userId, user.getDisplayName(), user.getAvatarKey(), true));
                 } else {
                     room.spectators().add(userId);
                 }
@@ -352,6 +407,7 @@ public class GameSessionService {
         }
 
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
 
         room.lock().lock();
         try {
@@ -371,12 +427,27 @@ public class GameSessionService {
             PlayerSlot slot = room.slotOf(userId);
             if (slot != null) {
                 room.cancelDisconnectTimer(slot);
-                if (room.status() == GameRoomStatus.PLAYING) {
-                    finishMatchLocked(room, slot.opposite(), GameWinReason.RESIGN);
+                if (room.status() == GameRoomStatus.PLAYING && room.gameState() != null) {
+                    ActionResult elim = engine.onPlayerEliminated(room.gameState(), slot, GameWinReason.RESIGN, registry.clock().instant());
+                    if (elim.matchFinished()) {
+                        finishMatchLocked(room, elim.winner(), elim.winReason());
+                        room.setSeatFor(slot, null);
+                        resetReadyFlags(room);
+                        cleanupDisconnectedSeatsLocked(room);
+                    } else {
+                        SeatState departing = room.seatFor(slot);
+                        if (departing != null) {
+                            departing.setConnected(false);
+                        }
+                        if (elim.stateChanged()) {
+                            syncTimersAfterTransitionLocked(room, engine, elim.resetTurnTimer(), elim.nextTick());
+                        }
+                    }
+                } else {
+                    room.setSeatFor(slot, null);
+                    resetReadyFlags(room);
+                    cleanupDisconnectedSeatsLocked(room);
                 }
-                room.setSeatFor(slot, null);
-                resetReadyFlags(room);
-                cleanupDisconnectedSeatsLocked(room);
             } else {
                 room.spectators().remove(userId);
             }
@@ -386,6 +457,11 @@ public class GameSessionService {
                 registry.closeRoom(room);
                 return;
             }
+            if (!room.hasConnectedHuman()) {
+                room.cancelAllTimers();
+            } else if (room.status() == GameRoomStatus.PLAYING) {
+                botJobs = prepareBotJobsLocked(room, engine);
+            }
             room.incrementRevision();
             dispatch = captureDispatchLocked(room, engine, previousHost);
         } finally {
@@ -393,6 +469,7 @@ public class GameSessionService {
         }
 
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
     }
 
     @EventListener
@@ -469,6 +546,8 @@ public class GameSessionService {
         PlayerSlot desiredSlot = switch (target) {
             case "P1", "X" -> PlayerSlot.P1;
             case "P2", "O" -> PlayerSlot.P2;
+            case "P3" -> PlayerSlot.P3;
+            case "P4" -> PlayerSlot.P4;
             case "SPECTATOR" -> null;
             default -> {
                 sendError(userId, sessionId, roomId, null, "INVALID_SEAT", "Vị trí ghế không hợp lệ.");
@@ -506,6 +585,10 @@ public class GameSessionService {
                 room.setSeatFor(currentSlot, null);
                 room.spectators().add(userId);
             } else {
+                if (!room.allowedSlots().contains(desiredSlot)) {
+                    sendError(userId, sessionId, roomId, null, "INVALID_SEAT", "Bàn này không có vị trí ghế " + desiredSlot.name() + ".");
+                    return;
+                }
                 if (currentSlot == desiredSlot) return;
                 if (room.seatFor(desiredSlot) != null) {
                     sendError(userId, sessionId, roomId, null, "SEAT_TAKEN", "Ghế này đã có người ngồi.");
@@ -540,6 +623,7 @@ public class GameSessionService {
         if (engine == null) return;
 
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
         room.lock().lock();
         try {
             if (room.isClosed()) {
@@ -557,8 +641,9 @@ public class GameSessionService {
             }
             seat.setReady(ready);
 
-            if (bothPlayersReady(room)) {
+            if (allSeatedPlayersReady(room, engine)) {
                 startMatchLocked(room, engine);
+                botJobs = prepareBotJobsLocked(room, engine);
             } else {
                 room.incrementRevision();
             }
@@ -568,6 +653,133 @@ public class GameSessionService {
         }
 
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
+    }
+
+    public void addBot(String sessionId, UUID userId, UUID roomId, String rawSlot, String rawDifficulty) {
+        GameRoom room = requireJoinedRoom(sessionId, userId, roomId);
+        if (room == null) return;
+        GameEngine engine = catalog.get(room.gameType());
+        if (engine == null) return;
+
+        if (botCatalog == null || !botCatalog.supports(room.gameType())) {
+            sendError(userId, sessionId, roomId, null, "BOT_UNSUPPORTED", "Trò chơi này chưa hỗ trợ thêm Bot.");
+            return;
+        }
+        BotDifficulty difficulty;
+        try {
+            difficulty = BotDifficulty.fromString(rawDifficulty);
+        } catch (IllegalArgumentException ex) {
+            sendError(userId, sessionId, roomId, null, "INVALID_DIFFICULTY", ex.getMessage());
+            return;
+        }
+
+        OutboundDispatch dispatch = null;
+        room.lock().lock();
+        try {
+            if (room.isClosed()) {
+                sendError(userId, sessionId, roomId, null, "ROOM_NOT_FOUND", "Bàn chơi đã đóng.");
+                return;
+            }
+            if (!userId.equals(room.hostUserId())) {
+                sendError(userId, sessionId, roomId, null, "FORBIDDEN", "Chỉ chủ bàn mới có thể thêm hoặc chỉnh Bot.");
+                return;
+            }
+            if (room.status() == GameRoomStatus.PLAYING) {
+                sendError(userId, sessionId, roomId, null, "MATCH_IN_PROGRESS", "Không thể chỉnh Bot khi ván đấu đang diễn ra.");
+                return;
+            }
+            PlayerSlot targetSlot = (rawSlot == null || rawSlot.isBlank())
+                    ? room.firstOpenSlot()
+                    : parseSeatSlot(rawSlot);
+            if (targetSlot == null || !room.allowedSlots().contains(targetSlot)) {
+                sendError(userId, sessionId, roomId, null, "INVALID_SEAT", "Không còn ghế trống phù hợp để thêm Bot.");
+                return;
+            }
+            SeatState existing = room.seatFor(targetSlot);
+            if (existing != null && !existing.bot()) {
+                sendError(userId, sessionId, roomId, null, "SEAT_TAKEN", "Ghế này đã có người chơi thật.");
+                return;
+            }
+            if (existing == null) {
+                int occupiedAfter = room.occupiedSlots().size() + 1;
+                if (!room.hasHumanSeated() && occupiedAfter >= room.allowedSlots().size()) {
+                    sendError(userId, sessionId, roomId, null, "HUMAN_REQUIRED", "Bàn chơi cần giữ ít nhất 1 chỗ cho người thật.");
+                    return;
+                }
+                room.setSeatFor(targetSlot, SeatState.bot(targetSlot, difficulty));
+            } else {
+                existing.setBotDifficulty(difficulty);
+            }
+            if (room.status() == GameRoomStatus.FINISHED) {
+                room.setStatus(GameRoomStatus.WAITING);
+                room.resetMatchState(null);
+                resetReadyFlags(room);
+            }
+            room.incrementRevision();
+            dispatch = captureDispatchLocked(room, engine, room.hostUserId());
+        } finally {
+            room.lock().unlock();
+        }
+        sendOutboundDispatch(dispatch);
+    }
+
+    public void removeBot(String sessionId, UUID userId, UUID roomId, String rawSlot) {
+        GameRoom room = requireJoinedRoom(sessionId, userId, roomId);
+        if (room == null) return;
+        GameEngine engine = catalog.get(room.gameType());
+        if (engine == null) return;
+
+        PlayerSlot targetSlot = parseSeatSlot(rawSlot);
+        if (targetSlot == null) {
+            sendError(userId, sessionId, roomId, null, "INVALID_SEAT", "Vị trí ghế Bot không hợp lệ.");
+            return;
+        }
+
+        OutboundDispatch dispatch = null;
+        room.lock().lock();
+        try {
+            if (room.isClosed()) {
+                sendError(userId, sessionId, roomId, null, "ROOM_NOT_FOUND", "Bàn chơi đã đóng.");
+                return;
+            }
+            if (!userId.equals(room.hostUserId())) {
+                sendError(userId, sessionId, roomId, null, "FORBIDDEN", "Chỉ chủ bàn mới có thể gỡ Bot.");
+                return;
+            }
+            if (room.status() == GameRoomStatus.PLAYING) {
+                sendError(userId, sessionId, roomId, null, "MATCH_IN_PROGRESS", "Không thể gỡ Bot khi ván đấu đang diễn ra.");
+                return;
+            }
+            SeatState seat = room.seatFor(targetSlot);
+            if (seat == null || !seat.bot()) {
+                sendError(userId, sessionId, roomId, null, "NOT_A_BOT", "Ghế này không có Bot.");
+                return;
+            }
+            room.cancelBotTimer(targetSlot);
+            room.setSeatFor(targetSlot, null);
+            if (room.status() == GameRoomStatus.FINISHED) {
+                room.setStatus(GameRoomStatus.WAITING);
+                room.resetMatchState(null);
+                resetReadyFlags(room);
+            }
+            room.incrementRevision();
+            dispatch = captureDispatchLocked(room, engine, room.hostUserId());
+        } finally {
+            room.lock().unlock();
+        }
+        sendOutboundDispatch(dispatch);
+    }
+
+    private static PlayerSlot parseSeatSlot(String rawSeat) {
+        if (rawSeat == null) return null;
+        return switch (rawSeat.trim().toUpperCase(Locale.ROOT)) {
+            case "P1", "X" -> PlayerSlot.P1;
+            case "P2", "O" -> PlayerSlot.P2;
+            case "P3" -> PlayerSlot.P3;
+            case "P4" -> PlayerSlot.P4;
+            default -> null;
+        };
     }
 
     public void applyAction(String sessionId, UUID userId, UUID roomId, String rawActionType,
@@ -580,6 +792,7 @@ public class GameSessionService {
         String actionIdStr = clientActionId == null ? null : clientActionId.toString();
         GameStateEvent dedupReplay = null;
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
 
         room.lock().lock();
         try {
@@ -627,6 +840,7 @@ public class GameSessionService {
                 } else if (result.stateChanged()) {
                     syncTimersAfterTransitionLocked(room, engine, result.resetTurnTimer(), result.nextTick());
                     room.incrementRevision();
+                    botJobs = prepareBotJobsLocked(room, engine);
                     dispatch = captureDispatchLocked(room, engine, previousHost);
                 }
             }
@@ -638,6 +852,7 @@ public class GameSessionService {
             sendToUserSession(userId, sessionId, dedupReplay);
         }
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
     }
 
     public void resign(String sessionId, UUID userId, UUID roomId) {
@@ -647,6 +862,7 @@ public class GameSessionService {
         if (engine == null) return;
 
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
         room.lock().lock();
         try {
             if (room.isClosed()) {
@@ -662,8 +878,14 @@ public class GameSessionService {
                 return;
             }
             UUID previousHost = room.hostUserId();
-            finishMatchLocked(room, slot.opposite(), GameWinReason.RESIGN);
-            cleanupDisconnectedSeatsLocked(room);
+            ActionResult elim = engine.onPlayerEliminated(room.gameState(), slot, GameWinReason.RESIGN, registry.clock().instant());
+            if (elim.matchFinished()) {
+                finishMatchLocked(room, elim.winner(), elim.winReason());
+                cleanupDisconnectedSeatsLocked(room);
+            } else if (elim.stateChanged()) {
+                syncTimersAfterTransitionLocked(room, engine, elim.resetTurnTimer(), elim.nextTick());
+                botJobs = prepareBotJobsLocked(room, engine);
+            }
             room.incrementRevision();
             dispatch = captureDispatchLocked(room, engine, previousHost);
         } finally {
@@ -671,6 +893,7 @@ public class GameSessionService {
         }
 
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
     }
 
     public void requestRematch(String sessionId, UUID userId, UUID roomId) {
@@ -680,6 +903,7 @@ public class GameSessionService {
         if (engine == null) return;
 
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
         room.lock().lock();
         try {
             if (room.isClosed()) {
@@ -696,12 +920,21 @@ public class GameSessionService {
             }
             seat.setRematchRequested(!seat.rematchRequested());
 
-            SeatState p1 = room.player1();
-            SeatState p2 = room.player2();
-            if (p1 != null && p2 != null && p1.connected() && p2.connected()
-                    && p1.rematchRequested() && p2.rematchRequested()) {
-                room.setStartingSlot(room.startingSlot().opposite());
+            List<PlayerSlot> occupied = room.occupiedSlots();
+            boolean allRematch = occupied.size() >= engine.catalogEntry().minPlayers() && room.hasConnectedHuman();
+            for (PlayerSlot s : occupied) {
+                SeatState st = room.seatFor(s);
+                if (st == null || !st.connected() || !st.rematchRequested()) {
+                    allRematch = false;
+                    break;
+                }
+            }
+            if (allRematch) {
+                int idx = occupied.indexOf(room.startingSlot());
+                PlayerSlot nextStart = occupied.get((idx + 1) % occupied.size());
+                room.setStartingSlot(nextStart);
                 startMatchLocked(room, engine);
+                botJobs = prepareBotJobsLocked(room, engine);
             } else {
                 room.incrementRevision();
             }
@@ -711,6 +944,7 @@ public class GameSessionService {
         }
 
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
     }
 
     public void sendChat(String sessionId, UUID userId, UUID roomId, byte[] rawPayload) {
@@ -841,16 +1075,19 @@ public class GameSessionService {
         Instant now = registry.clock().instant();
         Map<String, Object> startConfig = new java.util.HashMap<>(room.config());
         startConfig.putIfAbsent("turnSeconds", room.turnSeconds());
-        Object initial = engine.createInitialState(startConfig, room.startingSlot(), now);
+        List<PlayerSlot> activeSlots = room.occupiedSlots();
+        if (!activeSlots.isEmpty() && !activeSlots.contains(room.startingSlot())) {
+            room.setStartingSlot(activeSlots.get(0));
+        }
+        Object initial = engine.createInitialState(startConfig, activeSlots, room.startingSlot(), now);
         room.resetMatchState(initial);
         room.setStatus(GameRoomStatus.PLAYING);
-        if (room.player1() != null) {
-            room.player1().setReady(true);
-            room.player1().setRematchRequested(false);
-        }
-        if (room.player2() != null) {
-            room.player2().setReady(true);
-            room.player2().setRematchRequested(false);
+        for (PlayerSlot slot : room.allowedSlots()) {
+            SeatState seat = room.seatFor(slot);
+            if (seat != null) {
+                seat.setReady(true);
+                seat.setRematchRequested(false);
+            }
         }
         syncTimersAfterTransitionLocked(room, engine, true, engine.initialTick(initial));
         room.incrementRevision();
@@ -862,21 +1099,12 @@ public class GameSessionService {
         room.setTurnDeadlineEpochMs(null);
         room.setWinner(winner);
         room.setWinReason(reason);
-        if (winner == PlayerSlot.P1) {
-            room.incrementScoreP1();
-        } else if (winner == PlayerSlot.P2) {
-            room.incrementScoreP2();
+        if (winner != null) {
+            room.incrementScore(winner);
         } else if (reason == GameWinReason.DRAW) {
             room.incrementDraws();
         }
-        if (room.player1() != null) {
-            room.player1().setReady(false);
-            room.player1().setRematchRequested(false);
-        }
-        if (room.player2() != null) {
-            room.player2().setReady(false);
-            room.player2().setRematchRequested(false);
-        }
+        resetReadyFlags(room);
     }
 
     private void syncTimersAfterTransitionLocked(GameRoom room, GameEngine engine,
@@ -935,6 +1163,7 @@ public class GameSessionService {
 
     private void handleTurnTimeout(GameRoom room, GameEngine engine, long expectedGen) {
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
         room.lock().lock();
         try {
             if (room.isClosed()
@@ -953,6 +1182,7 @@ public class GameSessionService {
             } else if (result.stateChanged()) {
                 syncTimersAfterTransitionLocked(room, engine, result.resetTurnTimer(), result.nextTick());
                 room.incrementRevision();
+                botJobs = prepareBotJobsLocked(room, engine);
                 dispatch = captureDispatchLocked(room, engine, previousHost);
             }
         } finally {
@@ -960,10 +1190,12 @@ public class GameSessionService {
         }
 
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
     }
 
     private void handleEngineTick(GameRoom room, GameEngine engine, String tickType, long token) {
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
         room.lock().lock();
         try {
             if (room.isClosed()
@@ -981,6 +1213,7 @@ public class GameSessionService {
             } else if (result.stateChanged()) {
                 syncTimersAfterTransitionLocked(room, engine, result.resetTurnTimer(), result.nextTick());
                 room.incrementRevision();
+                botJobs = prepareBotJobsLocked(room, engine);
                 dispatch = captureDispatchLocked(room, engine, previousHost);
             }
         } finally {
@@ -988,6 +1221,186 @@ public class GameSessionService {
         }
 
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
+    }
+
+    // -------------------------------------------------------------------------
+    // Lock-free Bot AI Orchestration
+    // -------------------------------------------------------------------------
+
+    private record BotJob(
+            GameRoom room,
+            GameEngine engine,
+            GameBotStrategy strategy,
+            PlayerSlot botSlot,
+            BotDifficulty difficulty,
+            long expectedRevision,
+            boolean turnBased,
+            Map<String, Object> publicView,
+            Map<String, Object> memory
+    ) {}
+
+    private TaskScheduler effectiveBotScheduler() {
+        return botScheduler != null ? botScheduler : scheduler;
+    }
+
+    private List<BotJob> prepareBotJobsLocked(GameRoom room, GameEngine engine) {
+        if (botCatalog == null || effectiveBotScheduler() == null) {
+            return List.of();
+        }
+        if (room.isClosed() || room.status() != GameRoomStatus.PLAYING || room.gameState() == null || !room.hasConnectedHuman()) {
+            room.cancelAllBotTimers();
+            return List.of();
+        }
+        GameBotStrategy strategy = botCatalog.get(room.gameType());
+        if (strategy == null) {
+            return List.of();
+        }
+        List<PlayerSlot> bots = room.botSlots();
+        if (bots.isEmpty()) {
+            return List.of();
+        }
+
+        boolean isTurnBased = room.mode() == GameMode.TURN_BASED;
+        PlayerSlot turn = engine.currentTurn(room.gameState());
+        List<BotJob> jobs = new ArrayList<>();
+        for (PlayerSlot botSlot : bots) {
+            SeatState seat = room.seatFor(botSlot);
+            if (seat == null || !seat.bot()) continue;
+
+            if (isTurnBased) {
+                Map<String, Object> preview = engine.toPublicView(room.gameState(), botSlot);
+                Object phaseObj = preview.get("phase");
+                boolean isSetup = "SETUP".equals(phaseObj);
+                boolean botReadyKey = botSlot == PlayerSlot.P1
+                        ? Boolean.TRUE.equals(preview.get("p1Ready"))
+                        : Boolean.TRUE.equals(preview.get("p2Ready"));
+                boolean shouldAct = (turn == botSlot) || (isSetup && !botReadyKey);
+                if (!shouldAct) {
+                    room.cancelBotTimer(botSlot);
+                    continue;
+                }
+                jobs.add(new BotJob(
+                        room,
+                        engine,
+                        strategy,
+                        botSlot,
+                        seat.botDifficulty(),
+                        room.revision(),
+                        true,
+                        preview,
+                        room.botMemory(botSlot)
+                ));
+            } else {
+                Map<String, Object> preview = engine.toPublicView(room.gameState(), botSlot);
+                jobs.add(new BotJob(
+                        room,
+                        engine,
+                        strategy,
+                        botSlot,
+                        seat.botDifficulty(),
+                        room.revision(),
+                        false,
+                        preview,
+                        room.botMemory(botSlot)
+                ));
+            }
+        }
+        return jobs;
+    }
+
+    private void scheduleBotJobs(List<BotJob> jobs) {
+        if (jobs == null || jobs.isEmpty()) {
+            return;
+        }
+        TaskScheduler exec = effectiveBotScheduler();
+        if (exec == null) {
+            return;
+        }
+        for (BotJob job : jobs) {
+            Optional<BotDecision> decisionOpt;
+            try {
+                decisionOpt = job.strategy().decide(
+                        job.publicView(),
+                        job.botSlot(),
+                        job.difficulty(),
+                        job.memory(),
+                        ThreadLocalRandom.current()
+                );
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (decisionOpt.isEmpty()) {
+                continue;
+            }
+            BotDecision decision = decisionOpt.get();
+            Instant runAt = registry.clock().instant().plusMillis(Math.max(80L, decision.delayMs()));
+            job.room().lock().lock();
+            try {
+                if (job.room().isClosed() || job.room().status() != GameRoomStatus.PLAYING) {
+                    continue;
+                }
+                ScheduledFuture<?> future = exec.schedule(
+                        () -> executeBotAction(job, decision),
+                        runAt
+                );
+                job.room().setBotTimer(job.botSlot(), future);
+            } finally {
+                job.room().lock().unlock();
+            }
+        }
+    }
+
+    private void executeBotAction(BotJob job, BotDecision decision) {
+        GameRoom room = job.room();
+        GameEngine engine = job.engine();
+        OutboundDispatch dispatch = null;
+        List<BotJob> nextJobs = List.of();
+
+        room.lock().lock();
+        try {
+            if (room.isClosed()
+                    || room.status() != GameRoomStatus.PLAYING
+                    || room.gameState() == null
+                    || !room.hasConnectedHuman()) {
+                return;
+            }
+            SeatState seat = room.seatFor(job.botSlot());
+            if (seat == null || !seat.bot()) {
+                return;
+            }
+            if (job.turnBased() && room.revision() != job.expectedRevision()) {
+                return;
+            }
+
+            UUID previousHost = room.hostUserId();
+            ActionResult result = engine.applyAction(
+                    room.gameState(),
+                    job.botSlot(),
+                    decision.actionType(),
+                    decision.payload(),
+                    registry.clock().instant()
+            );
+            if (!result.accepted()) {
+                return;
+            }
+            if (result.matchFinished()) {
+                finishMatchLocked(room, result.winner(), result.winReason());
+                cleanupDisconnectedSeatsLocked(room);
+                room.incrementRevision();
+                dispatch = captureDispatchLocked(room, engine, previousHost);
+            } else if (result.stateChanged()) {
+                syncTimersAfterTransitionLocked(room, engine, result.resetTurnTimer(), result.nextTick());
+                room.incrementRevision();
+                nextJobs = prepareBotJobsLocked(room, engine);
+                dispatch = captureDispatchLocked(room, engine, previousHost);
+            }
+        } finally {
+            room.lock().unlock();
+        }
+
+        sendOutboundDispatch(dispatch);
+        scheduleBotJobs(nextJobs);
     }
 
     private void scheduleDisconnectForfeit(GameRoom room, GameEngine engine, PlayerSlot slot, UUID userId) {
@@ -1005,6 +1418,7 @@ public class GameSessionService {
 
     private void handleDisconnectForfeit(GameRoom room, GameEngine engine, PlayerSlot slot, UUID userId) {
         OutboundDispatch dispatch = null;
+        List<BotJob> botJobs = List.of();
         room.lock().lock();
         try {
             if (room.isClosed() || room.status() != GameRoomStatus.PLAYING) {
@@ -1015,8 +1429,18 @@ public class GameSessionService {
                 return;
             }
             UUID previousHost = room.hostUserId();
-            finishMatchLocked(room, slot.opposite(), GameWinReason.FORFEIT_DISCONNECT);
-            cleanupDisconnectedSeatsLocked(room);
+            ActionResult elim = engine.onPlayerEliminated(room.gameState(), slot, GameWinReason.FORFEIT_DISCONNECT, registry.clock().instant());
+            if (elim.matchFinished()) {
+                finishMatchLocked(room, elim.winner(), elim.winReason());
+                cleanupDisconnectedSeatsLocked(room);
+            } else if (elim.stateChanged()) {
+                syncTimersAfterTransitionLocked(room, engine, elim.resetTurnTimer(), elim.nextTick());
+                if (room.hasConnectedHuman()) {
+                    botJobs = prepareBotJobsLocked(room, engine);
+                } else {
+                    room.cancelAllTimers();
+                }
+            }
             room.incrementRevision();
             dispatch = captureDispatchLocked(room, engine, previousHost);
         } finally {
@@ -1024,10 +1448,11 @@ public class GameSessionService {
         }
 
         sendOutboundDispatch(dispatch);
+        scheduleBotJobs(botJobs);
     }
 
     private void cleanupDisconnectedSeatsLocked(GameRoom room) {
-        for (PlayerSlot slot : PlayerSlot.values()) {
+        for (PlayerSlot slot : room.allowedSlots()) {
             SeatState seat = room.seatFor(slot);
             if (seat == null || seat.connected()) {
                 continue;
@@ -1044,20 +1469,27 @@ public class GameSessionService {
         }
     }
 
-    private static boolean bothPlayersReady(GameRoom room) {
-        SeatState p1 = room.player1();
-        SeatState p2 = room.player2();
-        return p1 != null && p2 != null && p1.connected() && p2.connected() && p1.ready() && p2.ready();
+    private static boolean allSeatedPlayersReady(GameRoom room, GameEngine engine) {
+        List<PlayerSlot> occupied = room.occupiedSlots();
+        if (occupied.size() < engine.catalogEntry().minPlayers() || !room.hasConnectedHuman()) {
+            return false;
+        }
+        for (PlayerSlot slot : occupied) {
+            SeatState seat = room.seatFor(slot);
+            if (seat == null || !seat.connected() || !seat.ready()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void resetReadyFlags(GameRoom room) {
-        if (room.player1() != null) {
-            room.player1().setReady(false);
-            room.player1().setRematchRequested(false);
-        }
-        if (room.player2() != null) {
-            room.player2().setReady(false);
-            room.player2().setRematchRequested(false);
+        for (PlayerSlot slot : room.allowedSlots()) {
+            SeatState seat = room.seatFor(slot);
+            if (seat != null && !seat.bot()) {
+                seat.setReady(false);
+                seat.setRematchRequested(false);
+            }
         }
     }
 
@@ -1065,10 +1497,12 @@ public class GameSessionService {
         if (!departingUserId.equals(room.hostUserId())) {
             return;
         }
-        SeatState next = room.player1() != null ? room.player1() : room.player2();
-        if (next != null) {
-            room.setHost(next.userId(), next.displayName());
-            return;
+        for (PlayerSlot slot : room.allowedSlots()) {
+            SeatState next = room.seatFor(slot);
+            if (next != null && !next.bot()) {
+                room.setHost(next.userId(), next.displayName());
+                return;
+            }
         }
         for (UUID specId : room.spectators()) {
             Participant p = room.participants().get(specId);

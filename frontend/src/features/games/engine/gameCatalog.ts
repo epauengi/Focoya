@@ -25,6 +25,8 @@ export type GameMeta = {
   p2Badge: string;
   defaultRoomName: string;
   accentColor: string;
+  minPlayers?: number;
+  maxPlayers?: number;
 };
 
 export const STATIC_GAME_CATALOG: Record<GameType, GameMeta> = {
@@ -283,9 +285,29 @@ export const STATIC_GAME_CATALOG: Record<GameType, GameMeta> = {
     defaultRoomName: 'Đấu Chữ 5 ký tự',
     accentColor: '#10B981',
   },
+  monopoly: {
+    id: 'monopoly',
+    name: 'Cờ Tỷ Phú Việt Nam',
+    category: 'Chiến thuật',
+    shortDescription: 'Chinh phục 40 địa danh Việt Nam trên bàn cờ 3D (2–4 người chơi) bằng chính nhân vật /character của bạn.',
+    rulesSummary: 'Tung xúc xắc di chuyển quanh bản đồ Việt Nam 3D, mua đất, xây nhà phố & khách sạn, rút thẻ Cơ Hội / Khí Vận. Hỗ trợ 2–4 người chơi cùng lúc; người sống sót cuối cùng hoặc có tổng tài sản cao nhất sẽ thắng.',
+    mode: 'TURN_BASED',
+    estimatedDuration: '10–25 phút',
+    defaultTurnSeconds: 45,
+    allowedTurnSeconds: [30, 45, 60, 90],
+    p1Label: 'Nhà đầu tư 1',
+    p2Label: 'Nhà đầu tư 2',
+    p1Badge: 'P1',
+    p2Badge: 'P2',
+    defaultRoomName: 'Cờ Tỷ Phú Việt Nam 3D',
+    accentColor: '#D49B35',
+    minPlayers: 2,
+    maxPlayers: 4,
+  },
 };
 
 export const ORDERED_GAME_LIST: GameMeta[] = [
+  STATIC_GAME_CATALOG.monopoly,
   STATIC_GAME_CATALOG.gomoku,
   STATIC_GAME_CATALOG['connect-four'],
   STATIC_GAME_CATALOG['dots-and-boxes'],
@@ -324,6 +346,8 @@ export function mergeCatalogWithMeta(entries: GameCatalogEntry[] | undefined): G
       estimatedDuration: remote.estimatedDuration,
       defaultTurnSeconds: remote.defaultTurnSeconds,
       allowedTurnSeconds: remote.allowedTurnSeconds.length > 0 ? remote.allowedTurnSeconds : base.allowedTurnSeconds,
+      minPlayers: remote.minPlayers ?? base.minPlayers ?? 2,
+      maxPlayers: remote.maxPlayers ?? base.maxPlayers ?? 2,
     };
   });
 }
@@ -338,4 +362,5 @@ export const WIN_REASON_LABELS: Record<GameWinReason, string> = {
   ALL_SUNK: 'Đánh chìm toàn bộ hạm đội',
   COMPLETED_FIRST: 'Hoàn thành bảng số trước',
   CODE_CRACKED: 'Giải mã thành công 4/4',
+  BANKRUPTCY: 'Đối thủ phá sản',
 };

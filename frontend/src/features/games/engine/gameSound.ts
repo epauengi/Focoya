@@ -169,3 +169,27 @@ export function playWinFanfare(enabled: boolean) {
     playTone(enabled, 'sine', note.freq, note.freq, note.duration, 0.075, note.start);
   }
 }
+
+export function playDiceRoll(enabled: boolean) {
+  playFilteredNoise(enabled, 'bandpass', 1400, 1.8, 0.055, 0.09, 0);
+  playTone(enabled, 'triangle', 480, 260, 0.045, 0.06, 0.02);
+  playFilteredNoise(enabled, 'bandpass', 1750, 2.0, 0.05, 0.085, 0.1);
+  playTone(enabled, 'triangle', 560, 280, 0.042, 0.06, 0.12);
+  playFilteredNoise(enabled, 'bandpass', 1200, 1.9, 0.06, 0.095, 0.22);
+  playTone(enabled, 'triangle', 420, 200, 0.05, 0.07, 0.23);
+}
+
+export function playCoinChime(enabled: boolean) {
+  playTone(enabled, 'sine', 987.77, 987.77, 0.09, 0.07, 0);
+  playTone(enabled, 'sine', 1318.51, 1318.51, 0.24, 0.08, 0.065);
+}
+
+export function playBuildThump(enabled: boolean) {
+  playTone(enabled, 'triangle', 260, 95, 0.09, 0.13, 0);
+  playTone(enabled, 'sine', 520, 660, 0.11, 0.06, 0.055);
+}
+
+export function playCardFlip(enabled: boolean) {
+  playFilteredNoise(enabled, 'bandpass', 2100, 1.5, 0.05, 0.07, 0);
+  playTone(enabled, 'sine', 420, 680, 0.09, 0.055, 0.03);
+}

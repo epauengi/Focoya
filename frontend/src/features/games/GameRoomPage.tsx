@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -38,12 +38,14 @@ import {
   playWinFanfare,
   playWoodClack,
 } from './engine/gameSound';
-import type { GameSeatInfo, PlayerSlot } from './engine/gameTypes';
+import { slotsForMaxPlayers, type GameSeatInfo, type PlayerSlot } from './engine/gameTypes';
 import './games.css';
 import './game-boards.css';
 
 export function GameRoomPage() {
   const { gameType: routeTypeParam, roomId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const autostartDoneRef = useRef(false);
   const routeGameType = resolveGameSlug(routeTypeParam);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -159,8 +161,12 @@ export function GameRoomPage() {
 
   const mySlot: PlayerSlot | null = useMemo(() => {
     if (!gameState || !selfUserId) return null;
-    if (gameState.player1?.userId === selfUserId) return 'P1';
-    if (gameState.player2?.userId === selfUserId) return 'P2';
+    const slots = slotsForMaxPlayers(gameState.maxPlayers);
+    for (const slot of slots) {
+      if (gameState.seats[slot]?.userId === selfUserId) {
+        return slot;
+      }
+    }
     return null;
   }, [gameState, selfUserId]);
 
@@ -256,6 +262,20 @@ export function GameRoomPage() {
       playAlertTick(soundEnabled);
     }
   }, [gameState, mySlot, remainingSec, soundEnabled]);
+
+  useEffect(() => {
+    if (autostartDoneRef.current) return;
+    if (searchParams.get('autostart') !== '1') return;
+    const seatedNow = mySlot && gameState ? gameState.seats[mySlot] : null;
+    if (wsSnapshot.connection !== 'connected' || !gameState || gameState.status !== 'WAITING' || !seatedNow) return;
+    autostartDoneRef.current = true;
+    if (!seatedNow.ready) {
+      clientRef.current?.setReady(true);
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('autostart');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, wsSnapshot.connection, gameState, mySlot]);
 
   const handleCopyCode = useCallback(async () => {
     const code = gameState?.inviteCode ?? access?.inviteCode ?? roomQuery.data?.inviteCode;
@@ -371,9 +391,28 @@ export function GameRoomPage() {
 
   const BoardComponent = GAME_BOARD_REGISTRY[effectiveType];
 
+  const effectiveMaxPlayers = gameState?.maxPlayers ?? roomQuery.data?.maxPlayers ?? meta.maxPlayers ?? 2;
+  const roomSlots = slotsForMaxPlayers(effectiveMaxPlayers);
+  const isMultiPlayer = effectiveMaxPlayers > 2;
+  const occupiedSlots = gameState ? roomSlots.filter((s) => Boolean(gameState.seats[s])) : [];
+  const readyCount = gameState ? occupiedSlots.filter((s) => gameState.seats[s]?.ready).length : 0;
+  const rematchCount = gameState ? occupiedSlots.filter((s) => gameState.seats[s]?.rematchRequested).length : 0;
   const displayInviteCode = gameState?.inviteCode ?? access?.inviteCode ?? roomQuery.data?.inviteCode ?? null;
-  const mySeat: GameSeatInfo | null = mySlot === 'P1' ? (gameState?.player1 ?? null) : mySlot === 'P2' ? (gameState?.player2 ?? null) : null;
+  const mySeat: GameSeatInfo | null = mySlot && gameState ? gameState.seats[mySlot] : null;
   const opponentSeat = mySlot === 'P1' ? gameState?.player2 : mySlot === 'P2' ? gameState?.player1 : null;
+
+  const slotBadge = (slot: PlayerSlot) => {
+    if (slot === 'P1') return meta.p1Badge;
+    if (slot === 'P2') return meta.p2Badge;
+    return slot;
+  };
+  const slotDisplayName = (slot: PlayerSlot) => {
+    const seat = gameState?.seats[slot];
+    if (seat) return seat.displayName;
+    if (slot === 'P1') return meta.p1Label;
+    if (slot === 'P2') return meta.p2Label;
+    return `Người chơi ${slot.slice(1)}`;
+  };
 
   const isSimultaneous = gameState?.mode === 'SIMULTANEOUS' || gameState?.currentTurn === null;
   const isMyTurn = Boolean(
@@ -384,20 +423,25 @@ export function GameRoomPage() {
   );
   const canAct = Boolean(isMyTurn && wsSnapshot.connection === 'connected');
   const canChangeSeat = Boolean(gameState && gameState.status !== 'PLAYING' && wsSnapshot.connection === 'connected');
+  const canManageBots = Boolean(canChangeSeat && selfUserId && gameState?.hostUserId === selfUserId);
 
   let bannerText = 'Đang kết nối tới bàn chơi...';
   let bannerTone: 'neutral' | 'my-turn' | 'win' | 'loss' | 'draw' = 'neutral';
 
   if (gameState) {
     if (gameState.status === 'WAITING') {
-      if (!gameState.player1 || !gameState.player2) {
+      if (occupiedSlots.length < (meta.minPlayers ?? 2)) {
         bannerText = 'Đang chờ thêm người chơi ngồi vào ghế trống...';
       } else if (!mySeat) {
-        bannerText = 'Hai người chơi đang chuẩn bị bắt đầu ván.';
+        bannerText = isMultiPlayer
+          ? `${occupiedSlots.length}/${effectiveMaxPlayers} người đang chuẩn bị bắt đầu ván.`
+          : 'Hai người chơi đang chuẩn bị bắt đầu ván.';
       } else if (!mySeat.ready) {
         bannerText = 'Bấm "Sẵn sàng" khi bạn đã chuẩn bị xong.';
       } else {
-        bannerText = `Đang chờ ${opponentSeat?.displayName ?? 'đối thủ'} bấm Sẵn sàng...`;
+        bannerText = isMultiPlayer
+          ? `Đang chờ mọi người bấm Sẵn sàng (${readyCount}/${occupiedSlots.length})...`
+          : `Đang chờ ${opponentSeat?.displayName ?? 'đối thủ'} bấm Sẵn sàng...`;
       }
     } else if (gameState.status === 'PLAYING') {
       const phase = typeof gameState.state.phase === 'string' ? gameState.state.phase : null;
@@ -411,14 +455,11 @@ export function GameRoomPage() {
           ? `Đang thi đấu đồng thời · Còn ${remainingSec}s`
           : 'Trận đấu đang diễn ra!';
         bannerTone = 'my-turn';
-      } else if (isMyTurn) {
-        bannerText = `Lượt của bạn (${mySlot === 'P1' ? meta.p1Badge : meta.p2Badge}) · Còn ${remainingSec ?? gameState.turnSeconds}s`;
+      } else if (isMyTurn && mySlot) {
+        bannerText = `Lượt của bạn (${slotBadge(mySlot)}) · Còn ${remainingSec ?? gameState.turnSeconds}s`;
         bannerTone = 'my-turn';
-      } else {
-        const activeName = gameState.currentTurn === 'P1'
-          ? gameState.player1?.displayName ?? meta.p1Label
-          : gameState.player2?.displayName ?? meta.p2Label;
-        bannerText = `Lượt của ${activeName} · ${remainingSec ?? gameState.turnSeconds}s`;
+      } else if (gameState.currentTurn) {
+        bannerText = `Lượt của ${slotDisplayName(gameState.currentTurn)} · ${remainingSec ?? gameState.turnSeconds}s`;
       }
     } else if (gameState.status === 'FINISHED') {
       if (!gameState.winner) {
@@ -433,10 +474,7 @@ export function GameRoomPage() {
           bannerTone = 'loss';
         }
       } else {
-        const winnerName = gameState.winner === 'P1'
-          ? gameState.player1?.displayName ?? meta.p1Label
-          : gameState.player2?.displayName ?? meta.p2Label;
-        bannerText = `${winnerName} chiến thắng!`;
+        bannerText = `${slotDisplayName(gameState.winner)} chiến thắng!`;
         bannerTone = 'win';
       }
     }
@@ -446,7 +484,7 @@ export function GameRoomPage() {
     gameState
     && gameState.status !== 'WAITING'
     && (gameState.inMatchScoreP1 > 0 || gameState.inMatchScoreP2 > 0
-      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship', 'mancala', 'ultimate-ttt', 'checkers', 'hex', 'word-duel'].includes(effectiveType)),
+      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship', 'mancala', 'ultimate-ttt', 'checkers', 'hex', 'word-duel', 'monopoly'].includes(effectiveType)),
   );
 
   return (
@@ -561,55 +599,65 @@ export function GameRoomPage() {
 
           <aside className="caro-sidebar" aria-label="Thông tin ván đấu và trò chuyện">
             <section className="caro-match-panel">
-              <div className="caro-scoreboard" aria-label="Tỷ số bàn đấu">
-                <div className="caro-score-col">
-                  <span className="caro-score-label caro-score-label--X">{meta.p1Label}</span>
-                  <strong>{gameState?.scoreP1 ?? 0}</strong>
-                </div>
-                <div className="caro-score-col">
-                  <span className="caro-score-label">Hòa</span>
-                  <strong>{gameState?.draws ?? 0}</strong>
-                </div>
-                <div className="caro-score-col">
-                  <span className="caro-score-label caro-score-label--O">{meta.p2Label}</span>
-                  <strong>{gameState?.scoreP2 ?? 0}</strong>
-                </div>
+              <div
+                className="caro-scoreboard"
+                style={isMultiPlayer ? { gridTemplateColumns: `repeat(${roomSlots.length}, minmax(0, 1fr))` } : undefined}
+                aria-label="Tỷ số bàn đấu"
+              >
+                {isMultiPlayer ? (
+                  roomSlots.map((slot) => {
+                    const cls = slot === 'P1' ? 'X' : slot === 'P2' ? 'O' : slot;
+                    return (
+                      <div key={slot} className="caro-score-col">
+                        <span className={`caro-score-label caro-score-label--${cls}`}>{slot}</span>
+                        <strong>{gameState?.scores[slot] ?? 0}</strong>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <>
+                    <div className="caro-score-col">
+                      <span className="caro-score-label caro-score-label--X">{meta.p1Label}</span>
+                      <strong>{gameState?.scoreP1 ?? 0}</strong>
+                    </div>
+                    <div className="caro-score-col">
+                      <span className="caro-score-label">Hòa</span>
+                      <strong>{gameState?.draws ?? 0}</strong>
+                    </div>
+                    <div className="caro-score-col">
+                      <span className="caro-score-label caro-score-label--O">{meta.p2Label}</span>
+                      <strong>{gameState?.scoreP2 ?? 0}</strong>
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="caro-seats-list">
-                <GamePlayerCard
-                  slot="P1"
-                  badge={meta.p1Badge}
-                  seat={gameState?.player1 ?? null}
-                  isSelf={mySlot === 'P1'}
-                  isActiveTurn={Boolean(
-                    gameState?.status === 'PLAYING'
-                    && (gameState.currentTurn === 'P1' || gameState.mode === 'SIMULTANEOUS'),
-                  )}
-                  remainingSec={remainingSec}
-                  totalSec={gameState?.turnSeconds ?? meta.defaultTurnSeconds}
-                  isHost={Boolean(gameState?.player1 && gameState.hostUserId === gameState.player1.userId)}
-                  canTakeSeat={canChangeSeat && !gameState?.player1}
-                  inMatchScore={showInMatchScores ? (gameState?.inMatchScoreP1 ?? 0) : null}
-                  onTakeSeat={() => clientRef.current?.takeSeat('P1')}
-                />
-
-                <GamePlayerCard
-                  slot="P2"
-                  badge={meta.p2Badge}
-                  seat={gameState?.player2 ?? null}
-                  isSelf={mySlot === 'P2'}
-                  isActiveTurn={Boolean(
-                    gameState?.status === 'PLAYING'
-                    && (gameState.currentTurn === 'P2' || gameState.mode === 'SIMULTANEOUS'),
-                  )}
-                  remainingSec={remainingSec}
-                  totalSec={gameState?.turnSeconds ?? meta.defaultTurnSeconds}
-                  isHost={Boolean(gameState?.player2 && gameState.hostUserId === gameState.player2.userId)}
-                  canTakeSeat={canChangeSeat && !gameState?.player2}
-                  inMatchScore={showInMatchScores ? (gameState?.inMatchScoreP2 ?? 0) : null}
-                  onTakeSeat={() => clientRef.current?.takeSeat('P2')}
-                />
+                {roomSlots.map((slot) => {
+                  const seat = gameState?.seats[slot] ?? null;
+                  return (
+                    <GamePlayerCard
+                      key={slot}
+                      slot={slot}
+                      badge={slotBadge(slot)}
+                      seat={seat}
+                      isSelf={mySlot === slot}
+                      isActiveTurn={Boolean(
+                        gameState?.status === 'PLAYING'
+                        && (gameState.currentTurn === slot || gameState.mode === 'SIMULTANEOUS'),
+                      )}
+                      remainingSec={remainingSec}
+                      totalSec={gameState?.turnSeconds ?? meta.defaultTurnSeconds}
+                      isHost={Boolean(seat && gameState?.hostUserId === seat.userId)}
+                      canTakeSeat={canChangeSeat && !seat}
+                      inMatchScore={showInMatchScores ? (gameState?.inMatchScores[slot] ?? 0) : null}
+                      onTakeSeat={() => clientRef.current?.takeSeat(slot)}
+                      canManageBots={canManageBots}
+                      onAddBot={(diff) => clientRef.current?.addBot(slot, diff)}
+                      onRemoveBot={() => clientRef.current?.removeBot(slot)}
+                    />
+                  );
+                })}
               </div>
 
               <div className="caro-match-actions">
@@ -676,7 +724,7 @@ export function GameRoomPage() {
                       <RotateCcw size={15} aria-hidden="true" />
                       <span>
                         {mySeat.rematchRequested
-                          ? `Đang chờ đối thủ (${(gameState.player1?.rematchRequested ? 1 : 0) + (gameState.player2?.rematchRequested ? 1 : 0)}/2)`
+                          ? `Đang chờ đối thủ (${rematchCount}/${Math.max(2, occupiedSlots.length)})`
                           : 'Chơi lại'}
                       </span>
                     </button>

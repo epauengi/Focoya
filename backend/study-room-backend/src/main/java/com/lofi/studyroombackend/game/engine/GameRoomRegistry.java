@@ -1,5 +1,7 @@
 package com.lofi.studyroombackend.game.engine;
 
+import com.lofi.studyroombackend.game.bot.BotDifficulty;
+import com.lofi.studyroombackend.game.bot.BotProfile;
 import com.lofi.studyroombackend.game.engine.dto.GameChatMessage;
 import com.lofi.studyroombackend.game.engine.dto.GameRoomSummaryResponse;
 import com.lofi.studyroombackend.game.engine.dto.GameSeatInfo;
@@ -16,6 +18,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -76,12 +79,31 @@ public class GameRoomRegistry implements GameSessionMembership {
         private boolean ready;
         private boolean connected;
         private boolean rematchRequested;
+        private final boolean bot;
+        private BotDifficulty botDifficulty;
 
         public SeatState(UUID userId, String displayName, String avatarKey, boolean connected) {
+            this(userId, displayName, avatarKey, connected, false, null);
+        }
+
+        public SeatState(UUID userId, String displayName, String avatarKey, boolean connected,
+                         boolean bot, BotDifficulty botDifficulty) {
             this.userId = userId;
             this.displayName = displayName;
             this.avatarKey = avatarKey;
             this.connected = connected;
+            this.bot = bot;
+            this.botDifficulty = botDifficulty;
+            if (bot) {
+                this.ready = true;
+                this.rematchRequested = true;
+            }
+        }
+
+        public static SeatState bot(PlayerSlot slot, BotDifficulty difficulty) {
+            BotDifficulty safeDiff = difficulty == null ? BotDifficulty.MEDIUM : difficulty;
+            BotProfile profile = BotProfile.forSlot(slot, safeDiff);
+            return new SeatState(profile.botId(), profile.displayName(), profile.avatarKey(), true, true, safeDiff);
         }
 
         public UUID userId() { return userId; }
@@ -93,6 +115,9 @@ public class GameRoomRegistry implements GameSessionMembership {
         public void setConnected(boolean connected) { this.connected = connected; }
         public boolean rematchRequested() { return rematchRequested; }
         public void setRematchRequested(boolean rematchRequested) { this.rematchRequested = rematchRequested; }
+        public boolean bot() { return bot; }
+        public BotDifficulty botDifficulty() { return botDifficulty; }
+        public void setBotDifficulty(BotDifficulty botDifficulty) { this.botDifficulty = botDifficulty; }
 
         public void syncProfile(String displayName, String avatarKey) {
             this.displayName = displayName;
@@ -100,7 +125,16 @@ public class GameRoomRegistry implements GameSessionMembership {
         }
 
         public GameSeatInfo toDto() {
-            return new GameSeatInfo(userId, displayName, avatarKey, ready, connected, rematchRequested);
+            return new GameSeatInfo(
+                    userId,
+                    displayName,
+                    avatarKey,
+                    ready,
+                    connected,
+                    rematchRequested,
+                    bot,
+                    botDifficulty == null ? null : botDifficulty.name()
+            );
         }
     }
 
@@ -123,8 +157,8 @@ public class GameRoomRegistry implements GameSessionMembership {
         private Instant emptySince;
         private long revision = 1L;
         private volatile GameRoomStatus status = GameRoomStatus.WAITING;
-        private SeatState player1;
-        private SeatState player2;
+        private final int maxPlayers;
+        private final EnumMap<PlayerSlot, SeatState> seats = new EnumMap<>(PlayerSlot.class);
         private final Map<UUID, Participant> participants = new LinkedHashMap<>();
         private final List<UUID> spectators = new ArrayList<>();
 
@@ -133,14 +167,15 @@ public class GameRoomRegistry implements GameSessionMembership {
         private Long turnDeadlineEpochMs;
         private PlayerSlot winner;
         private GameWinReason winReason;
-        private int scoreP1;
-        private int scoreP2;
+        private final EnumMap<PlayerSlot, Integer> scores = new EnumMap<>(PlayerSlot.class);
         private int draws;
 
         private long turnGeneration;
         private ScheduledFuture<?> turnTimerFuture;
         private ScheduledFuture<?> engineTickFuture;
         private final Map<PlayerSlot, ScheduledFuture<?>> disconnectTimers = new HashMap<>();
+        private final Map<PlayerSlot, ScheduledFuture<?>> botTimers = new HashMap<>();
+        private final Map<PlayerSlot, Map<String, Object>> botMemories = new EnumMap<>(PlayerSlot.class);
         private final Deque<UUID> seenActionOrder = new ArrayDeque<>(MAX_ACTION_DEDUP);
         private final Set<UUID> seenActionIds = new HashSet<>();
 
@@ -152,6 +187,13 @@ public class GameRoomRegistry implements GameSessionMembership {
         public GameRoom(UUID id, GameType gameType, GameMode mode, String name, String visibility,
                         String inviteCode, int turnSeconds, Map<String, Object> config,
                         UUID hostUserId, String hostDisplayName, Instant createdAt) {
+            this(id, gameType, mode, name, visibility, inviteCode, turnSeconds, config,
+                    hostUserId, hostDisplayName, createdAt, 2);
+        }
+
+        public GameRoom(UUID id, GameType gameType, GameMode mode, String name, String visibility,
+                        String inviteCode, int turnSeconds, Map<String, Object> config,
+                        UUID hostUserId, String hostDisplayName, Instant createdAt, int maxPlayers) {
             this.id = id;
             this.gameType = gameType;
             this.mode = mode;
@@ -164,6 +206,10 @@ public class GameRoomRegistry implements GameSessionMembership {
             this.hostDisplayName = hostDisplayName;
             this.createdAt = createdAt;
             this.emptySince = createdAt;
+            this.maxPlayers = Math.max(2, Math.min(4, maxPlayers));
+            for (PlayerSlot slot : PlayerSlot.slotsForCount(this.maxPlayers)) {
+                this.scores.put(slot, 0);
+            }
         }
 
         public ReentrantLock lock() { return lock; }
@@ -191,10 +237,29 @@ public class GameRoomRegistry implements GameSessionMembership {
         public long incrementRevision() { return ++revision; }
         public GameRoomStatus status() { return status; }
         public void setStatus(GameRoomStatus status) { this.status = status; }
-        public SeatState player1() { return player1; }
-        public void setPlayer1(SeatState player1) { this.player1 = player1; }
-        public SeatState player2() { return player2; }
-        public void setPlayer2(SeatState player2) { this.player2 = player2; }
+        public int maxPlayers() { return maxPlayers; }
+        public List<PlayerSlot> allowedSlots() { return PlayerSlot.slotsForCount(maxPlayers); }
+        public List<PlayerSlot> occupiedSlots() {
+            List<PlayerSlot> occupied = new ArrayList<>(maxPlayers);
+            for (PlayerSlot slot : allowedSlots()) {
+                if (seats.get(slot) != null) {
+                    occupied.add(slot);
+                }
+            }
+            return occupied;
+        }
+        public PlayerSlot firstOpenSlot() {
+            for (PlayerSlot slot : allowedSlots()) {
+                if (seats.get(slot) == null) {
+                    return slot;
+                }
+            }
+            return null;
+        }
+        public SeatState player1() { return seats.get(PlayerSlot.P1); }
+        public void setPlayer1(SeatState player1) { setSeatFor(PlayerSlot.P1, player1); }
+        public SeatState player2() { return seats.get(PlayerSlot.P2); }
+        public void setPlayer2(SeatState player2) { setSeatFor(PlayerSlot.P2, player2); }
         public Map<UUID, Participant> participants() { return participants; }
         public List<UUID> spectators() { return spectators; }
         public Object gameState() { return gameState; }
@@ -205,6 +270,7 @@ public class GameRoomRegistry implements GameSessionMembership {
             this.turnDeadlineEpochMs = null;
             this.seenActionOrder.clear();
             this.seenActionIds.clear();
+            this.botMemories.clear();
         }
         public PlayerSlot startingSlot() { return startingSlot; }
         public void setStartingSlot(PlayerSlot startingSlot) { this.startingSlot = startingSlot; }
@@ -214,10 +280,16 @@ public class GameRoomRegistry implements GameSessionMembership {
         public void setWinner(PlayerSlot winner) { this.winner = winner; }
         public GameWinReason winReason() { return winReason; }
         public void setWinReason(GameWinReason winReason) { this.winReason = winReason; }
-        public int scoreP1() { return scoreP1; }
-        public void incrementScoreP1() { this.scoreP1++; }
-        public int scoreP2() { return scoreP2; }
-        public void incrementScoreP2() { this.scoreP2++; }
+        public int scoreOf(PlayerSlot slot) { return scores.getOrDefault(slot, 0); }
+        public void incrementScore(PlayerSlot slot) {
+            if (slot != null) {
+                scores.put(slot, scores.getOrDefault(slot, 0) + 1);
+            }
+        }
+        public int scoreP1() { return scoreOf(PlayerSlot.P1); }
+        public void incrementScoreP1() { incrementScore(PlayerSlot.P1); }
+        public int scoreP2() { return scoreOf(PlayerSlot.P2); }
+        public void incrementScoreP2() { incrementScore(PlayerSlot.P2); }
         public int draws() { return draws; }
         public void incrementDraws() { this.draws++; }
         public long turnGeneration() { return turnGeneration; }
@@ -225,6 +297,62 @@ public class GameRoomRegistry implements GameSessionMembership {
         public void setTurnTimerFuture(ScheduledFuture<?> turnTimerFuture) { this.turnTimerFuture = turnTimerFuture; }
         public void setEngineTickFuture(ScheduledFuture<?> engineTickFuture) { this.engineTickFuture = engineTickFuture; }
         public Map<PlayerSlot, ScheduledFuture<?>> disconnectTimers() { return disconnectTimers; }
+
+        public boolean hasHumanSeated() {
+            for (PlayerSlot slot : allowedSlots()) {
+                SeatState seat = seats.get(slot);
+                if (seat != null && !seat.bot()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public boolean hasConnectedHuman() {
+            for (PlayerSlot slot : allowedSlots()) {
+                SeatState seat = seats.get(slot);
+                if (seat != null && !seat.bot() && seat.connected()) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public List<PlayerSlot> botSlots() {
+            List<PlayerSlot> bots = new ArrayList<>();
+            for (PlayerSlot slot : allowedSlots()) {
+                SeatState seat = seats.get(slot);
+                if (seat != null && seat.bot()) {
+                    bots.add(slot);
+                }
+            }
+            return bots;
+        }
+
+        public Map<String, Object> botMemory(PlayerSlot slot) {
+            return botMemories.computeIfAbsent(slot, ignored -> new HashMap<>());
+        }
+
+        public void setBotTimer(PlayerSlot slot, ScheduledFuture<?> future) {
+            cancelBotTimer(slot);
+            if (future != null) {
+                botTimers.put(slot, future);
+            }
+        }
+
+        public void cancelBotTimer(PlayerSlot slot) {
+            ScheduledFuture<?> future = botTimers.remove(slot);
+            if (future != null) {
+                future.cancel(false);
+            }
+        }
+
+        public void cancelAllBotTimers() {
+            for (ScheduledFuture<?> future : botTimers.values()) {
+                future.cancel(false);
+            }
+            botTimers.clear();
+        }
 
         public boolean hasSeenAction(UUID actionId) {
             return seenActionIds.contains(actionId);
@@ -244,26 +372,37 @@ public class GameRoomRegistry implements GameSessionMembership {
         }
 
         public SeatState seatOf(UUID userId) {
-            if (player1 != null && player1.userId().equals(userId)) return player1;
-            if (player2 != null && player2.userId().equals(userId)) return player2;
+            for (PlayerSlot slot : allowedSlots()) {
+                SeatState seat = seats.get(slot);
+                if (seat != null && seat.userId().equals(userId)) {
+                    return seat;
+                }
+            }
             return null;
         }
 
         public PlayerSlot slotOf(UUID userId) {
-            if (player1 != null && player1.userId().equals(userId)) return PlayerSlot.P1;
-            if (player2 != null && player2.userId().equals(userId)) return PlayerSlot.P2;
+            for (PlayerSlot slot : allowedSlots()) {
+                SeatState seat = seats.get(slot);
+                if (seat != null && seat.userId().equals(userId)) {
+                    return slot;
+                }
+            }
             return null;
         }
 
         public SeatState seatFor(PlayerSlot slot) {
-            return slot == PlayerSlot.P1 ? player1 : player2;
+            return slot == null ? null : seats.get(slot);
         }
 
         public void setSeatFor(PlayerSlot slot, SeatState state) {
-            if (slot == PlayerSlot.P1) {
-                this.player1 = state;
+            if (slot == null) {
+                return;
+            }
+            if (state == null) {
+                seats.remove(slot);
             } else {
-                this.player2 = state;
+                seats.put(slot, state);
             }
         }
 
@@ -292,6 +431,7 @@ public class GameRoomRegistry implements GameSessionMembership {
         public void cancelAllTimers() {
             cancelTurnTimer();
             cancelEngineTick();
+            cancelAllBotTimers();
             for (ScheduledFuture<?> future : disconnectTimers.values()) {
                 future.cancel(false);
             }
@@ -304,6 +444,15 @@ public class GameRoomRegistry implements GameSessionMembership {
         public long nextChatSequence() { return nextChatSeq++; }
 
         public GameRoomSummaryResponse toSummary(boolean includeInviteCode) {
+            Map<String, GameSeatInfo> seatDtos = new LinkedHashMap<>();
+            Map<String, Integer> scoreDtos = new LinkedHashMap<>();
+            for (PlayerSlot slot : allowedSlots()) {
+                SeatState seat = seats.get(slot);
+                seatDtos.put(slot.name(), seat == null ? null : seat.toDto());
+                scoreDtos.put(slot.name(), scoreOf(slot));
+            }
+            SeatState p1 = seats.get(PlayerSlot.P1);
+            SeatState p2 = seats.get(PlayerSlot.P2);
             return new GameRoomSummaryResponse(
                     id,
                     gameType,
@@ -316,13 +465,16 @@ public class GameRoomRegistry implements GameSessionMembership {
                     status,
                     hostUserId,
                     hostDisplayName,
-                    player1 == null ? null : player1.toDto(),
-                    player2 == null ? null : player2.toDto(),
+                    p1 == null ? null : p1.toDto(),
+                    p2 == null ? null : p2.toDto(),
                     spectators.size(),
-                    scoreP1,
-                    scoreP2,
+                    scoreOf(PlayerSlot.P1),
+                    scoreOf(PlayerSlot.P2),
                     draws,
-                    createdAt
+                    createdAt,
+                    maxPlayers,
+                    seatDtos,
+                    scoreDtos
             );
         }
 
@@ -337,13 +489,29 @@ public class GameRoomRegistry implements GameSessionMembership {
             PlayerSlot turn = status == GameRoomStatus.PLAYING && gameState != null
                     ? engine.currentTurn(gameState)
                     : null;
+            Map<PlayerSlot, Integer> bySlot = gameState == null ? Map.of() : engine.inMatchScoresBySlot(gameState);
+            Map<String, Integer> inMatchDtos = new LinkedHashMap<>();
+            Map<String, GameSeatInfo> seatDtos = new LinkedHashMap<>();
+            Map<String, Integer> scoreDtos = new LinkedHashMap<>();
+            for (PlayerSlot slot : allowedSlots()) {
+                SeatState seat = seats.get(slot);
+                seatDtos.put(slot.name(), seat == null ? null : seat.toDto());
+                scoreDtos.put(slot.name(), scoreOf(slot));
+                inMatchDtos.put(slot.name(), bySlot.getOrDefault(slot, 0));
+            }
             int[] inMatch = gameState == null ? null : engine.inMatchScores(gameState);
-            int inMatchP1 = inMatch != null && inMatch.length >= 2 ? inMatch[0] : 0;
-            int inMatchP2 = inMatch != null && inMatch.length >= 2 ? inMatch[1] : 0;
+            int inMatchP1 = bySlot.containsKey(PlayerSlot.P1)
+                    ? bySlot.get(PlayerSlot.P1)
+                    : (inMatch != null && inMatch.length >= 2 ? inMatch[0] : 0);
+            int inMatchP2 = bySlot.containsKey(PlayerSlot.P2)
+                    ? bySlot.get(PlayerSlot.P2)
+                    : (inMatch != null && inMatch.length >= 2 ? inMatch[1] : 0);
             Map<String, Object> publicState = gameState == null
                     ? Map.of()
                     : engine.toPublicView(gameState, viewerSlot);
 
+            SeatState p1 = seats.get(PlayerSlot.P1);
+            SeatState p2 = seats.get(PlayerSlot.P2);
             return new GameStateEvent(
                     GameStateEvent.TYPE,
                     id,
@@ -358,19 +526,23 @@ public class GameRoomRegistry implements GameSessionMembership {
                     config,
                     status,
                     hostUserId,
-                    player1 == null ? null : player1.toDto(),
-                    player2 == null ? null : player2.toDto(),
+                    p1 == null ? null : p1.toDto(),
+                    p2 == null ? null : p2.toDto(),
                     spectatorDtos,
                     turn,
                     turnDeadlineEpochMs,
                     winner,
                     winReason,
-                    scoreP1,
-                    scoreP2,
+                    scoreOf(PlayerSlot.P1),
+                    scoreOf(PlayerSlot.P2),
                     draws,
                     inMatchP1,
                     inMatchP2,
-                    publicState
+                    publicState,
+                    maxPlayers,
+                    seatDtos,
+                    scoreDtos,
+                    inMatchDtos
             );
         }
     }
@@ -454,6 +626,12 @@ public class GameRoomRegistry implements GameSessionMembership {
     public GameRoom createRoom(GameType gameType, GameMode mode, String name, String visibility,
                                int turnSeconds, Map<String, Object> config,
                                UUID hostUserId, String hostDisplayName) {
+        return createRoom(gameType, mode, name, visibility, turnSeconds, config, hostUserId, hostDisplayName, 2);
+    }
+
+    public GameRoom createRoom(GameType gameType, GameMode mode, String name, String visibility,
+                               int turnSeconds, Map<String, Object> config,
+                               UUID hostUserId, String hostDisplayName, int maxPlayers) {
         if (rooms.size() >= MAX_ACTIVE_ROOMS) {
             pruneIdleRooms();
             if (rooms.size() >= MAX_ACTIVE_ROOMS) {
@@ -463,7 +641,7 @@ public class GameRoomRegistry implements GameSessionMembership {
         UUID roomId = UUID.randomUUID();
         String code = allocateInviteCode(roomId);
         GameRoom room = new GameRoom(roomId, gameType, mode, name, visibility, code, turnSeconds,
-                config, hostUserId, hostDisplayName, clock.instant());
+                config, hostUserId, hostDisplayName, clock.instant(), maxPlayers);
         rooms.put(roomId, room);
         return room;
     }

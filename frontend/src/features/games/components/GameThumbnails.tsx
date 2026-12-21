@@ -728,5 +728,69 @@ export function GameThumbnail({ gameType }: { gameType: GameType }) {
           )}
         </svg>
       );
+
+    case 'monopoly':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-mono-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1a120d" />
+              <stop offset="55%" stopColor="#141923" />
+              <stop offset="100%" stopColor="#0a1f28" />
+            </linearGradient>
+            <linearGradient id="gt-mono-sea" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#156173" />
+              <stop offset="100%" stopColor="#0a3240" />
+            </linearGradient>
+            <linearGradient id="gt-mono-gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#f6d57a" />
+              <stop offset="100%" stopColor="#b88424" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#gt-mono-bg)" />
+          <g transform="translate(160 106) scale(1 0.6) rotate(45)">
+            <rect x="-92" y="-92" width="184" height="184" rx="12" fill="#3d2618" stroke="url(#gt-mono-gold)" strokeWidth="4" />
+            <rect x="-82" y="-82" width="164" height="164" rx="6" fill="#f7f2e7" />
+            <rect x="-56" y="-56" width="112" height="112" rx="4" fill="url(#gt-mono-sea)" stroke="#d49b35" strokeWidth="2" />
+            {/* Regional color bands */}
+            <rect x="-56" y="56" width="28" height="9" fill="#9a5c3a" />
+            <rect x="-28" y="56" width="28" height="9" fill="#38bdf8" />
+            <rect x="0" y="56" width="28" height="9" fill="#38bdf8" />
+            <rect x="28" y="56" width="28" height="9" fill="#f59e0b" />
+            <rect x="-65" y="-28" width="9" height="28" fill="#fb7185" />
+            <rect x="-65" y="0" width="9" height="28" fill="#fb923c" />
+            <rect x="-65" y="28" width="9" height="28" fill="#f59e0b" />
+            <rect x="-56" y="-65" width="28" height="9" fill="#ef4444" />
+            <rect x="-28" y="-65" width="28" height="9" fill="#ef4444" />
+            <rect x="0" y="-65" width="28" height="9" fill="#eab308" />
+            <rect x="28" y="-65" width="28" height="9" fill="#eab308" />
+            <rect x="56" y="-56" width="9" height="28" fill="#10b981" />
+            <rect x="56" y="-28" width="9" height="28" fill="#10b981" />
+            <rect x="56" y="0" width="9" height="28" fill="#4f46e5" />
+            <rect x="56" y="28" width="9" height="28" fill="#4f46e5" />
+            {/* Golden S-shaped Vietnam silhouette */}
+            <path
+              d="M-6,-38 C8,-32 14,-20 2,-8 C-4,-2 12,10 18,22 C22,30 12,42 -4,40 C-8,34 6,28 2,16 C-2,4 -18,-8 -14,-22 C-12,-30 -18,-36 -6,-38 Z"
+              fill="url(#gt-mono-gold)"
+              opacity="0.92"
+            />
+          </g>
+          {/* Twin ivory dice */}
+          <g transform="translate(232 128) rotate(-14)">
+            <rect width="26" height="26" rx="6" fill="#fff8eb" stroke="#cbb89a" strokeWidth="1.2" />
+            <circle cx="13" cy="13" r="3.4" fill="#c81e1e" />
+          </g>
+          <g transform="translate(260 116) rotate(18)">
+            <rect width="24" height="24" rx="5.5" fill="#fff8eb" stroke="#cbb89a" strokeWidth="1.2" />
+            <circle cx="7" cy="7" r="2.2" fill="#1e293b" />
+            <circle cx="17" cy="7" r="2.2" fill="#1e293b" />
+            <circle cx="12" cy="12" r="2.2" fill="#1e293b" />
+            <circle cx="7" cy="17" r="2.2" fill="#1e293b" />
+            <circle cx="17" cy="17" r="2.2" fill="#1e293b" />
+          </g>
+          {/* Subtle Landmark 81 silhouette */}
+          <path d="M166 56 L170 40 L172 54 L175 46 L177 58 L163 60 Z" fill="#fef3c7" opacity="0.92" />
+        </svg>
+      );
   }
 }

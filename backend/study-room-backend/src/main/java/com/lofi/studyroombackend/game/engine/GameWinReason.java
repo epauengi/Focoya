@@ -9,5 +9,6 @@ public enum GameWinReason {
     SCORE_HIGHER,
     ALL_SUNK,
     COMPLETED_FIRST,
-    CODE_CRACKED
+    CODE_CRACKED,
+    BANKRUPTCY
 }

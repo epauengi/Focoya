@@ -79,4 +79,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         scheduler.setRemoveOnCancelPolicy(true);
         return scheduler;
     }
+
+    @org.springframework.context.annotation.Bean
+    public static ThreadPoolTaskScheduler gameBotScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(4);
+        scheduler.setThreadNamePrefix("game-bot-");
+        scheduler.setRemoveOnCancelPolicy(true);
+        return scheduler;
+    }
 }
