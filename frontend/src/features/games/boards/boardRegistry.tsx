@@ -11,6 +11,7 @@ import { HexBoard } from './HexBoard';
 import { MancalaBoard } from './MancalaBoard';
 import { MathDuelBoard } from './MathDuelBoard';
 import { MemoryMatchBoard } from './MemoryMatchBoard';
+import { MonopolyBoard } from './MonopolyBoard';
 import { NumberRaceBoard } from './NumberRaceBoard';
 import { ReactionBattleBoard } from './ReactionBattleBoard';
 import { ReversiBoard } from './ReversiBoard';
@@ -33,4 +34,5 @@ export const GAME_BOARD_REGISTRY: Record<GameType, ComponentType<GameBoardProps>
   checkers: CheckersBoard,
   hex: HexBoard,
   'word-duel': WordDuelBoard,
+  monopoly: MonopolyBoard,
 };

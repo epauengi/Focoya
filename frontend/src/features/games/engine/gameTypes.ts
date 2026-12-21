@@ -14,14 +14,22 @@ export const GAME_TYPES = [
   'checkers',
   'hex',
   'word-duel',
+  'monopoly',
 ] as const;
 
 export type GameType = (typeof GAME_TYPES)[number];
 export type GameMode = 'TURN_BASED' | 'SIMULTANEOUS';
 export type GameVisibility = 'PUBLIC' | 'PRIVATE';
 export type GameRoomStatus = 'WAITING' | 'PLAYING' | 'FINISHED';
-export type PlayerSlot = 'P1' | 'P2';
+export const ALL_PLAYER_SLOTS = ['P1', 'P2', 'P3', 'P4'] as const;
+export type PlayerSlot = (typeof ALL_PLAYER_SLOTS)[number];
 export type GameSeatChoice = PlayerSlot | 'SPECTATOR';
+
+export function slotsForMaxPlayers(maxPlayers: number): PlayerSlot[] {
+  if (maxPlayers <= 2) return ['P1', 'P2'];
+  if (maxPlayers === 3) return ['P1', 'P2', 'P3'];
+  return ['P1', 'P2', 'P3', 'P4'];
+}
 export type GameWinReason =
   | 'NORMAL'
   | 'TIMEOUT'
@@ -31,7 +39,8 @@ export type GameWinReason =
   | 'SCORE_HIGHER'
   | 'ALL_SUNK'
   | 'COMPLETED_FIRST'
-  | 'CODE_CRACKED';
+  | 'CODE_CRACKED'
+  | 'BANKRUPTCY';
 
 export type GameCatalogEntry = {
   id: GameType;
@@ -44,6 +53,16 @@ export type GameCatalogEntry = {
   defaultTurnSeconds: number;
   allowedTurnSeconds: number[];
   defaultConfig: Record<string, unknown>;
+  minPlayers: number;
+  maxPlayers: number;
+};
+
+export type BotDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
+
+export const BOT_DIFFICULTY_LABELS: Record<BotDifficulty, string> = {
+  EASY: 'Dễ',
+  MEDIUM: 'Vừa',
+  HARD: 'Khó',
 };
 
 export type GameSeatInfo = {
@@ -53,6 +72,8 @@ export type GameSeatInfo = {
   ready: boolean;
   connected: boolean;
   rematchRequested: boolean;
+  bot: boolean;
+  botDifficulty: BotDifficulty | null;
 };
 
 export type GameSpectatorInfo = {
@@ -75,6 +96,9 @@ export type GameRoomSummary = {
   hostDisplayName: string;
   player1: GameSeatInfo | null;
   player2: GameSeatInfo | null;
+  maxPlayers: number;
+  seats: Record<PlayerSlot, GameSeatInfo | null>;
+  scores: Record<PlayerSlot, number>;
   spectatorCount: number;
   scoreP1: number;
   scoreP2: number;
@@ -98,6 +122,10 @@ export type GameStateEvent = {
   hostUserId: string;
   player1: GameSeatInfo | null;
   player2: GameSeatInfo | null;
+  maxPlayers: number;
+  seats: Record<PlayerSlot, GameSeatInfo | null>;
+  scores: Record<PlayerSlot, number>;
+  inMatchScores: Record<PlayerSlot, number>;
   spectators: GameSpectatorInfo[];
   currentTurn: PlayerSlot | null;
   turnDeadlineEpochMs: number | null;
@@ -153,6 +181,7 @@ const WIN_REASONS = new Set<GameWinReason>([
   'ALL_SUNK',
   'COMPLETED_FIRST',
   'CODE_CRACKED',
+  'BANKRUPTCY',
 ]);
 
 export function isGameRoomId(value: string | undefined): value is string {
@@ -189,6 +218,9 @@ function parseSeat(value: unknown): GameSeatInfo | null {
       || typeof obj.rematchRequested !== 'boolean') {
     throw new Error('Dữ liệu người chơi không hợp lệ.');
   }
+  const botDiff = obj.botDifficulty === 'EASY' || obj.botDifficulty === 'MEDIUM' || obj.botDifficulty === 'HARD'
+    ? (obj.botDifficulty as BotDifficulty)
+    : null;
   return {
     userId: obj.userId,
     displayName: obj.displayName,
@@ -196,6 +228,8 @@ function parseSeat(value: unknown): GameSeatInfo | null {
     ready: obj.ready,
     connected: obj.connected,
     rematchRequested: obj.rematchRequested,
+    bot: Boolean(obj.bot),
+    botDifficulty: botDiff,
   };
 }
 
@@ -265,7 +299,35 @@ export function parseGameCatalogEntry(value: unknown): GameCatalogEntry {
     defaultConfig: (obj.defaultConfig && typeof obj.defaultConfig === 'object' && !Array.isArray(obj.defaultConfig))
       ? (obj.defaultConfig as Record<string, unknown>)
       : {},
+    minPlayers: typeof obj.minPlayers === 'number' && Number.isInteger(obj.minPlayers) ? obj.minPlayers : 2,
+    maxPlayers: typeof obj.maxPlayers === 'number' && Number.isInteger(obj.maxPlayers) ? obj.maxPlayers : 2,
   };
+}
+
+function parseSeatsMap(raw: unknown, p1: GameSeatInfo | null, p2: GameSeatInfo | null): Record<PlayerSlot, GameSeatInfo | null> {
+  const result: Record<PlayerSlot, GameSeatInfo | null> = { P1: p1, P2: p2, P3: null, P4: null };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const rec = raw as Record<string, unknown>;
+    for (const slot of ALL_PLAYER_SLOTS) {
+      if (slot in rec) {
+        result[slot] = parseSeat(rec[slot]);
+      }
+    }
+  }
+  return result;
+}
+
+function parseScoresMap(raw: unknown, s1: number, s2: number): Record<PlayerSlot, number> {
+  const result: Record<PlayerSlot, number> = { P1: s1, P2: s2, P3: 0, P4: 0 };
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const rec = raw as Record<string, unknown>;
+    for (const slot of ALL_PLAYER_SLOTS) {
+      if (typeof rec[slot] === 'number' && Number.isFinite(rec[slot])) {
+        result[slot] = rec[slot] as number;
+      }
+    }
+  }
+  return result;
 }
 
 export function parseGameRoomSummary(value: unknown): GameRoomSummary {
@@ -288,6 +350,11 @@ export function parseGameRoomSummary(value: unknown): GameRoomSummary {
       || typeof obj.createdAt !== 'string') {
     throw new Error('Dữ liệu bàn chơi không hợp lệ.');
   }
+  const p1 = parseSeat(obj.player1);
+  const p2 = parseSeat(obj.player2);
+  const maxPlayers = typeof obj.maxPlayers === 'number' && Number.isInteger(obj.maxPlayers) && obj.maxPlayers >= 2
+    ? Math.min(4, obj.maxPlayers)
+    : 2;
   return {
     id: obj.id,
     gameType: obj.gameType as GameType,
@@ -302,8 +369,11 @@ export function parseGameRoomSummary(value: unknown): GameRoomSummary {
     status: obj.status as GameRoomStatus,
     hostUserId: obj.hostUserId,
     hostDisplayName: obj.hostDisplayName,
-    player1: parseSeat(obj.player1),
-    player2: parseSeat(obj.player2),
+    player1: p1,
+    player2: p2,
+    maxPlayers,
+    seats: parseSeatsMap(obj.seats, p1, p2),
+    scores: parseScoresMap(obj.scores, obj.scoreP1 as number, obj.scoreP2 as number),
     spectatorCount: obj.spectatorCount as number,
     scoreP1: obj.scoreP1 as number,
     scoreP2: obj.scoreP2 as number,
@@ -314,6 +384,7 @@ export function parseGameRoomSummary(value: unknown): GameRoomSummary {
 
 export function parseGameStateEvent(value: unknown): GameStateEvent {
   const obj = asRecord(value);
+  const isValidSlot = (v: unknown) => v === null || v === undefined || ALL_PLAYER_SLOTS.includes(v as PlayerSlot);
   if (obj.type !== 'GAME_STATE'
       || typeof obj.roomId !== 'string' || !UUID_REGEX.test(obj.roomId)
       || !isValidGameType(obj.gameType as string)
@@ -328,9 +399,9 @@ export function parseGameStateEvent(value: unknown): GameStateEvent {
       || !STATUSES.has(obj.status as GameRoomStatus)
       || typeof obj.hostUserId !== 'string' || !UUID_REGEX.test(obj.hostUserId)
       || !Array.isArray(obj.spectators)
-      || (obj.currentTurn !== null && obj.currentTurn !== undefined && obj.currentTurn !== 'P1' && obj.currentTurn !== 'P2')
+      || !isValidSlot(obj.currentTurn)
       || (obj.turnDeadlineEpochMs !== null && obj.turnDeadlineEpochMs !== undefined && typeof obj.turnDeadlineEpochMs !== 'number')
-      || (obj.winner !== null && obj.winner !== undefined && obj.winner !== 'P1' && obj.winner !== 'P2')
+      || !isValidSlot(obj.winner)
       || (obj.winReason !== null && obj.winReason !== undefined && !WIN_REASONS.has(obj.winReason as GameWinReason))
       || !Number.isInteger(obj.scoreP1)
       || !Number.isInteger(obj.scoreP2)
@@ -339,6 +410,12 @@ export function parseGameStateEvent(value: unknown): GameStateEvent {
       || !Number.isInteger(obj.inMatchScoreP2)) {
     throw new Error('Trạng thái ván đấu không hợp lệ.');
   }
+
+  const p1 = parseSeat(obj.player1);
+  const p2 = parseSeat(obj.player2);
+  const maxPlayers = typeof obj.maxPlayers === 'number' && Number.isInteger(obj.maxPlayers) && obj.maxPlayers >= 2
+    ? Math.min(4, obj.maxPlayers)
+    : 2;
 
   return {
     type: 'GAME_STATE',
@@ -356,8 +433,12 @@ export function parseGameStateEvent(value: unknown): GameStateEvent {
       : {},
     status: obj.status as GameRoomStatus,
     hostUserId: obj.hostUserId,
-    player1: parseSeat(obj.player1),
-    player2: parseSeat(obj.player2),
+    player1: p1,
+    player2: p2,
+    maxPlayers,
+    seats: parseSeatsMap(obj.seats, p1, p2),
+    scores: parseScoresMap(obj.scores, obj.scoreP1 as number, obj.scoreP2 as number),
+    inMatchScores: parseScoresMap(obj.inMatchScores, obj.inMatchScoreP1 as number, obj.inMatchScoreP2 as number),
     spectators: obj.spectators.map(parseSpectator),
     currentTurn: (obj.currentTurn ?? null) as PlayerSlot | null,
     turnDeadlineEpochMs: (obj.turnDeadlineEpochMs ?? null) as number | null,
