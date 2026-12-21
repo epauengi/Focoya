@@ -50,6 +50,12 @@ export function subscribeSession(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+export function updateSessionAvatarKey(avatarKey: string | null) {
+  if (state.status !== "authenticated" || !state.user) return;
+  if (state.user.avatarKey === avatarKey) return;
+  publish({ ...state, user: { ...state.user, avatarKey } });
+}
+
 function publish(next: AuthState) {
   state = next;
   listeners.forEach((listener) => listener());

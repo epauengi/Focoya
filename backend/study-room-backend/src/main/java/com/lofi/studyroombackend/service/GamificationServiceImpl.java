@@ -29,6 +29,8 @@ public class GamificationServiceImpl implements GamificationService {
     static final String DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
     static final int DEFAULT_DAILY_GOAL_MINUTES = 60;
     static final int DAILY_GOAL_BONUS_XP = 20;
+    static final int COINS_PER_MINUTE = 2;
+    static final int DAILY_GOAL_BONUS_COINS = 40;
 
     private final GamificationProfileRepository gamificationProfileRepository;
     private final StudySessionRepository studySessionRepository;
@@ -64,7 +66,7 @@ public class GamificationServiceImpl implements GamificationService {
 
         Optional<GamificationProfileEntity> found = gamificationProfileRepository.findByUserId(currentUserId);
         if (found.isEmpty()) {
-            return new GamificationProfileResponse(0, 0, 0, null, DEFAULT_DAILY_GOAL_MINUTES, todayMinutes);
+            return new GamificationProfileResponse(0, 0, 0, null, DEFAULT_DAILY_GOAL_MINUTES, todayMinutes, 0);
         }
 
         GamificationProfileEntity profile = found.get();
@@ -76,7 +78,8 @@ public class GamificationServiceImpl implements GamificationService {
                 profile.getLongestStreak(),
                 profile.getLastStudyDate(),
                 profile.getDailyGoalMinutes(),
-                todayMinutes
+                todayMinutes,
+                profile.getFocusCoins()
         );
     }
 
@@ -110,7 +113,10 @@ public class GamificationServiceImpl implements GamificationService {
                 : 0;
 
         int safeEarned = Math.max(xpEarned, 0);
+        int earnedCoins = Math.max(durationMinutes, 0) * COINS_PER_MINUTE
+                + (bonusXp > 0 ? DAILY_GOAL_BONUS_COINS : 0);
         profile.setTotalXp(profile.getTotalXp() + safeEarned + bonusXp);
+        profile.setFocusCoins(profile.getFocusCoins() + earnedCoins);
         gamificationProfileRepository.save(profile);
     }
 

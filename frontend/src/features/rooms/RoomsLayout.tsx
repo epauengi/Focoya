@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, DoorOpen, Gamepad2, HelpCircle, History, LayoutDashboard, LogOut, Settings, Sparkles, Trophy, User } from "lucide-react";
+import { ChevronDown, DoorOpen, Gamepad2, HelpCircle, History, LayoutDashboard, LogOut, Settings, Shirt, Sparkles, Trophy, User } from "lucide-react";
 import { getSession, logout, subscribeSession } from "@/auth/session";
 import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import { retainCaroAccessForPath } from "../games/caroAccess";
@@ -332,6 +332,20 @@ export function RoomsLayout() {
                   </>
                 )}
               </NavLink>
+              <NavLink to="/character" className="rooms-nav-link">
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="rooms-nav-pill"
+                        className="rooms-nav-pill"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      />
+                    )}
+                    <span className="rooms-nav-label" data-active={isActive}>Nhân vật</span>
+                  </>
+                )}
+              </NavLink>
             </nav>
             <div className="rooms-account-wrap">
               {!authenticated && <Link className="rooms-login" to="/login">Đăng nhập</Link>}
@@ -347,6 +361,10 @@ export function RoomsLayout() {
                   <Link to="/profile" onClick={() => { if (menu.current) menu.current.open = false; }}>
                     <User size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Hồ sơ</span>
+                  </Link>
+                  <Link to="/character" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                    <Shirt size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Tủ đồ nhân vật</span>
                   </Link>
                   <Link to="/dashboard" onClick={() => { if (menu.current) menu.current.open = false; }}>
                     <LayoutDashboard size={15} strokeWidth={1.9} aria-hidden="true" />

@@ -204,20 +204,21 @@
   width: 100%;
 }
 
-/* Floating seats in center stage — compact avatar cluster without boxy cages */
+/* Floating seats in center stage — 3D chibi companions */
 .focus-seats {
-  --seat-width: min(76px, calc((100vw - 64px) / 4));
-  --seat-gap: 12px;
+  --seat-width: min(92px, calc((100vw - 48px) / 4));
+  --seat-gap: 14px;
   position: relative;
-  min-height: 76px;
+  min-height: 108px;
   max-width: 100%;
-  margin-top: 8px;
+  margin-top: 10px;
   transition: opacity 0.3s ease;
 }
 
 .focus-seats__list {
   display: flex;
   justify-content: center;
+  align-items: flex-end;
   gap: var(--seat-gap);
   margin: 0;
   padding: 0;
@@ -232,47 +233,187 @@
   width: var(--seat-width);
   min-width: 0;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 14px;
   color: var(--room-ink, #f5f6fa);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
-  text-shadow: 0 1px 8px rgba(4, 6, 14, 0.65);
+  text-shadow: 0 1px 8px rgba(4, 6, 14, 0.72);
   transition: transform 0.18s ease;
 }
 
+.focus-seat__btn {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 2px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+.focus-seat__btn:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
 .focus-seat:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
 .focus-seat__portrait {
   position: relative;
-  border-radius: 50%;
+  display: grid;
+  place-items: end center;
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
   padding: 2px;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  background: rgba(14, 17, 26, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.16), rgba(14, 17, 26, 0.56) 72%);
+  overflow: hidden;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .focus-seat__portrait[data-status='STUDYING'] {
   border-color: rgba(110, 231, 183, 0.85);
+  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.24);
 }
 
 .focus-seat__portrait[data-status='BREAK'] {
-  border-color: rgba(252, 211, 77, 0.85);
+  border-color: rgba(252, 211, 77, 0.88);
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.24);
 }
 
 .focus-seat__portrait[data-self='true'] {
-  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.55);
+  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.65), 0 10px 24px rgba(15, 23, 42, 0.45);
+}
+
+.focus-seat__chibi {
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
+  animation: seat-float 3.4s ease-in-out infinite;
 }
 
 .focus-seat__avatar {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 5px;
   border-radius: 50%;
   overflow: hidden;
   background: #27324b;
+}
+
+@keyframes seat-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+.focus-preset-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  width: min(264px, calc(100vw - 32px));
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 20, 32, 0.92);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 18px 40px rgba(3, 6, 16, 0.62);
+  color: #f1f5f9;
+  text-align: left;
+  display: grid;
+  gap: 8px;
+}
+
+.focus-preset-popover__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.focus-preset-popover__head button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.focus-preset-popover__hint {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(226, 232, 240, 0.72);
+}
+
+.focus-preset-popover__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.focus-preset-popover__list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.focus-preset-popover__list button[data-active='true'] {
+  border-color: rgba(96, 165, 250, 0.65);
+  background: rgba(37, 99, 235, 0.28);
+}
+
+.focus-preset-popover__list img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: rgba(30, 41, 59, 0.75);
+}
+
+.focus-preset-popover__link {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  border-radius: 10px;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .focus-seat__name {
@@ -352,6 +493,9 @@
 @media (prefers-reduced-motion: reduce) {
   .focus-seat--leaving {
     display: none;
+  }
+  .focus-seat__chibi {
+    animation: none;
   }
 }
 

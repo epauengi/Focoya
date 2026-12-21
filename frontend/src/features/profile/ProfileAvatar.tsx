@@ -1,3 +1,5 @@
+import { CharacterAvatarImage } from "../character/CharacterAvatarImage";
+import { decodeCharacterAvatarKey } from "../character/characterModel";
 import { getAvatarKey } from "./profile";
 
 const art = {
@@ -16,6 +18,20 @@ export function ProfileAvatar({ avatarKey, displayName = "", className }: {
   displayName?: string;
   className?: string;
 }) {
+  const character = decodeCharacterAvatarKey(avatarKey);
+  if (character) {
+    return (
+      <span className={className} style={{ display: "grid", placeItems: "center", background: "radial-gradient(circle at 50% 35%, #2b3f74, #171f36)", overflow: "hidden" }} aria-hidden="true">
+        <CharacterAvatarImage
+          appearance={character}
+          variant="head"
+          pose="IDLE"
+          size={96}
+          className="profile-avatar-3d"
+        />
+      </span>
+    );
+  }
   const key = getAvatarKey(avatarKey);
   if (!key) {
     const initials = Array.from(displayName.trim()).slice(0, 2).join("").toLocaleUpperCase("vi");
