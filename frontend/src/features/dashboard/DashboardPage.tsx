@@ -17,6 +17,7 @@ import {
   Flame,
   History,
   Moon,
+  Shirt,
   Sparkles,
   Sprout,
   Target,
@@ -166,6 +167,10 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="dash-header-actions">
+          <Link className="dash-link-btn" to="/character">
+            <Shirt size={16} strokeWidth={2} aria-hidden="true" />
+            <span>Tủ đồ nhân vật</span>
+          </Link>
           <Link className="dash-link-btn" to="/leaderboard">
             <Trophy size={16} strokeWidth={2} aria-hidden="true" />
             <span>Bảng xếp hạng tuần</span>

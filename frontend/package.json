@@ -12,6 +12,7 @@
     "test:realtime": "node --test src/features/rooms/realtime.test.mjs",
     "test:games": "node --test src/features/games/caro.test.mjs src/features/games/gameEngine.test.mjs",
     "test:profile": "node --test src/features/profile/profile.test.mjs",
+    "test:character": "node --test src/features/character/character.test.mjs",
     "test:auth": "node --test src/auth/session.test.mjs src/auth/coldStart.test.mjs"
   },
   "dependencies": {

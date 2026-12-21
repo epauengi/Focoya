@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useBlocker } from "react-router";
+import { useBlocker, Link } from "react-router";
 import { motion } from "motion/react";
-import { Award, Clock, Flame, Pencil, Trophy } from "lucide-react";
+import { Award, Clock, Flame, Pencil, Shirt, Trophy } from "lucide-react";
 import { ApiError, getSession, getSessionGeneration, subscribeSession } from "@/auth/session";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { avatarChoices, profileUpdate, validateProfile, xpProgress, type ProfileUpdate, type UserProfile } from "./profile";
@@ -233,15 +233,21 @@ function ProfileOverview({ profile, generation }: { profile: UserProfile; genera
             }}
           />
         ) : (
-          <button className="rooms-button" type="button" ref={(button) => {
-            if (button && restoreFocus.current) {
-              restoreFocus.current = false;
-              button.focus();
-            }
-          }} onClick={() => { setSaved(false); setEditing(true); }}>
-            <Pencil size={15} strokeWidth={2} aria-hidden="true" />
-            <span>Chỉnh sửa hồ sơ</span>
-          </button>
+          <div className="profile-actions">
+            <button className="rooms-button" type="button" ref={(button) => {
+              if (button && restoreFocus.current) {
+                restoreFocus.current = false;
+                button.focus();
+              }
+            }} onClick={() => { setSaved(false); setEditing(true); }}>
+              <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+              <span>Chỉnh sửa hồ sơ</span>
+            </button>
+            <Link className="profile-secondary" style={{ display: "inline-flex", alignItems: "center", gap: 8 }} to="/character">
+              <Shirt size={15} strokeWidth={2} aria-hidden="true" />
+              <span>Tủ đồ nhân vật</span>
+            </Link>
+          </div>
         )}
         <p className="profile-success" role="status">{saved ? "Đã lưu hồ sơ." : ""}</p>
       </div>

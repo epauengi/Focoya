@@ -1,8 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import { getAccessToken, getSession, subscribeSession } from '../../auth/session';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { getAccessToken, getSession, getSessionGeneration, subscribeSession } from '../../auth/session';
 import { Link } from 'react-router';
 import { rejectPrivateRoomAccess } from './privateRoomAccess';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
+import { getAvatarKey as getLegacyAvatarKey } from '../profile/profile';
+import { CharacterAvatarImage } from '../character/CharacterAvatarImage';
+import { decodeCharacterAvatarKey, DEFAULT_CHARACTER_APPEARANCE } from '../character/characterModel';
+import { applyPresetMutation, characterHubQuery } from '../character/characterQueries';
 import { createRoomPresence, type PresenceState, type PresenceStatus, type PresenceUser } from './realtime';
 import { initialChatState, type ChatState } from './roomChat';
 import { projectPresence, type PresencePresentation } from './presencePresentation';
@@ -63,14 +68,121 @@ function subscribeMotion(change: () => void) {
   return () => media.removeEventListener('change', change);
 }
 
-function Seat({ user, self }: { user: PresenceUser; self: boolean }) {
-  return <>
+function SeatAvatar({ user }: { user: PresenceUser }) {
+  const character = decodeCharacterAvatarKey(user.avatarKey);
+  const legacy = getLegacyAvatarKey(user.avatarKey);
+  if (character || !legacy) {
+    return (
+      <CharacterAvatarImage
+        appearance={character ?? DEFAULT_CHARACTER_APPEARANCE}
+        variant="bust"
+        pose={user.status}
+        size={144}
+        className="focus-seat__chibi"
+      />
+    );
+  }
+  return <ProfileAvatar className="focus-seat__avatar" avatarKey={user.avatarKey} displayName={user.displayName} />;
+}
+
+function Seat({
+  user,
+  self,
+  onSelfClick,
+  quickOpen,
+}: {
+  user: PresenceUser;
+  self: boolean;
+  onSelfClick?: () => void;
+  quickOpen?: boolean;
+}) {
+  const inner = <>
     <span className="focus-seat__portrait" data-self={self} data-status={user.status}>
-      <ProfileAvatar className="focus-seat__avatar" avatarKey={user.avatarKey} displayName={user.displayName} />
+      <SeatAvatar user={user} />
     </span>
     <span className="focus-seat__name" title={user.displayName}>{self ? 'Bạn' : user.displayName}</span>
     <span className="focus-seat__status" data-status={user.status}>{statusLabels[user.status]}</span>
   </>;
+  if (self && onSelfClick) {
+    return (
+      <button
+        type="button"
+        className="focus-seat__btn"
+        aria-expanded={Boolean(quickOpen)}
+        aria-label="Đổi nhanh ngoại hình nhân vật"
+        title="Nhấn để đổi nhanh ngoại hình"
+        onClick={onSelfClick}
+      >
+        {inner}
+      </button>
+    );
+  }
+  return inner;
+}
+
+function SelfPresetPopover({ userId, onClose }: { userId: string; onClose: () => void }) {
+  const generation = getSessionGeneration();
+  const hubQuery = useQuery(characterHubQuery(userId));
+  const applyMut = useMutation(applyPresetMutation(userId, generation));
+  const presets = hubQuery.data?.presets ?? [];
+
+  return (
+    <section
+      className="focus-preset-popover"
+      aria-label="Đổi nhanh ngoại hình nhân vật"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <div className="focus-preset-popover__head">
+        <strong>Đổi nhanh ngoại hình</strong>
+        <button type="button" onClick={onClose} aria-label="Đóng">×</button>
+      </div>
+      {hubQuery.isPending ? (
+        <p className="focus-preset-popover__hint">Đang tải bộ đã lưu…</p>
+      ) : presets.length === 0 ? (
+        <p className="focus-preset-popover__hint">Chưa có bộ ngoại hình đã lưu.</p>
+      ) : (
+        <ul className="focus-preset-popover__list">
+          {presets.map((preset) => {
+            const active = hubQuery.data?.loadout.avatarKey === preset.avatarKey;
+            return (
+              <li key={preset.id}>
+                <button
+                  type="button"
+                  disabled={applyMut.isPending}
+                  data-active={active || undefined}
+                  onClick={() => {
+                    void applyMut.mutateAsync(preset.id).then(() => onClose());
+                  }}
+                >
+                  <CharacterAvatarImage
+                    appearance={{
+                      bodyToneCode: preset.bodyToneCode,
+                      headgearCode: preset.headgearCode,
+                      outfitCode: preset.outfitCode,
+                      accessoryCode: preset.accessoryCode,
+                      auraCode: preset.auraCode,
+                    }}
+                    variant="head"
+                    pose="IDLE"
+                    size={64}
+                  />
+                  <span>{preset.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Link className="focus-preset-popover__link" to="/character" onClick={onClose}>
+        Mở Tủ đồ nhân vật
+      </Link>
+    </section>
+  );
 }
 
 export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: {
@@ -92,6 +204,8 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   const [inviteCode, setInviteCode] = useState('');
   const [submittedCode, setSubmittedCode] = useState(initialInviteCode ?? '');
   const [paused, setPaused] = useState(false);
+  const [presetOpen, setPresetOpen] = useState(false);
+  const seatsRef = useRef<HTMLElement>(null);
   const controller = useRef<ReturnType<typeof createRoomPresence> | null>(null);
   const chatOpenRef = useRef(false);
   const timerIntent = useRef<PresenceStatus | null>(null);
@@ -115,6 +229,16 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   const panelId = useId();
 
   useEffect(() => { if (reducedMotion) setMotion(noMotion); }, [reducedMotion]);
+  useEffect(() => {
+    if (!presetOpen) return;
+    function close(event: MouseEvent) {
+      if (event.target instanceof Node && !seatsRef.current?.contains(event.target)) {
+        setPresetOpen(false);
+      }
+    }
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [presetOpen]);
 
   useEffect(() => {
     if (paused || session.status !== 'authenticated') return;
@@ -291,10 +415,14 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   </>;
 
   const seats = members && users.length > 0 ? (
-    <section className="focus-seats" aria-label="Chỗ ngồi trong phòng">
+    <section ref={seatsRef} className="focus-seats" aria-label="Chỗ ngồi trong phòng">
+      {presetOpen && session.user?.id && (
+        <SelfPresetPopover userId={session.user.id} onClose={() => setPresetOpen(false)} />
+      )}
       <ul className="focus-seats__list">
         {visibleSeats(users, selfId).map((user) => {
           const id = identity(user);
+          const isSelf = id === selfId;
           const enteredAt = animation.joining.get(id);
           return <li key={user.userId} className="focus-seat" data-entering={enteredAt !== undefined || undefined} onAnimationEnd={() => {
             setMotion((current) => {
@@ -303,7 +431,12 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
               joining.delete(id);
               return { ...current, joining };
             });
-          }}><Seat user={user} self={id === selfId} /></li>;
+          }}><Seat
+            user={user}
+            self={isSelf}
+            quickOpen={presetOpen}
+            onSelfClick={isSelf ? () => setPresetOpen((open) => !open) : undefined}
+          /></li>;
         })}
         {users.length > seatLimit && <li className="focus-seat focus-seat--more">
           <button type="button" aria-controls={panelId} aria-label={`Xem tất cả thành viên, còn ${users.length - seatLimit} người`} onClick={showMembers}>+{users.length - seatLimit}</button>
