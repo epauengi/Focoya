@@ -1,5 +1,5 @@
-import { useId, useMemo, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { Link, useLocation } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
@@ -81,9 +81,16 @@ function renderBadgeIcon(iconKey: string | null) {
 
 export function DashboardPage() {
   const timeZone = useMemo(() => getBrowserTimeZone(), []);
+  const { hash } = useLocation();
   const queryClient = useQueryClient();
   const { notify } = useRoomPreferences();
   const goalInputId = useId();
+
+  useEffect(() => {
+    if (hash === "#badges") {
+      document.getElementById("badges")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [hash]);
 
   const [chartDays, setChartDays] = useState<ChartRange>(7);
   const [goalDraft, setGoalDraft] = useState<string>("");
@@ -547,7 +554,7 @@ export function DashboardPage() {
           )}
         </section>
 
-        <section className="dash-panel" aria-label="Huy hiệu đạt được">
+        <section id="badges" className="dash-panel" aria-label="Huy hiệu đạt được">
           <div className="dash-panel-head">
             <div>
               <h2>Huy hiệu</h2>

@@ -17,6 +17,14 @@ export type PomodoroPhase =
   | 'uncertain'
   | 'completed';
 
+export type UnlockedBadge = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  iconKey: string | null;
+};
+
 export type StudySession = {
   id: string;
   userId: string;
@@ -26,6 +34,7 @@ export type StudySession = {
   endedAt: string | null;
   durationMinutes: number | null;
   xpEarned: number;
+  newlyUnlockedBadges?: UnlockedBadge[];
 };
 
 export type StudyIdentity = {
@@ -84,6 +93,7 @@ export type PomodoroControllerOptions = {
   notify: (message: string) => void;
   notifyBrowser?: (message: string) => void;
   onProfileRefresh?: (userId: string) => void;
+  onBadgesUnlocked?: (badges: UnlockedBadge[]) => void;
   api: PomodoroApi;
   clock?: PomodoroClock;
   timers?: PomodoroTimers;
@@ -97,7 +107,7 @@ export type PomodoroController = {
     options: Partial<
       Pick<
         PomodoroControllerOptions,
-        'durations' | 'presenceReady' | 'autoStart' | 'notifications' | 'notify' | 'notifyBrowser' | 'onProfileRefresh'
+        'durations' | 'presenceReady' | 'autoStart' | 'notifications' | 'notify' | 'notifyBrowser' | 'onProfileRefresh' | 'onBadgesUnlocked'
       >
     >
   ) => void;
@@ -190,6 +200,7 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
   let notify = initialOptions.notify;
   let notifyBrowser = initialOptions.notifyBrowser;
   let onProfileRefresh = initialOptions.onProfileRefresh;
+  let onBadgesUnlocked = initialOptions.onBadgesUnlocked;
   const api = initialOptions.api;
 
   let mode: PomodoroMode = 'focus';
@@ -428,6 +439,14 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
       // Profile refresh callback errors must not corrupt timer state.
     }
 
+    if (finished.newlyUnlockedBadges && finished.newlyUnlockedBadges.length > 0) {
+      try {
+        onBadgesUnlocked?.(finished.newlyUnlockedBadges);
+      } catch {
+        // Badge notification errors must not corrupt timer state.
+      }
+    }
+
     const isCompleted = finished.status === 'COMPLETED';
     const minutes = finished.durationMinutes ?? 0;
     const inAppMsg = isCompleted
@@ -624,6 +643,13 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
     } catch {
       // Profile refresh callback errors must not corrupt timer state.
     }
+    if (started.newlyUnlockedBadges && started.newlyUnlockedBadges.length > 0) {
+      try {
+        onBadgesUnlocked?.(started.newlyUnlockedBadges);
+      } catch {
+        // Badge notification errors must not corrupt timer state.
+      }
+    }
     beginCountdown(targetSec * 1000);
     return true;
   }
@@ -687,6 +713,7 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
       if (next.notify !== undefined) notify = next.notify;
       if (next.notifyBrowser !== undefined) notifyBrowser = next.notifyBrowser;
       if (next.onProfileRefresh !== undefined) onProfileRefresh = next.onProfileRefresh;
+      if (next.onBadgesUnlocked !== undefined) onBadgesUnlocked = next.onBadgesUnlocked;
     },
 
     syncAuth() {

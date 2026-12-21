@@ -2,6 +2,7 @@ package com.lofi.studyroombackend.service;
 
 import com.lofi.studyroombackend.dto.request.StartStudySessionRequest;
 import com.lofi.studyroombackend.dto.response.StudySessionResponse;
+import com.lofi.studyroombackend.entity.BadgeEntity;
 import com.lofi.studyroombackend.entity.RoomEntity;
 import com.lofi.studyroombackend.entity.StudySessionEntity;
 import com.lofi.studyroombackend.entity.UserEntity;
@@ -19,6 +20,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,7 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -254,6 +258,7 @@ class StudySessionServiceImplTest {
         assertEquals("COMPLETED", response.getStatus());
         assertEquals(30, response.getDurationMinutes());
         assertEquals(30, response.getXpEarned());
+        assertTrue(response.getNewlyUnlockedBadges().isEmpty());
 
         // Bắt lấy tin báo đã phát để xem nội dung bên trong.
         ArgumentCaptor<StudySessionCompletedEvent> captor = ArgumentCaptor.forClass(StudySessionCompletedEvent.class);
@@ -262,6 +267,33 @@ class StudySessionServiceImplTest {
         assertEquals(user.getId(), captor.getValue().getUserId());
         assertEquals(30, captor.getValue().getDurationMinutes());
         assertEquals(30, captor.getValue().getXpEarned());
+    }
+
+    @Test
+    void finish_returnsNewlyUnlockedBadgesFromEventListener() {
+        givenRunningSession(25);
+        BadgeEntity badge = new BadgeEntity();
+        badge.setId(UUID.randomUUID());
+        badge.setCode("FIRST_STEP");
+        badge.setName("First Step");
+        badge.setDescription("Hoàn thành phiên học đầu tiên");
+        badge.setIconKey("sprout");
+        badge.setConditionType("COMPLETED_SESSIONS");
+        badge.setConditionValue(1);
+
+        doAnswer(invocation -> {
+            StudySessionCompletedEvent event = invocation.getArgument(0);
+            event.addNewlyUnlockedBadges(List.of(badge));
+            return null;
+        }).when(eventPublisher).publishEvent(any(StudySessionCompletedEvent.class));
+
+        StudySessionResponse response = service.finish(user.getId());
+
+        assertEquals("COMPLETED", response.getStatus());
+        assertEquals(1, response.getNewlyUnlockedBadges().size());
+        assertEquals("FIRST_STEP", response.getNewlyUnlockedBadges().get(0).getCode());
+        assertEquals("First Step", response.getNewlyUnlockedBadges().get(0).getName());
+        assertEquals("sprout", response.getNewlyUnlockedBadges().get(0).getIconKey());
     }
 
     @Test

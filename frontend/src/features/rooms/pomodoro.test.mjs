@@ -87,6 +87,7 @@ function createHarness(overrides = {}) {
   const inAppNotifications = [];
   const browserNotifications = [];
   const profileRefreshes = [];
+  const unlockedBadgeBatches = [];
 
   const api = {
     captureStudyIdentity(roomId) {
@@ -139,6 +140,7 @@ function createHarness(overrides = {}) {
     notify: (msg) => inAppNotifications.push(msg),
     notifyBrowser: (msg) => browserNotifications.push(msg),
     onProfileRefresh: (uid) => profileRefreshes.push(uid),
+    onBadgesUnlocked: (badges) => unlockedBadgeBatches.push(badges),
     api,
     clock: {
       nowMono: () => mono,
@@ -201,6 +203,7 @@ function createHarness(overrides = {}) {
     inAppNotifications,
     browserNotifications,
     profileRefreshes,
+    unlockedBadgeBatches,
     trackLock() {
       lockCount += 1;
       let released = false;
@@ -761,6 +764,36 @@ describe('pomodoro controller lifecycle', () => {
     h.controller.abandon();
     assert.equal(h.controller.getSnapshot().state.phase, 'idle');
     assert.equal(h.lockCount, 0);
+    h.controller.dispose();
+  });
+
+  it('notifies onBadgesUnlocked when finishStudySession returns newly unlocked badges', async () => {
+    const h = createHarness({ durations: { focus: 5, short: 5, long: 15 } });
+    h.setFinishHandler(async (identity, expectedId) => ({
+      id: expectedId,
+      userId: identity.userId,
+      roomId: identity.roomId,
+      status: 'COMPLETED',
+      startedAt: '',
+      endedAt: '',
+      durationMinutes: 5,
+      xpEarned: 5,
+      newlyUnlockedBadges: [
+        {
+          id: 'badge-1',
+          code: 'FIRST_STEP',
+          name: 'First Step',
+          description: 'Hoàn thành phiên học đầu tiên',
+          iconKey: 'sprout',
+        },
+      ],
+    }));
+
+    assert.equal(await h.controller.start(), true);
+    await h.advance(300_000);
+
+    assert.equal(h.unlockedBadgeBatches.length, 1);
+    assert.equal(h.unlockedBadgeBatches[0][0].code, 'FIRST_STEP');
     h.controller.dispose();
   });
 });

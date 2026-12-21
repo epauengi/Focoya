@@ -2,6 +2,7 @@ package com.lofi.studyroombackend.service;
 
 import com.lofi.studyroombackend.dto.request.StartStudySessionRequest;
 import com.lofi.studyroombackend.dto.response.StudySessionResponse;
+import com.lofi.studyroombackend.entity.BadgeEntity;
 import com.lofi.studyroombackend.entity.RoomEntity;
 import com.lofi.studyroombackend.entity.StudySessionEntity;
 import com.lofi.studyroombackend.entity.UserEntity;
@@ -21,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -92,9 +94,10 @@ public class StudySessionServiceImpl implements StudySessionService {
         // 4. Luật "mỗi user chỉ có 1 phiên đang chạy": còn phiên cũ chưa kết thúc thì chốt nó trước
         //    (theo đúng luật của finish). Vì vậy start luôn thành công, FE không bị kẹt khi user đóng tab giữa chừng.
         Instant now = Instant.now();
+        List<BadgeEntity> newlyUnlockedBadges = List.of();
         Optional<StudySessionEntity> running = findRunningSession(currentUserId);
         if (running.isPresent()) {
-            closeSession(running.get(), now);
+            newlyUnlockedBadges = closeSession(running.get(), now).newlyUnlockedBadges();
         }
 
         // 5. Tạo phiên mới. startedAt là giờ SERVER. status mặc định IN_PROGRESS (khai báo trong entity).
@@ -104,7 +107,7 @@ public class StudySessionServiceImpl implements StudySessionService {
         session.setStartedAt(now);
 
         session = studySessionRepository.save(session);
-        return new StudySessionResponse(session);
+        return new StudySessionResponse(session, newlyUnlockedBadges);
     }
 
     @Override
@@ -121,12 +124,12 @@ public class StudySessionServiceImpl implements StudySessionService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Bạn không có phiên học nào đang diễn ra");
         }
 
-        StudySessionEntity session = closeSession(running.get(), Instant.now());
-        return new StudySessionResponse(session);
+        ClosedSession closed = closeSession(running.get(), Instant.now());
+        return new StudySessionResponse(closed.session(), closed.newlyUnlockedBadges());
     }
 
     // Chốt một phiên đang chạy. Dùng chung cho finish() và cho start() khi còn phiên cũ.
-    private StudySessionEntity closeSession(StudySessionEntity session, Instant now) {
+    private ClosedSession closeSession(StudySessionEntity session, Instant now) {
         // Thời lượng = giờ server lúc chốt - giờ server lúc start, cộng grace 3 giây chống lệch đồng hồ/mạng.
         long elapsedSeconds = Math.max(0L, Duration.between(session.getStartedAt(), now).getSeconds());
         long minutes = (elapsedSeconds + DURATION_GRACE_SECONDS) / 60;
@@ -141,7 +144,7 @@ public class StudySessionServiceImpl implements StudySessionService {
         if (minutes < MIN_SESSION_MINUTES) {
             session.setStatus(StudySessionStatus.CANCELLED);
             session.setXpEarned(0);
-            return studySessionRepository.saveAndFlush(session);
+            return new ClosedSession(studySessionRepository.saveAndFlush(session), List.of());
         }
 
         session.setStatus(StudySessionStatus.COMPLETED);
@@ -154,10 +157,14 @@ public class StudySessionServiceImpl implements StudySessionService {
         // Phát tin "phiên học đã hoàn thành". GamificationEventListener nghe tin này và cộng XP.
         // Listener chạy ngay tại đây, trong CÙNG transaction: cộng XP lỗi thì phiên học cũng bị rollback,
         // nên không bao giờ có phiên COMPLETED mà XP chưa được cộng.
-        eventPublisher.publishEvent(new StudySessionCompletedEvent(
-                session.getId(), session.getUser().getId(), session.getDurationMinutes(), session.getXpEarned()));
+        StudySessionCompletedEvent completedEvent = new StudySessionCompletedEvent(
+                session.getId(), session.getUser().getId(), session.getDurationMinutes(), session.getXpEarned());
+        eventPublisher.publishEvent(completedEvent);
 
-        return session;
+        return new ClosedSession(session, completedEvent.getNewlyUnlockedBadges());
+    }
+
+    private record ClosedSession(StudySessionEntity session, List<BadgeEntity> newlyUnlockedBadges) {
     }
 
     private Optional<StudySessionEntity> findRunningSession(UUID userId) {

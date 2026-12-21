@@ -1,8 +1,11 @@
 package com.lofi.studyroombackend.service;
 
+import com.lofi.studyroombackend.entity.BadgeEntity;
 import com.lofi.studyroombackend.event.StudySessionCompletedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 // Lắng nghe sự kiện phiên học COMPLETED từ StudySessionServiceImpl (TSK-20):
 // 1. Gọi GamificationService (TSK-25) cộng XP, cập nhật streak và thưởng Daily Goal.
@@ -27,6 +30,7 @@ public class GamificationEventListener {
                 event.getDurationMinutes(),
                 event.getXpEarned()
         );
-        achievementService.evaluateAndUnlockBadges(event.getUserId());
+        List<BadgeEntity> newlyUnlocked = achievementService.evaluateAndUnlockBadges(event.getUserId());
+        event.addNewlyUnlockedBadges(newlyUnlocked);
     }
 }

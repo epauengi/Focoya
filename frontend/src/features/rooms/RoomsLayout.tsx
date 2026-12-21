@@ -9,7 +9,9 @@ import { retainCaroAccessForPath } from "../games/caroAccess";
 import { retainGameAccessForPath } from "../games/engine/gameAccess";
 import { ProfileAvatar } from "../profile/ProfileAvatar";
 import { profileQuery } from "../profile/profileQueries";
+import { BadgeUnlockOverlay } from "./BadgeUnlockOverlay";
 import { RoomSettings, type SettingsTab } from "./RoomSettings";
+import type { UnlockedBadge } from "./studySession";
 import {
   readPomodoroPreferences,
   resetPomodoroPreferences,
@@ -43,6 +45,7 @@ export type RoomPreferences = {
   openSettings: (tab?: SettingsTab) => void;
   notify: (message: string) => void;
   celebrateFocus: () => void;
+  announceBadges: (badges: UnlockedBadge[]) => void;
   registerBeforeSignOut: (guard: (() => Promise<boolean>) | null) => void;
 };
 
@@ -111,6 +114,7 @@ export function RoomsLayout() {
   const pomodoroRef = useRef<PomodoroPreferences>(initialPrefs);
   const [timerPending, setTimerPending] = useState(false);
   const [settings, setSettings] = useState<SettingsTab | null>(null);
+  const [badgeQueue, setBadgeQueue] = useState<UnlockedBadge[]>([]);
   const [toast, setToast] = useState("");
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menu = useRef<HTMLDetailsElement>(null);
@@ -194,6 +198,28 @@ export function RoomsLayout() {
         .catch(() => {});
     }
   }, []);
+
+  const announceBadges = useCallback((badges: UnlockedBadge[]) => {
+    if (!badges || badges.length === 0) return;
+    setBadgeQueue((prev) => {
+      const existingIds = new Set(prev.map((item) => item.code));
+      const fresh = badges.filter((item) => !existingIds.has(item.code));
+      return fresh.length > 0 ? [...prev, ...fresh] : prev;
+    });
+  }, []);
+
+  const dismissCurrentBadge = useCallback(() => {
+    setBadgeQueue((prev) => prev.slice(1));
+  }, []);
+
+  const viewBadgesFromOverlay = useCallback(() => {
+    setBadgeQueue([]);
+    navigate("/dashboard#badges");
+  }, [navigate]);
+
+  useEffect(() => {
+    setBadgeQueue([]);
+  }, [user?.id]);
 
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -409,7 +435,17 @@ export function RoomsLayout() {
           </header>
         </div>
       )}
-      <Outlet context={{ wallpaper, setWallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } satisfies RoomPreferences} />
+      <Outlet context={{ wallpaper, setWallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, celebrateFocus, announceBadges, registerBeforeSignOut } satisfies RoomPreferences} />
+      {badgeQueue.length > 0 && (
+        <BadgeUnlockOverlay
+          badge={badgeQueue[0]}
+          remainingCount={badgeQueue.length - 1}
+          unlockedTotal={profile?.badgesCount ?? null}
+          catalogTotal={6}
+          onDismiss={dismissCurrentBadge}
+          onViewBadges={viewBadgesFromOverlay}
+        />
+      )}
       {settings !== null && <RoomSettings
         initialTab={settings}
         wallpaper={wallpaper}

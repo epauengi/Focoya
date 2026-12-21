@@ -10,6 +10,7 @@ import {
   type PomodoroPhase,
   type PomodoroSnapshot,
   type PomodoroState,
+  type UnlockedBadge,
 } from './pomodoro';
 import { notifyPomodoro } from './pomodoroPreferences';
 import type { PresenceStatus } from './realtime';
@@ -32,6 +33,7 @@ export type UsePomodoroOptions = {
   notify: (message: string) => void;
   notifyBrowser?: (message: string) => void;
   onProfileRefresh?: (userId: string) => void;
+  onBadgesUnlocked?: (badges: UnlockedBadge[]) => void;
 };
 
 export type UsePomodoroReturn = {
@@ -73,6 +75,7 @@ export function usePomodoro(options: UsePomodoroOptions): UsePomodoroReturn {
     notify,
     notifyBrowser,
     onProfileRefresh,
+    onBadgesUnlocked,
   } = options;
   const durationFocus = durations?.focus;
   const durationShort = durations?.short;
@@ -88,6 +91,7 @@ export function usePomodoro(options: UsePomodoroOptions): UsePomodoroReturn {
     notify,
     notifyBrowser: resolvedNotifyBrowser,
     onProfileRefresh,
+    onBadgesUnlocked,
   });
 
   const [entry, setEntry] = useState<{ roomId: string; snapshot: PomodoroSnapshot }>(() => ({
@@ -108,6 +112,7 @@ export function usePomodoro(options: UsePomodoroOptions): UsePomodoroReturn {
       notify,
       notifyBrowser: resolvedNotifyBrowser,
       onProfileRefresh,
+      onBadgesUnlocked,
     };
     controllerRef.current?.updateOptions(optionsRef.current);
   }, [
@@ -120,6 +125,7 @@ export function usePomodoro(options: UsePomodoroOptions): UsePomodoroReturn {
     notify,
     resolvedNotifyBrowser,
     onProfileRefresh,
+    onBadgesUnlocked,
   ]);
 
   useEffect(() => {
@@ -133,6 +139,7 @@ export function usePomodoro(options: UsePomodoroOptions): UsePomodoroReturn {
       notify: current.notify,
       notifyBrowser: current.notifyBrowser,
       onProfileRefresh: current.onProfileRefresh,
+      onBadgesUnlocked: current.onBadgesUnlocked,
       api: studySessionApi,
     });
 
