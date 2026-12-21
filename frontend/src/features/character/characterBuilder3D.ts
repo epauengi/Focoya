@@ -7,7 +7,7 @@ import { BODY_TONE_PALETTES, OUTFIT_PALETTES, type CharacterAppearance, type Cha
 const models = new Map<string, Promise<GLTF>>();
 const outfits: Record<string, string> = {
   o0: "Rogue", o1: "Rogue_Hooded", o2: "Mage", o3: "Knight", o4: "Mage",
-  o5: "Rogue", o6: "Barbarian", o7: "Knight", o8: "Mage",
+  o5: "Rogue", o6: "Barbarian", o7: "Knight", o8: "Mage", o9: "Barbarian",
 };
 
 export function loadCharacter(appearance: CharacterAppearance) {
@@ -42,6 +42,12 @@ function wardrobeTexture(texture: THREE.Texture, appearance: CharacterAppearance
   if (appearance.outfitCode === "o4") swatch(1, 0, "#733855");
   if (appearance.outfitCode === "o5") swatch(1, 0, "#28314b");
   if (appearance.outfitCode === "o3") swatch(1, 0, "#663f2a");
+  if (appearance.outfitCode === "o9") {
+    swatch(1, 0, outfit.secondary);
+    swatch(6, 0, outfit.main);
+    swatch(7, 0, outfit.shoe);
+    swatch(7, 1, outfit.pants);
+  }
   swatch(0, 1, outfit.main);
   swatch(1, 1, outfit.secondary);
   if (outfits[appearance.outfitCode] === "Knight") swatch(2, 1, outfit.main);
@@ -61,7 +67,14 @@ function part(parent: THREE.Object3D, geometry: THREE.BufferGeometry, color: str
 
 function headwear(head: THREE.Group, code: string, mage: boolean) {
   const ball = (r: number) => new THREE.SphereGeometry(r, 24, 16);
-  if (code === "h1" || code === "h5") {
+  if (code === "h8") {
+    const { main, secondary } = OUTFIT_PALETTES.o9;
+    part(head, new THREE.CylinderGeometry(0.32, 0.62, 0.52, 24), main, 0.03, 0.44, 0).rotation.z = -0.12;
+    part(head, ball(0.32), main, 0.09, 0.68, 0).scale.set(1.13, 0.7, 1);
+    part(head, new THREE.ConeGeometry(0.27, 0.66, 24), main, 0.44, 0.65, 0).rotation.z = -1.94;
+    part(head, ball(0.17), secondary, 0.73, 0.49, 0);
+    part(head, new THREE.TorusGeometry(0.55, 0.115, 12, 36), secondary, 0, 0.19, 0).rotation.x = Math.PI / 2;
+  } else if (code === "h1" || code === "h5") {
     const color = code === "h1" ? "#293964" : "#975733";
     part(head, new THREE.SphereGeometry(0.64, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), color, 0, 0.18, 0).scale.y = 0.76;
     part(head, new THREE.TorusGeometry(0.56, 0.1, 12, 36), color, 0, 0.2, 0).rotation.x = Math.PI / 2;
@@ -100,7 +113,17 @@ function headwear(head: THREE.Group, code: string, mage: boolean) {
 }
 
 function accessories(root: THREE.Group, head: THREE.Group, code: string) {
-  if (code === "a1") {
+  if (code === "a7") {
+    const ivory = OUTFIT_PALETTES.o9.secondary;
+    const tuft = new THREE.SphereGeometry(0.21, 18, 12);
+    part(head, tuft, ivory, 0, -0.47, 0.46).scale.set(1.35, 1.43, 0.88);
+    for (const side of [-1, 1]) {
+      part(head, tuft, ivory, side * 0.24, -0.38, 0.4).scale.y = 1.15;
+      part(head, tuft, ivory, side * 0.4, -0.25, 0.29).scale.set(0.8, 1, 0.9);
+      part(head, tuft, "#ffffff", side * 0.14, -0.27, 0.57).scale.set(0.86, 0.43, 0.52);
+    }
+    part(head, tuft, "#f49b7a", 0, -0.17, 0.6).scale.setScalar(0.47);
+  } else if (code === "a1") {
     for (const side of [-1, 1]) part(head, new THREE.TorusGeometry(0.15, 0.018, 8, 24), "#ffcb64", side * 0.2, -0.09, 0.54);
     part(head, new THREE.BoxGeometry(0.11, 0.025, 0.025), "#ffcb64", 0, -0.08, 0.54);
   } else if (code === "a2") {
@@ -147,7 +170,14 @@ export function buildCharacterRig(appearance: CharacterAppearance, source: GLTF)
   root.add(head, chest);
   headwear(head, appearance.headgearCode, !!model.getObjectByName("Mage_Hat"));
   accessories(chest, head, appearance.accessoryCode);
-  if (appearance.outfitCode === "o3") {
+  if (appearance.outfitCode === "o9") {
+    const { main, secondary, shoe } = OUTFIT_PALETTES.o9;
+    part(chest, new THREE.CylinderGeometry(0.42, 0.5, 0.78, 24), main, 0, -0.06, 0);
+    part(chest, new THREE.TorusGeometry(0.46, 0.065, 10, 32), secondary, 0, -0.44, 0).rotation.x = Math.PI / 2;
+    part(chest, new THREE.CylinderGeometry(0.495, 0.51, 0.15, 24), shoe, 0, -0.23, 0);
+    part(chest, new THREE.BoxGeometry(0.24, 0.19, 0.06), "#ffc543", 0, -0.23, 0.51);
+    part(chest, new THREE.BoxGeometry(0.14, 0.09, 0.04), shoe, 0, -0.23, 0.54);
+  } else if (appearance.outfitCode === "o3") {
     part(chest, new THREE.BoxGeometry(0.56, 0.75, 0.08), "#77412c", 0, -0.12, 0.41);
     part(chest, new THREE.BoxGeometry(0.38, 0.2, 0.04), "#b47749", 0, -0.25, 0.46);
   } else if (appearance.outfitCode === "o7") {
