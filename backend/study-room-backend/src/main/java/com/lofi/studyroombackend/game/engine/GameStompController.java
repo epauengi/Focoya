@@ -32,6 +32,7 @@ public class GameStompController {
     public record ActionPayload(String actionType, JsonNode payload, String clientActionId) {}
     public record BotAddPayload(String slot, String difficulty) {}
     public record BotRemovePayload(String slot) {}
+    public record EmotePayload(String emoteCode) {}
 
     @MessageMapping("/games/{roomId}/join")
     public void join(@DestinationVariable String roomId,
@@ -156,6 +157,18 @@ public class GameStompController {
         if (sessionId == null || userId == null || parsedRoomId == null) return;
         byte[] payload = message == null ? null : message.getPayload();
         sessionService.sendChat(sessionId, userId, parsedRoomId, payload);
+    }
+
+    @MessageMapping("/games/{roomId}/emote")
+    public void emote(@DestinationVariable String roomId,
+                      @Payload(required = false) EmotePayload payload,
+                      Principal principal,
+                      SimpMessageHeaderAccessor headers) {
+        String sessionId = session(headers);
+        UUID userId = user(principal);
+        UUID parsedRoomId = parseUuid(roomId);
+        if (sessionId == null || userId == null || parsedRoomId == null) return;
+        sessionService.sendEmote(sessionId, userId, parsedRoomId, payload == null ? null : payload.emoteCode());
     }
 
     @MessageExceptionHandler(Exception.class)

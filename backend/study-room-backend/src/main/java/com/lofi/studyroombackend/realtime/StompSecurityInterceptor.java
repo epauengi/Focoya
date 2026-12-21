@@ -40,7 +40,7 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Pattern GAME_JOIN_DESTINATION = Pattern.compile(
             "^/app/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/join$");
     private static final Pattern GAME_ACTION_DESTINATION = Pattern.compile(
-            "^/app/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(leave|seat|ready|move|action|resign|rematch|chat)$");
+            "^/app/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(leave|seat|ready|move|action|resign|rematch|chat|emote|bot/add|bot/remove)$");
     private static final Pattern GAME_TOPIC = Pattern.compile(
             "^/topic/games/(?:caro/)?([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(state|chat)$");
 

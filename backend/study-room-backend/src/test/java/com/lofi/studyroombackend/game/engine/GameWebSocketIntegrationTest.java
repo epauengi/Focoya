@@ -251,6 +251,57 @@ class GameWebSocketIntegrationTest {
         }
     }
 
+    @Test
+    void joinedHostCanAddUpdateAndRemoveBotOverStompWhileIntruderIsBlocked() throws Exception {
+        UserEntity host = user("Host");
+        UserEntity intruder = user("Intruder");
+
+        CreateGameRoomRequest req = new CreateGameRoomRequest();
+        req.setGameType("gomoku");
+        req.setName("Bot STOMP Test");
+        req.setVisibility("PUBLIC");
+        GameRoomSummaryResponse created = sessionService.createRoom(req, host.getId());
+        UUID roomId = created.id();
+
+        try {
+            ConnectedSocket hostSock = connect(host);
+            ConnectedSocket intruderSock = connect(intruder);
+
+            hostSock.session().send("/app/games/" + roomId + "/join", Map.of());
+            awaitType(hostSock.userGame(), "GAME_STATE");
+            awaitType(hostSock.userGame(), "GAME_CHAT_HISTORY");
+            hostSock.session().subscribe(stateTopic(roomId), hostSock.topicState());
+
+            // Unjoined intruder attempting bot/add must be blocked (room remains without bot)
+            intruderSock.session().send("/app/games/" + roomId + "/bot/add",
+                    Map.of("slot", "P2", "difficulty", "HARD"));
+
+            // Joined host adds bot over STOMP
+            hostSock.session().send("/app/games/" + roomId + "/bot/add",
+                    Map.of("slot", "P2", "difficulty", "MEDIUM"));
+            JsonNode botAdded = awaitStateMatching(hostSock.topicState(),
+                    n -> n.path("seats").path("P2").path("bot").asBoolean());
+            assertThat(botAdded.path("seats").path("P2").path("botDifficulty").asText()).isEqualTo("MEDIUM");
+
+            // Host updates bot difficulty over STOMP
+            hostSock.session().send("/app/games/" + roomId + "/bot/add",
+                    Map.of("slot", "P2", "difficulty", "HARD"));
+            JsonNode botUpdated = awaitStateMatching(hostSock.topicState(),
+                    n -> "HARD".equals(n.path("seats").path("P2").path("botDifficulty").asText()));
+            assertThat(botUpdated.path("seats").path("P2").path("bot").asBoolean()).isTrue();
+
+            // Host removes bot over STOMP
+            hostSock.session().send("/app/games/" + roomId + "/bot/remove",
+                    Map.of("slot", "P2"));
+            JsonNode botRemoved = awaitStateMatching(hostSock.topicState(),
+                    n -> n.path("seats").path("P2").isNull());
+            assertThat(botRemoved.path("seats").path("P2").isNull()).isTrue();
+        } finally {
+            GameRoomRegistry.GameRoom room = gameRoomRegistry.getRoom(roomId);
+            if (room != null) gameRoomRegistry.closeRoom(room);
+        }
+    }
+
     private ConnectedSocket connect(UserEntity user) throws Exception {
         StompHeaders connectHeaders = new StompHeaders();
         connectHeaders.add(HttpHeaders.AUTHORIZATION, "Bearer " + tokenProvider.generateAccessToken(user));
