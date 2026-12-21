@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { RotateCcw, RotateCw } from "lucide-react";
 import {
   applyCharacterPose,
   buildCharacterRig,
@@ -84,8 +85,8 @@ export function CharacterStage3D({
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
-    camera.position.set(0, 0.45, 5.75);
-    camera.lookAt(0, 0.25, 0);
+    camera.position.set(0, 0.62, 6.75);
+    camera.lookAt(0, 0.42, 0);
 
     const hemi = new THREE.HemisphereLight("#eef4ff", "#172033", 1.2);
     scene.add(hemi);
@@ -172,7 +173,7 @@ export function CharacterStage3D({
       const dx = e.clientX - dragRef.current.lastX;
       dragRef.current.lastX = e.clientX;
       dragRef.current.targetYaw += dx * 0.011;
-      dragRef.current.velocity = dx * 0.0025;
+      dragRef.current.velocity = reducedMotion ? 0 : dx * 0.0025;
       if (reducedMotion) {
         dragRef.current.yaw = dragRef.current.targetYaw;
         renderFrame(performance.now());
@@ -244,14 +245,7 @@ export function CharacterStage3D({
     scene.add(nextRig.root);
     rigRef.current = nextRig;
     renderOnceRef.current?.();
-  }, [
-    appearance.bodyToneCode,
-    appearance.headgearCode,
-    appearance.outfitCode,
-    appearance.accessoryCode,
-    appearance.auraCode,
-    silhouette,
-  ]);
+  }, [appearance, silhouette]);
 
   if (webglFailed) {
     const svg = renderCharacterSvgFallback(appearance, "full");
@@ -269,12 +263,22 @@ export function CharacterStage3D({
     );
   }
 
+  function rotate(direction: number) {
+    const drag = dragRef.current;
+    drag.velocity = 0;
+    drag.targetYaw += direction * Math.PI / 6;
+    drag.yaw = drag.targetYaw;
+    renderOnceRef.current?.();
+  }
+
   return (
-    <div
-      ref={containerRef}
-      className={className}
-      role="img"
-      aria-label="Sân khấu nhân vật 3D — kéo ngang để xoay nhân vật, nhấp đúp để căn giữa"
-    />
+    <div ref={containerRef} className={className} role="group" aria-label="Sân khấu nhân vật 3D">
+      <button type="button" className="char-rotate" aria-label="Xoay trái" onClick={() => rotate(-1)}>
+        <RotateCcw size={18} />
+      </button>
+      <button type="button" className="char-rotate" aria-label="Xoay phải" onClick={() => rotate(1)}>
+        <RotateCw size={18} />
+      </button>
+    </div>
   );
 }
