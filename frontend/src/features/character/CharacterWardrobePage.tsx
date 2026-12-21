@@ -142,6 +142,7 @@ function CharacterWardrobeStudio({
   const [actionError, setActionError] = useState("");
 
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const stageRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -223,6 +224,10 @@ function CharacterWardrobeStudio({
     setActionError("");
     setSelectedItemCode(item.code);
     setPreview((prev) => applyItemToAppearance(prev, item));
+    const stage = stageRef.current;
+    if (stage && stage.getBoundingClientRect().bottom < window.innerHeight / 2) {
+      stage.scrollIntoView({ block: "center" });
+    }
   }
 
   function handleResetPreview() {
@@ -355,7 +360,7 @@ function CharacterWardrobeStudio({
   return (
     <div
       className="char-shell"
-      style={{ backgroundImage: `url('${activeScene.key}')` }}
+      style={{ "--character-scene": `url('${activeScene.key}')` } as React.CSSProperties}
     >
       <div className="char-shell__scrim" aria-hidden="true" />
       <main id="room-main" className="char-container" tabIndex={-1}>
@@ -365,19 +370,14 @@ function CharacterWardrobeStudio({
             <p>Phối trang phục 3D cho phiên học và đồng bộ ngay trong phòng.</p>
           </div>
           <div className="char-topbar__right">
-            <div className="char-scene-strip" role="group" aria-label="Nền sân khấu nhân vật">
-              {STAGE_SCENES.map((scene) => (
-                <button
-                  key={scene.key}
-                  type="button"
-                  className="char-scene-chip"
-                  aria-pressed={sceneKey === scene.key}
-                  onClick={() => setSceneKey(scene.key)}
-                >
-                  {scene.name}
-                </button>
-              ))}
-            </div>
+            <label className="char-scene-strip">
+              Nền
+              <select value={sceneKey} onChange={(event) => setSceneKey(event.target.value)}>
+                {STAGE_SCENES.map((scene) => (
+                  <option key={scene.key} value={scene.key}>{scene.name}</option>
+                ))}
+              </select>
+            </label>
             <div className="char-coin-pill" aria-label={`Bạn đang có ${formatCoins(hub.focusCoins)} Xu Tập Trung`}>
               <Coins size={16} aria-hidden="true" />
               <span>{formatCoins(hub.focusCoins)} xu</span>
@@ -401,7 +401,7 @@ function CharacterWardrobeStudio({
                   />
                 </div>
                 <div className="char-banner__copy">
-                  <h2>Đêm Tập Trung</h2>
+                  <h2>{featuredBannerItem?.name ?? "Đêm Tập Trung"}</h2>
                   <p>
                     {featuredBannerItem
                       ? featuredBannerItem.description ?? "Trang phục huyền thoại dành cho những phiên học sâu."
@@ -481,7 +481,10 @@ function CharacterWardrobeStudio({
               </div>
             </div>
 
-            <div className="char-grid" role="list" aria-label="Danh sách vật phẩm">
+            <div className="char-grid" role="group" aria-label="Danh sách vật phẩm">
+              {visibleItems.length === 0 && (
+                <p className="char-status-note">Chưa có vật phẩm trong mục này.</p>
+              )}
               {visibleItems.map((item) => {
                 const isActive = isItemActiveInAppearance(preview, item);
                 const isEquipped = isItemActiveInAppearance(savedAppearance, item);
@@ -493,7 +496,7 @@ function CharacterWardrobeStudio({
                   <button
                     key={item.code}
                     type="button"
-                    role="listitem"
+                    aria-pressed={isActive}
                     className="char-item-card"
                     data-selected={isActive}
                     onClick={() => handleSelectItem(item)}
@@ -507,7 +510,7 @@ function CharacterWardrobeStudio({
                         variant="full"
                         pose={pose}
                         size={200}
-                        alt={item.name}
+                        alt=""
                       />
                     </span>
                     <span className="char-item-card__name">{item.name}</span>
@@ -533,7 +536,7 @@ function CharacterWardrobeStudio({
           </section>
 
           {/* RIGHT STAGE — Sticky 3D Character Preview */}
-          <aside className="char-stage-panel" aria-label="Sân khấu xem trước nhân vật 3D">
+          <aside ref={stageRef} className="char-stage-panel" aria-label="Sân khấu xem trước nhân vật 3D">
             <div className="char-stage-panel__head">
               <h2>Nhân vật của tôi</h2>
               <span>Kéo để xoay · Nhấp đúp căn giữa</span>

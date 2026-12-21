@@ -128,8 +128,8 @@ function renderSnapshotNow(
       camera.position.set(0, 0.62, 4.15);
       camera.lookAt(0, 0.45, 0);
     } else {
-      camera.position.set(0, 0.36, 5.55);
-      camera.lookAt(0, 0.22, 0);
+      camera.position.set(0, 0.57, 6);
+      camera.lookAt(0, 0.37, 0);
     }
 
     renderer.setClearColor(0x000000, 0);
