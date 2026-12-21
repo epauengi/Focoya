@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Check, Eye, EyeOff, Image as ImageIcon } from 'lucide-react';
 import { type Room, type RoomTheme } from './rooms';
 import { usePomodoro } from './usePomodoro';
+import { dashboardKeys } from '../dashboard/dashboardQueries';
 import { profileQuery } from '../profile/profileQueries';
 import { getSession } from '../../auth/session';
 import { useRoomPreferences } from './RoomsLayout';
@@ -69,7 +70,7 @@ export function FocusRoomPage() {
 }
 
 function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: ReactNode; seats: ReactNode }) {
-  const { wallpaper, setWallpaper, displayName, notifications, autoStart, durations, setTimerPending, openSettings, notify, celebrateFocus, registerBeforeSignOut } = useRoomPreferences();
+  const { wallpaper, setWallpaper, displayName, notifications, autoStart, durations, setTimerPending, openSettings, notify, celebrateFocus, announceBadges, registerBeforeSignOut } = useRoomPreferences();
   const [stageMood, setStageMood] = useState<'vivid' | 'calm'>('vivid');
   const [isZenHud, setIsZenHud] = useState(false);
   const [isScenePickerOpen, setIsScenePickerOpen] = useState(false);
@@ -80,8 +81,19 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
   const queryClient = useQueryClient();
   const onProfileRefresh = useCallback((userId: string) => {
     void queryClient.invalidateQueries({ queryKey: profileQuery(userId).queryKey, exact: true, refetchType: 'active' });
+    void queryClient.invalidateQueries({ queryKey: dashboardKeys.myBadges });
+    void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
   }, [queryClient]);
-  const timer = usePomodoro({ roomId: room.id, durations, autoStart, notifications, notify, onProfileRefresh, presenceReady: presenceReady });
+  const timer = usePomodoro({
+    roomId: room.id,
+    durations,
+    autoStart,
+    notifications,
+    notify,
+    onProfileRefresh,
+    onBadgesUnlocked: announceBadges,
+    presenceReady: presenceReady,
+  });
   const { mode: timerMode, remaining: timerRemaining, message: completionNotice } = timer.state;
   const isRunning = timer.state.phase === 'running';
   const lastCelebratedSessionId = useRef<string | null>(null);

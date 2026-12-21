@@ -1,0 +1,229 @@
+.badge-unlock-dialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: min(404px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  overflow: visible;
+  color: var(--rooms-ink, #151b29);
+  font-family: var(--font-manrope, "Manrope Variable", system-ui, sans-serif);
+}
+
+.badge-unlock-dialog::backdrop {
+  background: rgba(8, 11, 18, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.badge-unlock-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 36px 28px 28px;
+  border-radius: 20px;
+  border: 1px solid #dbe6fb;
+  background: #ffffff;
+  box-shadow: 0 24px 60px -12px rgba(15, 23, 42, 0.36);
+  animation: badge-unlock-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.badge-unlock-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.badge-unlock-close:hover {
+  background: #f1f5f9;
+  color: #151b29;
+}
+
+.badge-unlock-close:focus-visible,
+.badge-unlock-btn:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+
+.badge-unlock-emblem-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin-bottom: 14px;
+}
+
+.badge-unlock-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: #e0edfd;
+  color: var(--rooms-blue, #1d4ed8);
+  box-shadow: 0 10px 24px -8px rgba(29, 78, 216, 0.28);
+}
+
+.badge-unlock-dot {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.badge-unlock-dot--1 {
+  top: 6px;
+  left: 8px;
+  width: 6px;
+  height: 6px;
+  background: #60a5fa;
+}
+
+.badge-unlock-dot--2 {
+  top: 2px;
+  right: 14px;
+  width: 5px;
+  height: 5px;
+  background: #818cf8;
+}
+
+.badge-unlock-dot--3 {
+  bottom: 14px;
+  left: 4px;
+  width: 4px;
+  height: 4px;
+  background: #93c5fd;
+}
+
+.badge-unlock-dot--4 {
+  bottom: 10px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  background: #3b82f6;
+}
+
+.badge-unlock-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: var(--rooms-blue, #1d4ed8);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.badge-unlock-title {
+  margin: 14px 0 0;
+  font-size: 22px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--rooms-ink, #151b29);
+}
+
+.badge-unlock-desc {
+  margin: 8px 0 0;
+  max-width: 300px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rooms-muted, #4c566c);
+}
+
+.badge-unlock-progress {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-unlock-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 24px;
+}
+
+.badge-unlock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.badge-unlock-btn--primary {
+  border: 1px solid transparent;
+  background: var(--rooms-blue, #1d4ed8);
+  color: #ffffff;
+}
+
+.badge-unlock-btn--primary:hover {
+  background: #1e40af;
+}
+
+.badge-unlock-btn--secondary {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--rooms-ink, #151b29);
+}
+
+.badge-unlock-btn--secondary:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+@keyframes badge-unlock-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 440px) {
+  .badge-unlock-card {
+    padding: 32px 20px 22px;
+  }
+
+  .badge-unlock-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-unlock-card {
+    animation: none;
+  }
+
+  .badge-unlock-close,
+  .badge-unlock-btn {
+    transition: none;
+  }
+}

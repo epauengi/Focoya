@@ -57,7 +57,7 @@ public class GamificationProfileEntity {
     @Column(name = "daily_goal_minutes", nullable = false)
     private int dailyGoalMinutes = 60;
 
-    @Column(name = "focus_coins", nullable = false)
+    @Column(name = "focus_coins", nullable = false, columnDefinition = "integer not null default 0")
     private int focusCoins = 0;
 
     @UpdateTimestamp

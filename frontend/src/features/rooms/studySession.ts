@@ -8,6 +8,14 @@ import { isRoomId } from "./rooms";
 
 export type StudySessionStatus = "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
 
+export type UnlockedBadge = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  iconKey: string | null;
+};
+
 export type StudySession = {
   id: string;
   userId: string;
@@ -17,6 +25,7 @@ export type StudySession = {
   endedAt: string | null;
   durationMinutes: number | null;
   xpEarned: number;
+  newlyUnlockedBadges?: UnlockedBadge[];
 };
 
 export type StudyIdentity = {
@@ -84,6 +93,32 @@ export function isStudyIdentityCurrent(identity: StudyIdentity | null | undefine
   );
 }
 
+function parseUnlockedBadges(value: unknown): UnlockedBadge[] {
+  if (!Array.isArray(value)) return [];
+  const badges: UnlockedBadge[] = [];
+  for (const item of value) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
+    const raw = item as Record<string, unknown>;
+    if (
+      typeof raw.id === "string" &&
+      raw.id.trim().length > 0 &&
+      typeof raw.code === "string" &&
+      raw.code.trim().length > 0 &&
+      typeof raw.name === "string" &&
+      raw.name.trim().length > 0
+    ) {
+      badges.push({
+        id: raw.id,
+        code: raw.code,
+        name: raw.name,
+        description: typeof raw.description === "string" ? raw.description : null,
+        iconKey: typeof raw.iconKey === "string" ? raw.iconKey : null,
+      });
+    }
+  }
+  return badges;
+}
+
 function parseStudySession(value: unknown, httpStatus: number): StudySession {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new StudySessionError("Dữ liệu phiên học từ máy chủ không hợp lệ.", true, httpStatus);
@@ -102,6 +137,8 @@ function parseStudySession(value: unknown, httpStatus: number): StudySession {
     throw new StudySessionError("Dữ liệu phiên học từ máy chủ không hợp lệ.", true, httpStatus);
   }
 
+  const newlyUnlockedBadges = parseUnlockedBadges(raw.newlyUnlockedBadges);
+
   if (raw.status === "IN_PROGRESS") {
     if (raw.endedAt !== null || raw.durationMinutes !== null || raw.xpEarned !== 0) {
       throw new StudySessionError("Dữ liệu phiên học từ máy chủ không hợp lệ.", true, httpStatus);
@@ -115,6 +152,7 @@ function parseStudySession(value: unknown, httpStatus: number): StudySession {
       endedAt: null,
       durationMinutes: null,
       xpEarned: raw.xpEarned,
+      ...(newlyUnlockedBadges.length > 0 ? { newlyUnlockedBadges } : {}),
     };
   }
 
@@ -138,6 +176,7 @@ function parseStudySession(value: unknown, httpStatus: number): StudySession {
     endedAt: raw.endedAt,
     durationMinutes: raw.durationMinutes,
     xpEarned: raw.xpEarned,
+    ...(newlyUnlockedBadges.length > 0 ? { newlyUnlockedBadges } : {}),
   };
 }
 

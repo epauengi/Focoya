@@ -87,6 +87,7 @@ function createHarness(overrides = {}) {
   const inAppNotifications = [];
   const browserNotifications = [];
   const profileRefreshes = [];
+  const unlockedBadgeBatches = [];
 
   const api = {
     captureStudyIdentity(roomId) {
@@ -139,6 +140,7 @@ function createHarness(overrides = {}) {
     notify: (msg) => inAppNotifications.push(msg),
     notifyBrowser: (msg) => browserNotifications.push(msg),
     onProfileRefresh: (uid) => profileRefreshes.push(uid),
+    onBadgesUnlocked: (badges) => unlockedBadgeBatches.push(badges),
     api,
     clock: {
       nowMono: () => mono,
@@ -201,6 +203,7 @@ function createHarness(overrides = {}) {
     inAppNotifications,
     browserNotifications,
     profileRefreshes,
+    unlockedBadgeBatches,
     trackLock() {
       lockCount += 1;
       let released = false;
@@ -289,7 +292,7 @@ describe('pomodoro controller lifecycle', () => {
     h.controller.dispose();
   });
 
-  it('subtracts monotonic start API RTT instead of skewed server wallclock and refreshes profile on start', async () => {
+  it('counts down full focus duration after start RTT without using skewed server wallclock and refreshes profile on start', async () => {
     const h = createHarness({ durations: { focus: 5, short: 5, long: 15 } });
     const startGate = deferred();
 
@@ -331,10 +334,14 @@ describe('pomodoro controller lifecycle', () => {
     assert.equal(runningSnap.state.phase, 'running');
     assert.equal(runningSnap.intent, 'STUDYING');
     assert.equal(runningSnap.busy, false);
-    assert.equal(runningSnap.state.remaining, 299); // 300s - 1.5s = 298.5s -> ceil 299s
+    assert.equal(runningSnap.state.remaining, 300);
 
-    // Advance 298.5s more (not 300s!) to verify monotonic RTT deduction triggered completion.
+    // Must not finish early at 298.5s (would cause server to floor 4m59s down to 4m).
     await h.advance(298_500, 500);
+    assert.equal(h.finishCalls.length, 0);
+
+    // Completes after the full 300s countdown.
+    await h.advance(1_500, 500);
     assert.equal(h.finishCalls.length, 1);
     assert.equal(h.finishCalls[0].expectedSessionId, 'sess-rtt');
     assert.equal(h.controller.getSnapshot().state.phase, 'completed');
@@ -757,6 +764,36 @@ describe('pomodoro controller lifecycle', () => {
     h.controller.abandon();
     assert.equal(h.controller.getSnapshot().state.phase, 'idle');
     assert.equal(h.lockCount, 0);
+    h.controller.dispose();
+  });
+
+  it('notifies onBadgesUnlocked when finishStudySession returns newly unlocked badges', async () => {
+    const h = createHarness({ durations: { focus: 5, short: 5, long: 15 } });
+    h.setFinishHandler(async (identity, expectedId) => ({
+      id: expectedId,
+      userId: identity.userId,
+      roomId: identity.roomId,
+      status: 'COMPLETED',
+      startedAt: '',
+      endedAt: '',
+      durationMinutes: 5,
+      xpEarned: 5,
+      newlyUnlockedBadges: [
+        {
+          id: 'badge-1',
+          code: 'FIRST_STEP',
+          name: 'First Step',
+          description: 'Hoàn thành phiên học đầu tiên',
+          iconKey: 'sprout',
+        },
+      ],
+    }));
+
+    assert.equal(await h.controller.start(), true);
+    await h.advance(300_000);
+
+    assert.equal(h.unlockedBadgeBatches.length, 1);
+    assert.equal(h.unlockedBadgeBatches[0][0].code, 'FIRST_STEP');
     h.controller.dispose();
   });
 });
