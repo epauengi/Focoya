@@ -449,6 +449,16 @@
   color: #be123c;
 }
 
+.games-mark--P3 {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.games-mark--P4 {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
 .games-vs {
   font-size: 12px;
   font-weight: 700;
@@ -1001,6 +1011,8 @@
 
 .caro-score-label--X { color: #60a5fa; }
 .caro-score-label--O { color: #fb7185; }
+.caro-score-label--P3 { color: #34d399; }
+.caro-score-label--P4 { color: #a78bfa; }
 
 .caro-seats-list {
   display: flex;
@@ -1035,6 +1047,18 @@
   box-shadow: 0 0 20px rgba(244, 63, 94, 0.14);
 }
 
+.caro-seat-card[data-slot="P3"].is-turn {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.14);
+}
+
+.caro-seat-card[data-slot="P4"].is-turn {
+  background: rgba(124, 58, 237, 0.14);
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 0 20px rgba(124, 58, 237, 0.14);
+}
+
 .caro-seat-card.is-low-time {
   border-color: rgba(244, 63, 94, 0.85) !important;
   box-shadow: 0 0 22px rgba(244, 63, 94, 0.25) !important;
@@ -1066,6 +1090,164 @@
 .caro-seat-mark--O {
   background: rgba(217, 56, 72, 0.28);
   color: #fda4af;
+}
+
+.caro-seat-mark--P3 {
+  background: rgba(5, 150, 105, 0.28);
+  color: #6ee7b7;
+}
+
+.caro-seat-mark--P4 {
+  background: rgba(124, 58, 237, 0.28);
+  color: #c4b5fd;
+}
+
+/* Bot Controls & Badges */
+.games-bot-quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #f1f5ff;
+  border: 1px solid #d5e1fa;
+}
+
+.games-bot-diff-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rooms-ink);
+}
+
+.games-bot-diff-pill {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+}
+
+.games-bot-play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 11px;
+  border: 1px solid #1e3a8a;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
+
+.games-bot-play-btn:hover:not(:disabled) {
+  background: #0f172a;
+}
+
+.games-bot-play-btn:focus-visible {
+  outline: 3px solid var(--rooms-blue);
+  outline-offset: 2px;
+}
+
+.games-bot-play-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.games-chip-bot {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.caro-bot-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  margin-left: 5px;
+}
+
+.caro-seat-empty-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.caro-mini-btn--bot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #bae6fd;
+}
+
+.caro-mini-btn--bot:hover {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+.caro-bot-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.caro-bot-diff-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.caro-bot-diff-btn.is-active {
+  background: rgba(56, 189, 248, 0.26);
+  border-color: rgba(125, 211, 252, 0.65);
+  color: #e0f2fe;
+}
+
+.caro-bot-remove-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(220, 38, 38, 0.18);
+  color: #fecaca;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .caro-seat-avatar {

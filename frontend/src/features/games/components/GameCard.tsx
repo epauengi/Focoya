@@ -39,7 +39,11 @@ export function GameCard({
           </span>
           <span>
             {game.mode === 'SIMULTANEOUS' ? <Zap size={13} aria-hidden="true" /> : <Users size={13} aria-hidden="true" />}
-            {game.mode === 'SIMULTANEOUS' ? 'Đồng thời' : 'Theo lượt 1v1'}
+            {game.mode === 'SIMULTANEOUS'
+              ? 'Đồng thời'
+              : (game.maxPlayers ?? 2) > 2
+                ? `${game.minPlayers ?? 2}–${game.maxPlayers} người chơi`
+                : 'Theo lượt 1v1'}
           </span>
           <span>
             <Clock size={13} aria-hidden="true" />

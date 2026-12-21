@@ -1,7 +1,7 @@
 import { motion } from 'motion/react';
 import { Eye, Flag, LogOut, RotateCcw, Scale, Trophy } from 'lucide-react';
 import { WIN_REASON_LABELS, type GameMeta } from '../engine/gameCatalog';
-import type { GameStateEvent, PlayerSlot } from '../engine/gameTypes';
+import { slotsForMaxPlayers, type GameStateEvent, type PlayerSlot } from '../engine/gameTypes';
 
 export function GameResultModal({
   gameState,
@@ -18,9 +18,21 @@ export function GameResultModal({
   onDismiss: () => void;
   onLeave: () => void;
 }) {
-  const mySeat = mySlot === 'P1' ? gameState.player1 : mySlot === 'P2' ? gameState.player2 : null;
-  const rematchCount = (gameState.player1?.rematchRequested ? 1 : 0) + (gameState.player2?.rematchRequested ? 1 : 0);
+  const roomSlots = slotsForMaxPlayers(gameState.maxPlayers);
+  const occupiedSlots = roomSlots.filter((s) => Boolean(gameState.seats[s]));
+  const isMulti = gameState.maxPlayers > 2;
+  const mySeat = mySlot ? gameState.seats[mySlot] : null;
+  const rematchCount = occupiedSlots.filter((s) => gameState.seats[s]?.rematchRequested).length;
+  const rematchNeeded = Math.max(2, occupiedSlots.length);
   const reasonLabel = gameState.winReason ? WIN_REASON_LABELS[gameState.winReason] : '';
+
+  const slotLabel = (slot: PlayerSlot) => {
+    const seat = gameState.seats[slot];
+    if (seat) return seat.displayName;
+    if (slot === 'P1') return meta.p1Label;
+    if (slot === 'P2') return meta.p2Label;
+    return `Người chơi ${slot.slice(1)}`;
+  };
 
   let tone: 'win' | 'loss' | 'draw' = 'draw';
   let headline = 'Ván đấu hòa!';
@@ -36,10 +48,7 @@ export function GameResultModal({
       }
     } else {
       tone = 'win';
-      const winnerName = gameState.winner === 'P1'
-        ? gameState.player1?.displayName ?? meta.p1Label
-        : gameState.player2?.displayName ?? meta.p2Label;
-      headline = `${winnerName} chiến thắng!`;
+      headline = `${slotLabel(gameState.winner)} chiến thắng!`;
     }
   }
 
@@ -63,19 +72,33 @@ export function GameResultModal({
         <h2 id="game-result-title">{headline}</h2>
         <p className="game-result-reason">{reasonLabel}</p>
 
-        <div className="game-result-scores">
-          <div className={gameState.winner === 'P1' ? 'is-winner' : ''}>
-            <span>{gameState.player1?.displayName ?? meta.p1Label}</span>
-            <strong>{gameState.scoreP1}</strong>
-          </div>
-          <div>
-            <span>Hòa</span>
-            <strong>{gameState.draws}</strong>
-          </div>
-          <div className={gameState.winner === 'P2' ? 'is-winner' : ''}>
-            <span>{gameState.player2?.displayName ?? meta.p2Label}</span>
-            <strong>{gameState.scoreP2}</strong>
-          </div>
+        <div
+          className="game-result-scores"
+          style={isMulti ? { gridTemplateColumns: `repeat(${Math.max(2, occupiedSlots.length)}, minmax(0, 1fr))` } : undefined}
+        >
+          {isMulti ? (
+            occupiedSlots.map((slot) => (
+              <div key={slot} className={gameState.winner === slot ? 'is-winner' : ''}>
+                <span>{slotLabel(slot)}</span>
+                <strong>{gameState.scores[slot] ?? 0}</strong>
+              </div>
+            ))
+          ) : (
+            <>
+              <div className={gameState.winner === 'P1' ? 'is-winner' : ''}>
+                <span>{gameState.player1?.displayName ?? meta.p1Label}</span>
+                <strong>{gameState.scoreP1}</strong>
+              </div>
+              <div>
+                <span>Hòa</span>
+                <strong>{gameState.draws}</strong>
+              </div>
+              <div className={gameState.winner === 'P2' ? 'is-winner' : ''}>
+                <span>{gameState.player2?.displayName ?? meta.p2Label}</span>
+                <strong>{gameState.scoreP2}</strong>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="game-result-actions">
@@ -87,7 +110,7 @@ export function GameResultModal({
             >
               <RotateCcw size={16} aria-hidden="true" />
               <span>
-                {mySeat.rematchRequested ? `Đã mời chơi lại (${rematchCount}/2)` : 'Chơi lại'}
+                {mySeat.rematchRequested ? `Đã mời chơi lại (${rematchCount}/${rematchNeeded})` : 'Chơi lại'}
               </span>
             </button>
           )}

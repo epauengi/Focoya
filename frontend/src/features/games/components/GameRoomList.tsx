@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { ProfileAvatar } from '../../profile/ProfileAvatar';
 import { STATIC_GAME_CATALOG } from '../engine/gameCatalog';
 import { gameApiErrorMessage } from '../engine/gameApi';
-import type { GameRoomStatus, GameRoomSummary, GameSeatInfo } from '../engine/gameTypes';
+import { slotsForMaxPlayers, type GameRoomStatus, type GameRoomSummary, type GameSeatInfo } from '../engine/gameTypes';
 
 type StatusFilter = 'ALL' | 'WAITING' | 'PLAYING';
 
@@ -39,7 +39,7 @@ export function GameRoomList({
 
   const filteredRooms = rooms.filter((room) => (filter === 'ALL' ? true : room.status === filter));
 
-  function renderSeatChip(seat: GameSeatInfo | null, badge: string, slotClass: 'X' | 'O') {
+  function renderSeatChip(seat: GameSeatInfo | null, badge: string, slotClass: 'X' | 'O' | 'P3' | 'P4') {
     if (!seat) {
       return (
         <span className="games-seat-chip games-seat-chip--empty">
@@ -53,6 +53,7 @@ export function GameRoomList({
         <b className={`games-mark games-mark--${slotClass}`}>{badge}</b>
         <ProfileAvatar className="games-chip-avatar" avatarKey={seat.avatarKey} displayName={seat.displayName} />
         <span className="games-chip-name">{seat.displayName}</span>
+        {seat.bot && <em className="games-chip-bot">BOT</em>}
       </span>
     );
   }
@@ -123,7 +124,10 @@ export function GameRoomList({
         <ul className="games-table-list">
           {filteredRooms.map((room) => {
             const meta = STATIC_GAME_CATALOG[room.gameType];
-            const hasOpenSeat = room.status === 'WAITING' && (!room.player1 || !room.player2);
+            const roomSlots = slotsForMaxPlayers(room.maxPlayers);
+            const occupiedCount = roomSlots.filter((s) => Boolean(room.seats[s])).length;
+            const hasOpenSeat = room.status === 'WAITING' && occupiedCount < roomSlots.length;
+            const isMulti = room.maxPlayers > 2;
             return (
               <li key={room.id} className="games-table-row">
                 <div className="games-table-main">
@@ -139,7 +143,7 @@ export function GameRoomList({
                   <p className="games-table-meta">
                     <span className="games-table-meta-item">
                       {room.mode === 'SIMULTANEOUS' ? <Zap size={13} aria-hidden="true" /> : <Users size={13} aria-hidden="true" />}
-                      {room.mode === 'SIMULTANEOUS' ? 'Đồng thời' : 'Theo lượt'}
+                      {isMulti ? `${occupiedCount}/${room.maxPlayers} người` : (room.mode === 'SIMULTANEOUS' ? 'Đồng thời' : 'Theo lượt')}
                     </span>
                     <span className="games-table-meta-item">
                       <Clock size={13} aria-hidden="true" />
@@ -155,9 +159,22 @@ export function GameRoomList({
                 </div>
 
                 <div className="games-table-players">
-                  {renderSeatChip(room.player1, meta.p1Badge, 'X')}
-                  <span className="games-vs" aria-hidden="true">vs</span>
-                  {renderSeatChip(room.player2, meta.p2Badge, 'O')}
+                  {isMulti ? (
+                    roomSlots.map((slot) => {
+                      const cls = slot === 'P1' ? 'X' : slot === 'P2' ? 'O' : slot;
+                      return (
+                        <span key={slot}>
+                          {renderSeatChip(room.seats[slot], slot, cls)}
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <>
+                      {renderSeatChip(room.player1, meta.p1Badge, 'X')}
+                      <span className="games-vs" aria-hidden="true">vs</span>
+                      {renderSeatChip(room.player2, meta.p2Badge, 'O')}
+                    </>
+                  )}
                   {room.spectatorCount > 0 && (
                     <span className="games-spec-badge" title="Số khán giả đang xem">
                       <Eye size={14} aria-hidden="true" />
