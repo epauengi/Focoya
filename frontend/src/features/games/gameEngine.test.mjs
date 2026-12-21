@@ -201,8 +201,8 @@ function waitFor(predicate, message, timeoutMs = 800) {
 }
 
 describe("shared gameTypes & catalog", () => {
-  it("contains all 16 games and resolves caro alias to gomoku", () => {
-    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 16);
+  it("contains all 18 games and resolves caro alias to gomoku", () => {
+    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 18);
     assert.equal(gameCatalog.resolveGameSlug("caro"), "gomoku");
     assert.equal(gameCatalog.resolveGameSlug("connect-four"), "connect-four");
     assert.equal(gameCatalog.resolveGameSlug("mancala"), "mancala");
@@ -211,7 +211,34 @@ describe("shared gameTypes & catalog", () => {
     assert.equal(gameCatalog.resolveGameSlug("hex"), "hex");
     assert.equal(gameCatalog.resolveGameSlug("word-duel"), "word-duel");
     assert.equal(gameCatalog.resolveGameSlug("monopoly"), "monopoly");
+    assert.equal(gameCatalog.resolveGameSlug("ludo"), "ludo");
+    assert.equal(gameCatalog.resolveGameSlug("werewolf"), "werewolf");
     assert.equal(gameCatalog.resolveGameSlug("unknown"), null);
+  });
+
+  it("supports P1..P6 slots and GAME_EMOTE parsing", () => {
+    assert.deepEqual(gameTypes.slotsForMaxPlayers(6), ["P1", "P2", "P3", "P4", "P5", "P6"]);
+    const emote = gameTypes.parseGameServerEvent(JSON.stringify({
+      type: "GAME_EMOTE",
+      roomId: ROOM_ID,
+      senderId: HOST_ID,
+      senderSlot: "P5",
+      displayName: "Minh",
+      emoteCode: "FIRE",
+      sentAt: "2026-12-21T08:00:00Z",
+    }));
+    assert.equal(emote.type, "GAME_EMOTE");
+    assert.equal(emote.senderSlot, "P5");
+    assert.equal(emote.emoteCode, "FIRE");
+    assert.throws(() => gameTypes.parseGameServerEvent(JSON.stringify({
+      type: "GAME_EMOTE",
+      roomId: ROOM_ID,
+      senderId: HOST_ID,
+      senderSlot: "P1",
+      displayName: "Minh",
+      emoteCode: "INVALID",
+      sentAt: "2026-12-21T08:00:00Z",
+    })));
   });
 
   it("parses GAME_STATE and GAME_CATALOG entries and rejects invalid payloads", () => {

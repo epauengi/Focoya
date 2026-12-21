@@ -1,0 +1,247 @@
+.ludo-arena {
+  position: relative;
+  width: 100%;
+  min-height: 540px;
+  height: clamp(500px, 68vh, 720px);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0f1628;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.55);
+}
+
+.ludo-canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+
+.ludo-canvas:active {
+  cursor: grabbing;
+}
+
+.ludo-fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+}
+
+.ludo-hud-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ludo-turn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ludo-turn-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--team-color, #64748b);
+  box-shadow: 0 0 10px var(--team-color, #64748b);
+}
+
+.ludo-hud-tools {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.ludo-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.ludo-tool-btn:hover,
+.ludo-tool-btn.is-active {
+  background: rgba(30, 41, 59, 0.96);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.ludo-emote-toast {
+  position: absolute;
+  top: 60px;
+  left: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ludo-emote-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.ludo-log-panel {
+  position: absolute;
+  top: 58px;
+  right: 14px;
+  width: min(280px, calc(100% - 28px));
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.9);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  z-index: 5;
+  color: #e2e8f0;
+}
+
+.ludo-log-panel h3 {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fbbf24;
+}
+
+.ludo-log-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 0.8rem;
+  line-height: 1.38;
+}
+
+.ludo-hud-bottom {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ludo-latest-log {
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ludo-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+.ludo-roll-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-radius: 14px;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #0f172a;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(217, 119, 6, 0.35);
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.ludo-roll-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.ludo-pawn-picks {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.ludo-pawn-btn {
+  display: grid;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+  font-size: 0.78rem;
+  cursor: not-allowed;
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease;
+}
+
+.ludo-pawn-btn strong {
+  font-size: 0.84rem;
+}
+
+.ludo-pawn-btn.is-movable {
+  color: #fef3c7;
+  border-color: rgba(251, 191, 36, 0.85);
+  background: rgba(120, 53, 15, 0.72);
+  cursor: pointer;
+}
+
+.ludo-pawn-btn.is-movable:hover {
+  transform: translateY(-2px);
+  background: rgba(180, 83, 9, 0.85);
+}
+
+.ludo-waiting-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  font-weight: 600;
+}

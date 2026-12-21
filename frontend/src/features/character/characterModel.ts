@@ -1,5 +1,9 @@
 export type CharacterPose = "IDLE" | "STUDYING" | "BREAK";
 
+export type CharacterMode = "CUSTOM" | "PRESET";
+
+export type CharacterGender = "MALE" | "FEMALE";
+
 export type CharacterItemCategory =
   | "SKIN"
   | "HEADGEAR"
@@ -11,6 +15,9 @@ export type CharacterItemCategory =
 export type ItemRarity = "COMMON" | "RARE" | "LEGENDARY";
 
 export type CharacterAppearance = {
+  mode: CharacterMode;
+  activePresetCode: string | null;
+  baseGender: CharacterGender;
   bodyToneCode: string;
   headgearCode: string;
   outfitCode: string;
@@ -41,6 +48,7 @@ export type CharacterItem = {
 export type CharacterPreset = {
   id: string;
   name: string;
+  baseGender: CharacterGender;
   bodyToneCode: string;
   headgearCode: string;
   outfitCode: string;
@@ -90,9 +98,237 @@ export type ClaimQuestResult = {
   focusCoins: number;
 };
 
+export type PresetCharacterSpec = {
+  code: string;
+  shortCode: string;
+  name: string;
+  modelUrl: string;
+  accentColor: string;
+  fallbackMain: string;
+  fallbackSub: string;
+  targetHeight: number;
+  yawOffset: number;
+  headFocusRatio: number;
+  bustFocusRatio: number;
+  poseClips: {
+    IDLE: string[];
+    STUDYING: string[];
+    BREAK: string[];
+    CHEER: string[];
+  };
+  tintOverrides?: Record<string, string>;
+};
+
+export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
+  {
+    code: "skin_student",
+    shortCode: "s0",
+    name: "Học Sinh Focoya",
+    modelUrl: "/characters/presets/student.glb",
+    accentColor: "#60a5fa",
+    fallbackMain: "#2563eb",
+    fallbackSub: "#dbeafe",
+    targetHeight: 1.72,
+    yawOffset: 0,
+    headFocusRatio: 0.84,
+    bustFocusRatio: 0.68,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+  {
+    code: "skin_doraemon",
+    shortCode: "s8",
+    name: "Doraemon",
+    modelUrl: "/characters/presets/doraemon.glb",
+    accentColor: "#38bdf8",
+    fallbackMain: "#0284c7",
+    fallbackSub: "#f8fafc",
+    targetHeight: 1.48,
+    yawOffset: 0,
+    headFocusRatio: 0.72,
+    bustFocusRatio: 0.56,
+    poseClips: {
+      IDLE: ["idle"],
+      STUDYING: ["nod", "sit", "idle"],
+      BREAK: ["clap", "laugh", "dance", "idle"],
+      CHEER: ["cheer", "jump", "stand-cheerful", "idle"],
+    },
+  },
+  {
+    code: "skin_chiikawa",
+    shortCode: "s9",
+    name: "Chiikawa Usagi",
+    modelUrl: "/characters/presets/chiikawa_usagi.glb",
+    accentColor: "#fde047",
+    fallbackMain: "#fef3c7",
+    fallbackSub: "#f59e0b",
+    targetHeight: 1.42,
+    yawOffset: 0,
+    headFocusRatio: 0.68,
+    bustFocusRatio: 0.54,
+    poseClips: { IDLE: [], STUDYING: [], BREAK: [], CHEER: [] },
+  },
+  {
+    code: "skin_santa",
+    shortCode: "s7",
+    name: "Ông Già Noel",
+    modelUrl: "/characters/presets/santa.glb",
+    accentColor: "#f87171",
+    fallbackMain: "#dc2626",
+    fallbackSub: "#fef2f2",
+    targetHeight: 1.76,
+    yawOffset: 0,
+    headFocusRatio: 0.8,
+    bustFocusRatio: 0.64,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+  {
+    code: "skin_shizuka",
+    shortCode: "s10",
+    name: "Shizuka",
+    modelUrl: "/characters/presets/shizuka.glb",
+    accentColor: "#f472b6",
+    fallbackMain: "#ec4899",
+    fallbackSub: "#fdf2f8",
+    targetHeight: 1.58,
+    yawOffset: 0,
+    headFocusRatio: 0.8,
+    bustFocusRatio: 0.64,
+    poseClips: {
+      IDLE: ["idle"],
+      STUDYING: ["think", "sit", "idle"],
+      BREAK: ["clap", "stand-happy", "swing-dancing", "idle"],
+      CHEER: ["victory", "cheer", "jump", "idle"],
+    },
+  },
+  {
+    code: "skin_sakura",
+    shortCode: "s3",
+    name: "Chibi Maid Lam",
+    modelUrl: "/characters/presets/sakura.glb",
+    accentColor: "#60a5fa",
+    fallbackMain: "#3b82f6",
+    fallbackSub: "#eff6ff",
+    targetHeight: 1.62,
+    yawOffset: 0,
+    headFocusRatio: 0.78,
+    bustFocusRatio: 0.62,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+  {
+    code: "skin_witch",
+    shortCode: "s11",
+    name: "Phù Thủy Nhí",
+    modelUrl: "/characters/presets/witch.glb",
+    accentColor: "#a78bfa",
+    fallbackMain: "#5b21b6",
+    fallbackSub: "#ede9fe",
+    targetHeight: 1.66,
+    yawOffset: 0,
+    headFocusRatio: 0.78,
+    bustFocusRatio: 0.62,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+  {
+    code: "skin_cat",
+    shortCode: "s4",
+    name: "Mèo Đêm",
+    modelUrl: "/characters/presets/cat_kid.glb",
+    accentColor: "#94a3b8",
+    fallbackMain: "#334155",
+    fallbackSub: "#e2e8f0",
+    targetHeight: 1.58,
+    yawOffset: 0,
+    headFocusRatio: 0.78,
+    bustFocusRatio: 0.62,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+  {
+    code: "skin_astro",
+    shortCode: "s6",
+    name: "Phi Hành Gia",
+    modelUrl: "/characters/presets/astronaut.glb",
+    accentColor: "#fb923c",
+    fallbackMain: "#e2e8f0",
+    fallbackSub: "#f97316",
+    targetHeight: 1.72,
+    yawOffset: 0,
+    headFocusRatio: 0.82,
+    bustFocusRatio: 0.66,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+  {
+    code: "skin_librarian",
+    shortCode: "s1",
+    name: "Bạn Mọt Sách",
+    modelUrl: "/characters/presets/nobita.glb",
+    accentColor: "#facc15",
+    fallbackMain: "#eab308",
+    fallbackSub: "#1e3a8a",
+    targetHeight: 1.62,
+    yawOffset: 0,
+    headFocusRatio: 0.8,
+    bustFocusRatio: 0.64,
+    poseClips: {
+      IDLE: ["idle"],
+      STUDYING: ["think", "sit", "idle"],
+      BREAK: ["clap", "laugh", "swing-dancing", "idle"],
+      CHEER: ["cheer", "victory", "jump", "idle"],
+    },
+  },
+  {
+    code: "skin_barista",
+    shortCode: "s2",
+    name: "Barista Cà Phê",
+    modelUrl: "/characters/presets/barista.glb",
+    accentColor: "#d97706",
+    fallbackMain: "#92400e",
+    fallbackSub: "#fef3c7",
+    targetHeight: 1.72,
+    yawOffset: 0,
+    headFocusRatio: 0.83,
+    bustFocusRatio: 0.67,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+  {
+    code: "skin_bear",
+    shortCode: "s5",
+    name: "Yêu Tinh Rừng Xanh",
+    modelUrl: "/characters/presets/mushroom_druid.glb",
+    accentColor: "#4ade80",
+    fallbackMain: "#15803d",
+    fallbackSub: "#fef3c7",
+    targetHeight: 1.64,
+    yawOffset: 0,
+    headFocusRatio: 0.78,
+    bustFocusRatio: 0.62,
+    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+  },
+];
+
+export const PRESET_SPECS_BY_CODE: Record<string, PresetCharacterSpec> = Object.fromEntries(
+  PRESET_CHARACTER_LIST.map((spec) => [spec.code, spec]),
+);
+
+export const PRESET_SPECS_BY_SHORT: Record<string, PresetCharacterSpec> = Object.fromEntries(
+  PRESET_CHARACTER_LIST.map((spec) => [spec.shortCode, spec]),
+);
+
+export function getPresetSpec(codeOrShort: string | null | undefined): PresetCharacterSpec {
+  if (codeOrShort) {
+    if (PRESET_SPECS_BY_CODE[codeOrShort]) return PRESET_SPECS_BY_CODE[codeOrShort];
+    if (PRESET_SPECS_BY_SHORT[codeOrShort]) return PRESET_SPECS_BY_SHORT[codeOrShort];
+  }
+  return PRESET_CHARACTER_LIST[0];
+}
+
+export const DEFAULT_PRESET_CODE = "skin_student";
+
 export const DEFAULT_CHARACTER_APPEARANCE: CharacterAppearance = {
+  mode: "CUSTOM",
+  activePresetCode: DEFAULT_PRESET_CODE,
+  baseGender: "FEMALE",
   bodyToneCode: "p0",
-  headgearCode: "h1",
+  headgearCode: "h0",
   outfitCode: "o0",
   accessoryCode: "a0",
   auraCode: "u0",
@@ -109,24 +345,24 @@ export const STAGE_SCENES = [
 ] as const;
 
 export const BODY_TONE_PALETTES: Record<string, { skin: string; cheek: string; label: string }> = {
-  p0: { skin: "#f5f7fb", cheek: "#f6b2c2", label: "Sứ trắng" },
-  p1: { skin: "#f7e7d4", cheek: "#f2a79e", label: "Kem ấm" },
-  p2: { skin: "#dceafb", cheek: "#f2b6c6", label: "Pastel xanh" },
-  p3: { skin: "#fae1ea", cheek: "#eb8cae", label: "Mochi hồng" },
-  p4: { skin: "#d7dcf5", cheek: "#b99cf5", label: "Ánh sao đêm" },
+  p0: { skin: "#fae3d3", cheek: "#f4a8b8", label: "Trắng sứ" },
+  p1: { skin: "#f2d0b2", cheek: "#eb9a96", label: "Kem ấm" },
+  p2: { skin: "#dda87e", cheek: "#d98278", label: "Mật ong" },
+  p3: { skin: "#f9ccd8", cheek: "#ef8db0", label: "Hồng phấn" },
+  p4: { skin: "#b27c5b", cheek: "#c46e68", label: "Nâu ấm" },
 };
 
 export const OUTFIT_PALETTES: Record<string, { main: string; secondary: string; pants: string; shoe: string }> = {
-  o0: { main: "#2563eb", secondary: "#dbeafe", pants: "#334155", shoe: "#1e293b" },
-  o1: { main: "#475569", secondary: "#93c5fd", pants: "#1e293b", shoe: "#cbd5e1" },
-  o2: { main: "#784930", secondary: "#f8f4ed", pants: "#2b3040", shoe: "#4a2c1d" },
-  o3: { main: "#f2ece1", secondary: "#6b4423", pants: "#334155", shoe: "#5c381c" },
-  o4: { main: "#f5b8c8", secondary: "#fff5f7", pants: "#4a3d52", shoe: "#8b4b5c" },
-  o5: { main: "#52607d", secondary: "#cbd5e1", pants: "#44516b", shoe: "#f8fafc" },
-  o6: { main: "#96613d", secondary: "#f3e3cf", pants: "#573d2e", shoe: "#e5c9a8" },
-  o7: { main: "#e8eef7", secondary: "#f97316", pants: "#cbd5e1", shoe: "#f97316" },
-  o8: { main: "#2e2459", secondary: "#fbbf24", pants: "#1e163d", shoe: "#92400e" },
-  o9: { main: "#df2238", secondary: "#fff8ed", pants: "#941629", shoe: "#282232" },
+  o0: { main: "#2f67d6", secondary: "#dbeafe", pants: "#2b374d", shoe: "#1e293b" },
+  o1: { main: "#4a5c73", secondary: "#93c5fd", pants: "#1f2937", shoe: "#cbd5e1" },
+  o2: { main: "#7d4f38", secondary: "#f5ede2", pants: "#303647", shoe: "#4a2c1d" },
+  o3: { main: "#efe8dc", secondary: "#6b4423", pants: "#3a302b", shoe: "#5c381c" },
+  o4: { main: "#f2b0c4", secondary: "#fff5f7", pants: "#4a3d52", shoe: "#8b4b5c" },
+  o5: { main: "#3e4c68", secondary: "#cbd5e1", pants: "#242e42", shoe: "#e2e8f0" },
+  o6: { main: "#9c6844", secondary: "#f3e3cf", pants: "#593e2e", shoe: "#e5c9a8" },
+  o7: { main: "#e8eef7", secondary: "#f97316", pants: "#94a3b8", shoe: "#f97316" },
+  o8: { main: "#392b6b", secondary: "#fbbf24", pants: "#1e163d", shoe: "#92400e" },
+  o9: { main: "#d62839", secondary: "#fff8ed", pants: "#7f1d28", shoe: "#282232" },
 };
 
 export const RARITY_LABELS: Record<ItemRarity, string> = {
@@ -135,8 +371,7 @@ export const RARITY_LABELS: Record<ItemRarity, string> = {
   LEGENDARY: "Huyền thoại",
 };
 
-export const CATEGORY_LABELS: Record<"FEATURED" | Exclude<CharacterItemCategory, "SKIN">, string> = {
-  FEATURED: "Nhân vật",
+export const CATEGORY_LABELS: Record<Exclude<CharacterItemCategory, "SKIN">, string> = {
   HEADGEAR: "Mũ và tóc",
   OUTFIT: "Trang phục",
   ACCESSORY: "Phụ kiện",
@@ -144,49 +379,82 @@ export const CATEGORY_LABELS: Record<"FEATURED" | Exclude<CharacterItemCategory,
   AURA: "Hiệu ứng",
 };
 
-const AVATAR_KEY_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
-const BUNDLE_CONFIG_REGEX = /^(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
+const V2_PRESET_REGEX = /^char:v2:p:(s\d{1,2})$/;
+const V2_CUSTOM_REGEX = /^char:v2:c:([mf]):(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
+const V1_CUSTOM_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
 
 export function isCharacterAvatarKey(value: string | null | undefined): boolean {
-  return typeof value === "string" && AVATAR_KEY_REGEX.test(value.trim());
+  if (typeof value !== "string") return false;
+  const t = value.trim();
+  return V2_PRESET_REGEX.test(t) || V2_CUSTOM_REGEX.test(t) || V1_CUSTOM_REGEX.test(t);
 }
 
 export function encodeCharacterAvatarKey(appearance: CharacterAppearance): string {
-  const key = `char:v1:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}`;
-  if (key.length > 50) {
-    throw new Error("Mã ngoại hình vượt quá 50 ký tự.");
+  if (appearance.mode === "PRESET") {
+    const spec = getPresetSpec(appearance.activePresetCode);
+    const key = `char:v2:p:${spec.shortCode}`;
+    if (key.length > 50) throw new Error("Mã nhân vật vượt quá 50 ký tự.");
+    return key;
   }
+  const g = appearance.baseGender === "MALE" ? "m" : "f";
+  const key = `char:v2:c:${g}:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}`;
+  if (key.length > 50) throw new Error("Mã ngoại hình vượt quá 50 ký tự.");
   return key;
 }
 
 export function decodeCharacterAvatarKey(value: string | null | undefined): CharacterAppearance | null {
   if (typeof value !== "string") return null;
-  const match = value.trim().match(AVATAR_KEY_REGEX);
-  if (!match) return null;
-  return {
-    bodyToneCode: match[1],
-    headgearCode: match[2],
-    outfitCode: match[3],
-    accessoryCode: match[4],
-    auraCode: match[5],
-  };
-}
+  const trimmed = value.trim();
 
-export function parseBundleConfig(bundleConfig: string | null | undefined): CharacterAppearance | null {
-  if (typeof bundleConfig !== "string") return null;
-  const match = bundleConfig.trim().match(BUNDLE_CONFIG_REGEX);
-  if (!match) return null;
-  return {
-    bodyToneCode: match[1],
-    headgearCode: match[2],
-    outfitCode: match[3],
-    accessoryCode: match[4],
-    auraCode: match[5],
-  };
+  const presetMatch = trimmed.match(V2_PRESET_REGEX);
+  if (presetMatch) {
+    const spec = getPresetSpec(presetMatch[1]);
+    return {
+      ...DEFAULT_CHARACTER_APPEARANCE,
+      mode: "PRESET",
+      activePresetCode: spec.code,
+    };
+  }
+
+  const customMatch = trimmed.match(V2_CUSTOM_REGEX);
+  if (customMatch) {
+    return {
+      mode: "CUSTOM",
+      activePresetCode: null,
+      baseGender: customMatch[1] === "m" ? "MALE" : "FEMALE",
+      bodyToneCode: customMatch[2],
+      headgearCode: customMatch[3],
+      outfitCode: customMatch[4],
+      accessoryCode: customMatch[5],
+      auraCode: customMatch[6],
+    };
+  }
+
+  // Backward compatibility for legacy v1 avatar keys
+  const legacyMatch = trimmed.match(V1_CUSTOM_REGEX);
+  if (legacyMatch) {
+    return {
+      mode: "CUSTOM",
+      activePresetCode: null,
+      baseGender: "FEMALE",
+      bodyToneCode: legacyMatch[1],
+      headgearCode: legacyMatch[2],
+      outfitCode: legacyMatch[3],
+      accessoryCode: legacyMatch[4],
+      auraCode: legacyMatch[5],
+    };
+  }
+
+  return null;
 }
 
 export function sameAppearance(a: CharacterAppearance, b: CharacterAppearance): boolean {
+  if (a.mode !== b.mode) return false;
+  if (a.mode === "PRESET") {
+    return (a.activePresetCode ?? DEFAULT_PRESET_CODE) === (b.activePresetCode ?? DEFAULT_PRESET_CODE);
+  }
   return (
+    a.baseGender === b.baseGender &&
     a.bodyToneCode === b.bodyToneCode &&
     a.headgearCode === b.headgearCode &&
     a.outfitCode === b.outfitCode &&
@@ -200,19 +468,24 @@ export function applyItemToAppearance(
   item: CharacterItem,
 ): CharacterAppearance {
   if (item.category === "SKIN") {
-    return parseBundleConfig(item.bundleConfig) ?? current;
+    return {
+      ...current,
+      mode: "PRESET",
+      activePresetCode: item.code,
+    };
   }
+  const base: CharacterAppearance = { ...current, mode: "CUSTOM" };
   switch (item.category) {
     case "BODY_TONE":
-      return { ...current, bodyToneCode: item.shortCode };
+      return { ...base, bodyToneCode: item.shortCode };
     case "HEADGEAR":
-      return { ...current, headgearCode: item.shortCode };
+      return { ...base, headgearCode: item.shortCode };
     case "OUTFIT":
-      return { ...current, outfitCode: item.shortCode };
+      return { ...base, outfitCode: item.shortCode };
     case "ACCESSORY":
-      return { ...current, accessoryCode: item.shortCode };
+      return { ...base, accessoryCode: item.shortCode };
     case "AURA":
-      return { ...current, auraCode: item.shortCode };
+      return { ...base, auraCode: item.shortCode };
     default:
       return current;
   }
@@ -223,9 +496,9 @@ export function isItemActiveInAppearance(
   item: CharacterItem,
 ): boolean {
   if (item.category === "SKIN") {
-    const bundle = parseBundleConfig(item.bundleConfig);
-    return bundle ? sameAppearance(appearance, bundle) : false;
+    return appearance.mode === "PRESET" && appearance.activePresetCode === item.code;
   }
+  if (appearance.mode !== "CUSTOM") return false;
   switch (item.category) {
     case "BODY_TONE":
       return appearance.bodyToneCode === item.shortCode;
@@ -240,6 +513,27 @@ export function isItemActiveInAppearance(
     default:
       return false;
   }
+}
+
+export function presetToAppearance(preset: CharacterPreset): CharacterAppearance {
+  return {
+    mode: "CUSTOM",
+    activePresetCode: null,
+    baseGender: preset.baseGender,
+    bodyToneCode: preset.bodyToneCode,
+    headgearCode: preset.headgearCode,
+    outfitCode: preset.outfitCode,
+    accessoryCode: preset.accessoryCode,
+    auraCode: preset.auraCode,
+  };
+}
+
+export function makePresetAppearance(presetCode: string): CharacterAppearance {
+  return {
+    ...DEFAULT_CHARACTER_APPEARANCE,
+    mode: "PRESET",
+    activePresetCode: presetCode,
+  };
 }
 
 const VALID_CATEGORIES = new Set<CharacterItemCategory>([
@@ -301,7 +595,17 @@ export function parseCharacterLoadout(raw: unknown): CharacterLoadout {
   ) {
     throw new Error("Dữ liệu ngoại hình không hợp lệ.");
   }
+  const mode: CharacterMode = d.mode === "PRESET" ? "PRESET" : "CUSTOM";
+  const baseGender: CharacterGender = d.baseGender === "MALE" ? "MALE" : "FEMALE";
+  const activePresetCode =
+    typeof d.activePresetCode === "string" && d.activePresetCode.length > 0
+      ? d.activePresetCode
+      : DEFAULT_PRESET_CODE;
+
   return {
+    mode,
+    activePresetCode,
+    baseGender,
     bodyToneCode: d.bodyToneCode,
     headgearCode: d.headgearCode,
     outfitCode: d.outfitCode,
@@ -329,9 +633,11 @@ export function parseCharacterPreset(raw: unknown): CharacterPreset {
   ) {
     throw new Error("Dữ liệu bộ ngoại hình không hợp lệ.");
   }
+  const baseGender: CharacterGender = d.baseGender === "MALE" ? "MALE" : "FEMALE";
   return {
     id: d.id,
     name: d.name,
+    baseGender,
     bodyToneCode: d.bodyToneCode,
     headgearCode: d.headgearCode,
     outfitCode: d.outfitCode,
@@ -401,35 +707,44 @@ export function renderCharacterSvgFallback(
   appearance: CharacterAppearance,
   variant: "full" | "bust" | "head" = "head",
 ): string {
+  const viewBox = variant === "head" ? "18 8 64 56" : variant === "bust" ? "12 6 76 74" : "0 0 100 116";
+  if (appearance.mode === "PRESET") {
+    const spec = getPresetSpec(appearance.activePresetCode);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">
+      <rect x="28" y="54" width="44" height="38" rx="16" fill="${spec.fallbackMain}"/>
+      <rect x="36" y="88" width="11" height="16" rx="5" fill="#1e293b"/>
+      <rect x="53" y="88" width="11" height="16" rx="5" fill="#1e293b"/>
+      <circle cx="50" cy="37" r="22" fill="${spec.fallbackSub}"/>
+      <circle cx="42" cy="38" r="3" fill="#182033"/>
+      <circle cx="58" cy="38" r="3" fill="#182033"/>
+      <circle cx="50" cy="48" r="4" fill="${spec.fallbackMain}" opacity="0.6"/>
+    </svg>`;
+  }
+
   const tone = BODY_TONE_PALETTES[appearance.bodyToneCode] ?? BODY_TONE_PALETTES.p0;
   const outfit = OUTFIT_PALETTES[appearance.outfitCode] ?? OUTFIT_PALETTES.o0;
-  const viewBox = variant === "head" ? "18 8 64 56" : variant === "bust" ? "12 6 76 74" : "0 0 100 116";
-  const hatColor =
-    appearance.headgearCode === "h3"
-      ? "#6b4423"
-      : appearance.headgearCode === "h4"
-        ? "#475569"
-        : appearance.headgearCode === "h5"
-          ? "#8c5938"
-          : appearance.headgearCode === "h6"
-            ? "#cbd5e1"
-            : appearance.headgearCode === "h7"
-              ? "#2e2459"
-              : "#1e2f56";
-  const santaHat = appearance.headgearCode === "h8";
+  const isMale = appearance.baseGender === "MALE";
+  const hairColor =
+    appearance.headgearCode === "h10"
+      ? "#1e3a8a"
+      : appearance.headgearCode === "h11"
+        ? "#e879a5"
+        : isMale
+          ? "#26232f"
+          : "#3d2b2e";
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">
     <rect x="30" y="54" width="40" height="36" rx="14" fill="${outfit.main}"/>
     <rect x="35" y="86" width="12" height="18" rx="6" fill="${outfit.pants}"/>
     <rect x="53" y="86" width="12" height="18" rx="6" fill="${outfit.pants}"/>
-    <circle cx="50" cy="36" r="22" fill="${tone.skin}"/>
-    <path d="M28 33c0-13 10-21 22-21s22 8 22 21c-6-5-38-5-44 0z" fill="${santaHat ? "#df2238" : hatColor}"/>
-    ${santaHat ? '<rect x="26" y="26" width="48" height="8" rx="4" fill="white"/><circle cx="65" cy="15" r="6" fill="white"/>' : ""}
-    ${appearance.accessoryCode === "a7" ? '<path d="M29 43Q50 54 71 43Q50 93 29 43" fill="white"/>' : ""}
-    <ellipse cx="42" cy="40" rx="3.2" ry="4.6" fill="#182033"/>
-    <ellipse cx="58" cy="40" rx="3.2" ry="4.6" fill="#182033"/>
+    <circle cx="50" cy="36" r="21" fill="${tone.skin}"/>
+    <path d="M29 33c0-13 9-21 21-21s21 8 21 21c-5-6-37-6-42 0z" fill="${hairColor}"/>
+    ${!isMale ? '<rect x="27" y="30" width="8" height="20" rx="4" fill="' + hairColor + '"/><rect x="65" y="30" width="8" height="20" rx="4" fill="' + hairColor + '"/>' : ""}
+    <ellipse cx="42" cy="40" rx="3" ry="4.2" fill="#182033"/>
+    <ellipse cx="58" cy="40" rx="3" ry="4.2" fill="#182033"/>
     <circle cx="43" cy="38.2" r="1.2" fill="#fff"/>
     <circle cx="59" cy="38.2" r="1.2" fill="#fff"/>
-    <ellipse cx="35" cy="45" rx="3.2" ry="1.8" fill="${tone.cheek}" opacity="0.65"/>
-    <ellipse cx="65" cy="45" rx="3.2" ry="1.8" fill="${tone.cheek}" opacity="0.65"/>
+    <ellipse cx="35" cy="45" rx="3" ry="1.6" fill="${tone.cheek}" opacity="0.55"/>
+    <ellipse cx="65" cy="45" rx="3" ry="1.6" fill="${tone.cheek}" opacity="0.55"/>
   </svg>`;
 }

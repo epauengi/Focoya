@@ -792,5 +792,83 @@ export function GameThumbnail({ gameType }: { gameType: GameType }) {
           <path d="M166 56 L170 40 L172 54 L175 46 L177 58 L163 60 Z" fill="#fef3c7" opacity="0.92" />
         </svg>
       );
+
+    case 'ludo':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-ludo-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1e1b33" />
+              <stop offset="100%" stopColor="#0f172a" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#gt-ludo-bg)" />
+          <g transform="translate(160 102) scale(1 0.62) rotate(45)">
+            <rect x="-82" y="-82" width="164" height="164" rx="14" fill="#f5efe2" stroke="#b45309" strokeWidth="6" />
+            <rect x="-76" y="-76" width="58" height="58" rx="8" fill="#3b82f6" />
+            <rect x="18" y="-76" width="58" height="58" rx="8" fill="#f59e0b" />
+            <rect x="-76" y="18" width="58" height="58" rx="8" fill="#ef4444" />
+            <rect x="18" y="18" width="58" height="58" rx="8" fill="#10b981" />
+            <circle cx="-47" cy="-47" r="10" fill="#fff" opacity="0.9" />
+            <circle cx="47" cy="-47" r="10" fill="#fff" opacity="0.9" />
+            <circle cx="-47" cy="47" r="10" fill="#fff" opacity="0.9" />
+            <circle cx="47" cy="47" r="10" fill="#fff" opacity="0.9" />
+            <rect x="-14" y="-76" width="28" height="152" fill="#fde68a" opacity="0.35" />
+            <rect x="-76" y="-14" width="152" height="28" fill="#fde68a" opacity="0.35" />
+            <circle cx="0" cy="0" r="18" fill="#d97706" stroke="#fef3c7" strokeWidth="3" />
+          </g>
+          {/* Floating red horse pawn silhouette */}
+          <g transform="translate(114 78)">
+            <ellipse cx="0" cy="28" rx="13" ry="6" fill="#991b1b" />
+            <path d="M-9 26 L-5 4 C-3 -4 7 -7 12 2 L4 8 L7 26 Z" fill="#ef4444" stroke="#fecaca" strokeWidth="1.2" />
+          </g>
+          {/* Glossy die */}
+          <g transform="translate(220 112) rotate(12)">
+            <rect width="34" height="34" rx="7" fill="#fff8eb" stroke="#d97706" strokeWidth="1.8" />
+            <circle cx="10" cy="10" r="3" fill="#dc2626" />
+            <circle cx="24" cy="10" r="3" fill="#dc2626" />
+            <circle cx="10" cy="17" r="3" fill="#dc2626" />
+            <circle cx="24" cy="17" r="3" fill="#dc2626" />
+            <circle cx="10" cy="24" r="3" fill="#dc2626" />
+            <circle cx="24" cy="24" r="3" fill="#dc2626" />
+          </g>
+        </svg>
+      );
+
+    case 'werewolf':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-ww-bg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0f172a" />
+              <stop offset="65%" stopColor="#1e1b4b" />
+              <stop offset="100%" stopColor="#0c1921" />
+            </linearGradient>
+            <radialGradient id="gt-ww-fire" cx="50%" cy="55%" r="48%">
+              <stop offset="0%" stopColor="#fde047" />
+              <stop offset="45%" stopColor="#f97316" stopOpacity="0.85" />
+              <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#gt-ww-bg)" />
+          {/* Full moon */}
+          <circle cx="244" cy="48" r="28" fill="#fef3c7" opacity="0.92" />
+          <circle cx="244" cy="48" r="44" fill="#fef3c7" opacity="0.12" />
+          {/* Pine silhouettes */}
+          <polygon points="32,160 56,88 80,160" fill="#0f2926" />
+          <polygon points="62,165 88,98 114,165" fill="#13332f" />
+          <polygon points="222,162 248,92 274,162" fill="#0f2926" />
+          <polygon points="256,166 282,104 308,166" fill="#13332f" />
+          {/* Campfire glow */}
+          <circle cx="160" cy="144" r="56" fill="url(#gt-ww-fire)" />
+          <rect x="140" y="156" width="40" height="8" rx="4" fill="#4a2e1a" transform="rotate(-14 160 160)" />
+          <rect x="140" y="156" width="40" height="8" rx="4" fill="#5c3820" transform="rotate(14 160 160)" />
+          <path d="M160 106 C174 126 178 144 160 156 C142 144 146 126 160 106 Z" fill="#f97316" />
+          <path d="M160 122 C168 134 170 144 160 152 C150 144 152 134 160 122 Z" fill="#fde047" />
+          {/* Glowing wolf eyes */}
+          <ellipse cx="144" cy="70" rx="5" ry="2.6" fill="#ef4444" transform="rotate(14 144 70)" />
+          <ellipse cx="176" cy="70" rx="5" ry="2.6" fill="#ef4444" transform="rotate(-14 176 70)" />
+        </svg>
+      );
   }
 }

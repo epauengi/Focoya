@@ -24,7 +24,9 @@ import java.util.random.RandomGenerator;
 public class MonopolyBotStrategy implements GameBotStrategy {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> HIGH_VALUE_GROUPS = Set.of("amber", "vermilion", "gold", "jade", "indigo", "railroad");
-    private static final int MAX_MANAGE_STEPS_PER_TURN = 8;
+    private static final int MAX_MANAGE_STEPS_PER_TURN = 5;
+    private static final long MIN_DELAY_MS = 550L;
+    private static final long MAX_DELAY_MS = 6800L;
 
     @Override
     public GameType type() {
@@ -53,13 +55,22 @@ public class MonopolyBotStrategy implements GameBotStrategy {
         List<Integer> houses = (List<Integer>) view.getOrDefault("houses", List.of());
         List<Boolean> mortgaged = (List<Boolean>) view.getOrDefault("mortgaged", List.of());
 
-        long delay = 680L + rng.nextInt(420);
+        int doublesCount = asInt(view.get("doublesCount"), 0);
+        String botSpeed = String.valueOf(view.getOrDefault("botSpeed", "NORMAL"));
+        double speedMultiplier = switch (botSpeed) {
+            case "RELAXED" -> 1.40;
+            case "FAST" -> 0.62;
+            default -> 1.00;
+        };
+
+        long animationWaitMs = computeAnimationWaitMs(view, botSlot, memory);
 
         if ("ROLL".equals(phase)) {
             memory.put("manageSteps", 0);
             if (inJail) {
+                long jailDelay = scaleDelay(1250L + rng.nextInt(320), speedMultiplier);
                 if (jailCards > 0) {
-                    return Optional.of(new BotDecision("USE_JAIL_CARD", null, delay));
+                    return Optional.of(new BotDecision("USE_JAIL_CARD", null, jailDelay));
                 }
                 boolean payFine = switch (difficulty) {
                     case EASY -> cash >= 300 && rng.nextDouble() < 0.35;
@@ -67,23 +78,28 @@ public class MonopolyBotStrategy implements GameBotStrategy {
                     case HARD -> cash >= 180;
                 };
                 if (payFine) {
-                    return Optional.of(new BotDecision("PAY_JAIL_FINE", null, delay));
+                    return Optional.of(new BotDecision("PAY_JAIL_FINE", null, jailDelay));
                 }
             }
-            return Optional.of(new BotDecision("ROLL_DICE", null, delay));
+            long rollBase = doublesCount > 0
+                    ? 1650L + rng.nextInt(350)
+                    : 1450L + rng.nextInt(400);
+            return Optional.of(new BotDecision("ROLL_DICE", null, scaleDelay(rollBase, speedMultiplier)));
         }
 
         if ("BUY_DECISION".equals(phase)) {
+            long buyDelay = scaleDelay(animationWaitMs + 1100L + rng.nextInt(420), speedMultiplier);
             Integer pendingTile = view.get("pendingTile") instanceof Number n ? n.intValue() : null;
             if (pendingTile == null) {
-                return Optional.of(new BotDecision("SKIP_PROPERTY", null, delay));
+                return Optional.of(new BotDecision("SKIP_PROPERTY", null, buyDelay));
             }
             TileDef tile = VietnamMonopolyBoard.tile(pendingTile);
             boolean buy = shouldBuy(tile, botSlot, cash, owners, difficulty, rng);
-            return Optional.of(new BotDecision(buy ? "BUY_PROPERTY" : "SKIP_PROPERTY", null, delay));
+            return Optional.of(new BotDecision(buy ? "BUY_PROPERTY" : "SKIP_PROPERTY", null, buyDelay));
         }
 
         if ("DEBT".equals(phase)) {
+            long debtDelay = scaleDelay(animationWaitMs + 1050L + rng.nextInt(300), speedMultiplier);
             // Try selling highest house in a group first
             for (int i = 0; i < VietnamMonopolyBoard.BOARD_SIZE; i++) {
                 if (!botSlot.name().equals(getStr(owners, i))) continue;
@@ -92,7 +108,7 @@ public class MonopolyBotStrategy implements GameBotStrategy {
                 TileDef tile = VietnamMonopolyBoard.tile(i);
                 int maxInGroup = maxHousesInGroup(tile.group(), houses);
                 if (h >= maxInGroup) {
-                    return Optional.of(new BotDecision("SELL_HOUSE", tilePayload(i), 500L));
+                    return Optional.of(new BotDecision("SELL_HOUSE", tilePayload(i), debtDelay));
                 }
             }
             // Otherwise mortgage lowest-value unmortgaged property with 0 group houses
@@ -106,9 +122,9 @@ public class MonopolyBotStrategy implements GameBotStrategy {
             }
             if (!candidates.isEmpty()) {
                 candidates.sort(Comparator.comparingInt(idx -> VietnamMonopolyBoard.tile(idx).price()));
-                return Optional.of(new BotDecision("MORTGAGE", tilePayload(candidates.get(0)), 500L));
+                return Optional.of(new BotDecision("MORTGAGE", tilePayload(candidates.get(0)), debtDelay));
             }
-            return Optional.of(new BotDecision("DECLARE_BANKRUPTCY", null, 700L));
+            return Optional.of(new BotDecision("DECLARE_BANKRUPTCY", null, debtDelay));
         }
 
         if ("MANAGE".equals(phase)) {
@@ -125,7 +141,8 @@ public class MonopolyBotStrategy implements GameBotStrategy {
                     Integer buildTarget = findBestBuildTile(botSlot, cash, reserve, owners, houses, mortgaged, difficulty);
                     if (buildTarget != null) {
                         memory.put("manageSteps", steps + 1);
-                        return Optional.of(new BotDecision("BUILD_HOUSE", tilePayload(buildTarget), 650L));
+                        long buildDelay = scaleDelay(animationWaitMs + 1200L + rng.nextInt(320), speedMultiplier);
+                        return Optional.of(new BotDecision("BUILD_HOUSE", tilePayload(buildTarget), buildDelay));
                     }
                 }
 
@@ -136,15 +153,65 @@ public class MonopolyBotStrategy implements GameBotStrategy {
                         TileDef tile = VietnamMonopolyBoard.tile(i);
                         if (cash >= tile.unmortgageCost() + reserve) {
                             memory.put("manageSteps", steps + 1);
-                            return Optional.of(new BotDecision("UNMORTGAGE", tilePayload(i), 620L));
+                            long unmortgageDelay = scaleDelay(animationWaitMs + 1200L + rng.nextInt(320), speedMultiplier);
+                            return Optional.of(new BotDecision("UNMORTGAGE", tilePayload(i), unmortgageDelay));
                         }
                     }
                 }
             }
-            return Optional.of(new BotDecision("END_TURN", null, 580L));
+            long endTurnDelay = scaleDelay(animationWaitMs + 1150L + rng.nextInt(320), speedMultiplier);
+            return Optional.of(new BotDecision("END_TURN", null, endTurnDelay));
         }
 
         return Optional.empty();
+    }
+
+    private static long scaleDelay(long rawMs, double multiplier) {
+        long scaled = Math.round(rawMs * multiplier);
+        return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, scaled));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static long computeAnimationWaitMs(Map<String, Object> view, PlayerSlot botSlot, Map<String, Object> memory) {
+        long waitMs = 0L;
+        Object rawMove = view.get("lastMove");
+        if (rawMove instanceof Map<?, ?> moveObj) {
+            Map<String, Object> lastMove = (Map<String, Object>) moveObj;
+            long moveSeq = asLong(lastMove.get("seq"), 0L);
+            long seenMoveSeq = asLong(memory.get("seenMoveSeq"), 0L);
+            if (moveSeq > seenMoveSeq && botSlot.name().equals(lastMove.get("actor"))) {
+                memory.put("seenMoveSeq", moveSeq);
+                boolean sentToJail = Boolean.TRUE.equals(lastMove.get("sentToJail"));
+                String reason = String.valueOf(lastMove.getOrDefault("reason", ""));
+                int steps;
+                if (sentToJail || "JAIL_STAY".equals(reason)) {
+                    steps = 0;
+                } else {
+                    int from = asInt(lastMove.get("from"), 0);
+                    int to = asInt(lastMove.get("to"), 0);
+                    steps = "CARD_BACK".equals(reason)
+                            ? Math.floorMod(from - to, VietnamMonopolyBoard.BOARD_SIZE)
+                            : Math.floorMod(to - from, VietnamMonopolyBoard.BOARD_SIZE);
+                    steps = Math.min(16, steps);
+                }
+                long diceMs = 720L;
+                long hopMs = steps > 0 ? Math.min(2400L, steps * 195L) : 320L;
+                waitMs += diceMs + hopMs;
+            }
+        }
+
+        Object rawCard = view.get("lastCard");
+        if (rawCard instanceof Map<?, ?> cardObj) {
+            Map<String, Object> lastCard = (Map<String, Object>) cardObj;
+            long cardSeq = asLong(lastCard.get("seq"), 0L);
+            long seenCardSeq = asLong(memory.get("seenCardSeq"), 0L);
+            if (cardSeq > seenCardSeq && botSlot.name().equals(lastCard.get("actor"))) {
+                memory.put("seenCardSeq", cardSeq);
+                waitMs += 2000L;
+            }
+        }
+
+        return waitMs;
     }
 
     private static boolean shouldBuy(TileDef tile, PlayerSlot slot, int cash,
@@ -157,10 +224,27 @@ public class MonopolyBotStrategy implements GameBotStrategy {
             case HARD -> {
                 boolean completesGroup = wouldCompleteGroup(tile, slot, owners);
                 if (completesGroup) yield remaining >= 0;
+                if (wouldBlockOpponentGroup(tile, slot, owners)) yield remaining >= 20;
                 if (HIGH_VALUE_GROUPS.contains(tile.group())) yield remaining >= 40;
                 yield remaining >= 120;
             }
         };
+    }
+
+    private static boolean wouldBlockOpponentGroup(TileDef tile, PlayerSlot slot, List<String> owners) {
+        if (tile.group() == null) return false;
+        String opponent = null;
+        for (int idx : VietnamMonopolyBoard.groupTiles(tile.group())) {
+            if (idx == tile.index()) continue;
+            String owner = getStr(owners, idx);
+            if (owner == null || slot.name().equals(owner)) return false;
+            if (opponent == null) {
+                opponent = owner;
+            } else if (!opponent.equals(owner)) {
+                return false;
+            }
+        }
+        return opponent != null;
     }
 
     private static boolean wouldCompleteGroup(TileDef tile, PlayerSlot slot, List<String> owners) {
@@ -250,5 +334,9 @@ public class MonopolyBotStrategy implements GameBotStrategy {
 
     private static int asInt(Object v, int fallback) {
         return v instanceof Number n ? n.intValue() : fallback;
+    }
+
+    private static long asLong(Object v, long fallback) {
+        return v instanceof Number n ? n.longValue() : fallback;
     }
 }

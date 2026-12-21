@@ -193,3 +193,34 @@ export function playCardFlip(enabled: boolean) {
   playFilteredNoise(enabled, 'bandpass', 2100, 1.5, 0.05, 0.07, 0);
   playTone(enabled, 'sine', 420, 680, 0.09, 0.055, 0.03);
 }
+
+export function playPawnHop(enabled: boolean, stepIdx = 0) {
+  const pentatonic = [329.63, 392.0, 440.0, 523.25, 587.33];
+  const base = pentatonic[Math.abs(stepIdx) % pentatonic.length];
+  playTone(enabled, 'triangle', base, base * 0.62, 0.052, 0.068);
+  playFilteredNoise(enabled, 'bandpass', 1500, 2.4, 0.022, 0.032);
+}
+
+export function playRentPaid(enabled: boolean) {
+  playTone(enabled, 'sine', 740, 698, 0.09, 0.062, 0);
+  playTone(enabled, 'sine', 523.25, 493.88, 0.14, 0.065, 0.08);
+}
+
+export function playPassGoChime(enabled: boolean) {
+  playTone(enabled, 'sine', 523.25, 523.25, 0.11, 0.068, 0);
+  playTone(enabled, 'sine', 659.25, 659.25, 0.12, 0.07, 0.07);
+  playTone(enabled, 'sine', 783.99, 783.99, 0.22, 0.078, 0.14);
+}
+
+export function playMonopolySetFanfare(enabled: boolean) {
+  playTone(enabled, 'triangle', 523.25, 523.25, 0.14, 0.065, 0);
+  playTone(enabled, 'triangle', 659.25, 659.25, 0.14, 0.07, 0.08);
+  playTone(enabled, 'sine', 783.99, 783.99, 0.16, 0.075, 0.16);
+  playTone(enabled, 'sine', 1046.5, 1046.5, 0.34, 0.085, 0.24);
+}
+
+export function playJailClank(enabled: boolean) {
+  playFilteredNoise(enabled, 'bandpass', 980, 3.8, 0.065, 0.085, 0);
+  playTone(enabled, 'square', 220, 140, 0.09, 0.04, 0);
+  playFilteredNoise(enabled, 'bandpass', 760, 4.2, 0.055, 0.065, 0.07);
+}

@@ -6,7 +6,9 @@ public enum PlayerSlot {
     P1(1),
     P2(2),
     P3(3),
-    P4(4);
+    P4(4),
+    P5(5),
+    P6(6);
 
     private final int value;
 
@@ -28,6 +30,8 @@ public enum PlayerSlot {
             case 2 -> P2;
             case 3 -> P3;
             case 4 -> P4;
+            case 5 -> P5;
+            case 6 -> P6;
             default -> null;
         };
     }
@@ -39,6 +43,12 @@ public enum PlayerSlot {
         if (count == 3) {
             return List.of(P1, P2, P3);
         }
-        return List.of(P1, P2, P3, P4);
+        if (count == 4) {
+            return List.of(P1, P2, P3, P4);
+        }
+        if (count == 5) {
+            return List.of(P1, P2, P3, P4, P5);
+        }
+        return List.of(P1, P2, P3, P4, P5, P6);
     }
 }

@@ -55,16 +55,21 @@ class MonopolyGameEngineTest {
         MonopolyGameEngine engine = new MonopolyGameEngine(new SequenceRng());
         assertThat(engine.validateAndNormalizeConfig(null))
                 .containsEntry("maxRounds", 40)
-                .containsEntry("maxPlayers", 4);
-        assertThat(engine.validateAndNormalizeConfig(Map.of("maxRounds", 0, "maxPlayers", 3)))
+                .containsEntry("maxPlayers", 4)
+                .containsEntry("botSpeed", "NORMAL");
+        assertThat(engine.validateAndNormalizeConfig(Map.of("maxRounds", 0, "maxPlayers", 3, "botSpeed", "relaxed")))
                 .containsEntry("maxRounds", 0)
-                .containsEntry("maxPlayers", 3);
-        assertThat(engine.validateAndNormalizeConfig(Map.of("maxRounds", 30)))
+                .containsEntry("maxPlayers", 3)
+                .containsEntry("botSpeed", "RELAXED");
+        assertThat(engine.validateAndNormalizeConfig(Map.of("maxRounds", 30, "botSpeed", "FAST")))
                 .containsEntry("maxRounds", 30)
-                .containsEntry("maxPlayers", 4);
+                .containsEntry("maxPlayers", 4)
+                .containsEntry("botSpeed", "FAST");
         assertThatThrownBy(() -> engine.validateAndNormalizeConfig(Map.of("maxRounds", 25)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> engine.validateAndNormalizeConfig(Map.of("maxPlayers", 5)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> engine.validateAndNormalizeConfig(Map.of("botSpeed", "TURBO")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -409,5 +414,70 @@ class MonopolyGameEngineTest {
         assertThat(end.matchFinished()).isTrue();
         assertThat(end.winner()).isEqualTo(PlayerSlot.P3);
         assertThat(end.winReason()).isEqualTo(GameWinReason.SCORE_HIGHER);
+    }
+
+    @Test
+    void allowsLiveOffTurnSetBotSpeedWithoutResettingTurnTimer() {
+        MonopolyGameEngine engine = new MonopolyGameEngine(new SequenceRng());
+        List<PlayerSlot> three = List.of(PlayerSlot.P1, PlayerSlot.P2, PlayerSlot.P3);
+        MonopolyState state = (MonopolyState) engine.createInitialState(
+                Map.of("botSpeed", "NORMAL"), three, PlayerSlot.P1, NOW);
+
+        // P2 changes bot speed while it is P1's turn
+        ActionResult changed = engine.applyAction(
+                state, PlayerSlot.P2, "SET_BOT_SPEED", json(Map.of("speed", "RELAXED")), NOW);
+        assertThat(changed.accepted()).isTrue();
+        assertThat(changed.resetTurnTimer()).isFalse();
+        assertThat(state.currentTurn).isEqualTo(PlayerSlot.P1);
+        assertThat(engine.toPublicView(state, PlayerSlot.P1)).containsEntry("botSpeed", "RELAXED");
+
+        // Reject invalid speed
+        ActionResult invalid = engine.applyAction(
+                state, PlayerSlot.P1, "SET_BOT_SPEED", json(Map.of("speed", "ULTRA")), NOW);
+        assertThat(invalid.accepted()).isFalse();
+        assertThat(invalid.errorCode()).isEqualTo("INVALID_PAYLOAD");
+
+        // Reject non-participant slot
+        ActionResult outsider = engine.applyAction(
+                state, PlayerSlot.P4, "SET_BOT_SPEED", json(Map.of("speed", "FAST")), NOW);
+        assertThat(outsider.accepted()).isFalse();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void emitsStructuredEventsForRollBuyMonopolySetRentAndPassGo() {
+        MonopolyGameEngine engine = new MonopolyGameEngine(new SequenceRng(1, 2)); // 0 -> 3 (Cà Mau)
+        MonopolyState state = (MonopolyState) engine.createInitialState(Map.of(), PlayerSlot.P1, NOW);
+        state.owners[1] = PlayerSlot.P1; // Pre-own Cần Thơ so buying Cà Mau completes brown monopoly
+
+        engine.applyAction(state, PlayerSlot.P1, "ROLL_DICE", null, NOW);
+        engine.applyAction(state, PlayerSlot.P1, "BUY_PROPERTY", null, NOW);
+
+        Map<String, Object> view1 = engine.toPublicView(state, PlayerSlot.P1);
+        List<Map<String, Object>> events1 = (List<Map<String, Object>>) view1.get("events");
+        assertThat(events1).extracting(e -> e.get("kind")).contains("ROLL", "BUY", "MONOPOLY_SET");
+        assertThat((Map<String, Object>) view1.get("lastEvent")).containsEntry("kind", "MONOPOLY_SET");
+
+        // Move P2 onto Cà Mau owned by P1 -> RENT
+        engine = new MonopolyGameEngine(new SequenceRng(1, 2));
+        state.currentTurn = PlayerSlot.P2;
+        state.currentTurnOrderIndex = 1;
+        state.phase = Phase.ROLL;
+        engine.applyAction(state, PlayerSlot.P2, "ROLL_DICE", null, NOW);
+        assertThat((Map<String, Object>) engine.toPublicView(state, PlayerSlot.P2).get("lastEvent"))
+                .containsEntry("kind", "RENT")
+                .containsEntry("actor", "P2")
+                .containsEntry("target", "P1")
+                .containsEntry("amount", 8);
+
+        // Pass GO emits PASS_GO event
+        engine = new MonopolyGameEngine(new SequenceRng(1, 2));
+        state.players.get(PlayerSlot.P1).position = 38;
+        state.currentTurn = PlayerSlot.P1;
+        state.currentTurnOrderIndex = 0;
+        state.phase = Phase.ROLL;
+        engine.applyAction(state, PlayerSlot.P1, "ROLL_DICE", null, NOW);
+        List<Map<String, Object>> eventsAfterGo = (List<Map<String, Object>>) engine.toPublicView(state, PlayerSlot.P1).get("events");
+        assertThat(eventsAfterGo).extracting(e -> e.get("kind")).contains("PASS_GO");
     }
 }

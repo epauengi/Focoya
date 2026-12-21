@@ -1,7 +1,17 @@
 import { motion } from 'motion/react';
 import { Eye, Flag, LogOut, RotateCcw, Scale, Trophy } from 'lucide-react';
+import { CharacterAvatarImage } from '../../character/CharacterAvatarImage';
+import { decodeCharacterAvatarKey, makePresetAppearance } from '../../character/characterModel';
 import { WIN_REASON_LABELS, type GameMeta } from '../engine/gameCatalog';
 import { slotsForMaxPlayers, type GameStateEvent, type PlayerSlot } from '../engine/gameTypes';
+
+const WEREWOLF_ROLE_LABELS: Record<string, string> = {
+  WOLF: 'Ma Sói',
+  SEER: 'Tiên Tri',
+  GUARD: 'Bảo Vệ',
+  HUNTER: 'Thợ Săn',
+  VILLAGER: 'Dân Làng',
+};
 
 export function GameResultModal({
   gameState,
@@ -34,10 +44,28 @@ export function GameResultModal({
     return `Người chơi ${slot.slice(1)}`;
   };
 
+  const winnerSeat = gameState.winner ? gameState.seats[gameState.winner] : null;
+  const isWerewolf = gameState.gameType === 'werewolf';
+  const winnerFaction = isWerewolf && typeof gameState.state.winnerFaction === 'string'
+    ? gameState.state.winnerFaction
+    : null;
+  const revealedRoles = isWerewolf && gameState.state.revealedRoles && typeof gameState.state.revealedRoles === 'object'
+    ? (gameState.state.revealedRoles as Record<string, string>)
+    : null;
+
   let tone: 'win' | 'loss' | 'draw' = 'draw';
   let headline = 'Ván đấu hòa!';
 
-  if (gameState.winner) {
+  if (winnerFaction) {
+    headline = winnerFaction === 'WOLF' ? 'Phe Ma Sói chiến thắng!' : 'Phe Dân Làng chiến thắng!';
+    const myRole = typeof gameState.state.myRole === 'string' ? gameState.state.myRole : null;
+    if (myRole) {
+      const myWon = (winnerFaction === 'WOLF' && myRole === 'WOLF') || (winnerFaction === 'VILLAGE' && myRole !== 'WOLF');
+      tone = myWon ? 'win' : 'loss';
+    } else {
+      tone = 'win';
+    }
+  } else if (gameState.winner) {
     if (mySlot) {
       if (gameState.winner === mySlot) {
         tone = 'win';
@@ -60,17 +88,47 @@ export function GameResultModal({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 420, damping: 28 }}
       >
-        <div className="game-result-icon" aria-hidden="true">
-          {tone === 'win' ? (
-            <Trophy size={26} strokeWidth={2} />
-          ) : tone === 'loss' ? (
-            <Flag size={24} strokeWidth={2} />
-          ) : (
-            <Scale size={25} strokeWidth={2} />
-          )}
-        </div>
+        {winnerSeat ? (
+          <div className="game-result-hero" aria-hidden="true">
+            <span className="game-result-hero-halo" />
+            <CharacterAvatarImage
+              appearance={decodeCharacterAvatarKey(winnerSeat.avatarKey) ?? makePresetAppearance('skin_doraemon')}
+              variant="full"
+              pose="BREAK"
+              className="game-result-hero-avatar"
+              alt={winnerSeat.displayName}
+            />
+            <span className="game-result-hero-badge">
+              {tone === 'win' ? <Trophy size={16} /> : tone === 'loss' ? <Flag size={15} /> : <Scale size={15} />}
+            </span>
+          </div>
+        ) : (
+          <div className="game-result-icon" aria-hidden="true">
+            {tone === 'win' ? (
+              <Trophy size={26} strokeWidth={2} />
+            ) : tone === 'loss' ? (
+              <Flag size={24} strokeWidth={2} />
+            ) : (
+              <Scale size={25} strokeWidth={2} />
+            )}
+          </div>
+        )}
         <h2 id="game-result-title">{headline}</h2>
         <p className="game-result-reason">{reasonLabel}</p>
+
+        {revealedRoles && (
+          <div className="game-result-roles">
+            {occupiedSlots.map((slot) => {
+              const role = revealedRoles[slot] ?? '';
+              return (
+                <div key={slot} className={`game-role-pill${role === 'WOLF' ? ' is-wolf' : ''}`}>
+                  <span>{slotLabel(slot)}</span>
+                  <strong>{WEREWOLF_ROLE_LABELS[role] ?? role}</strong>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div
           className="game-result-scores"

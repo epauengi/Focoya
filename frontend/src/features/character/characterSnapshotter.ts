@@ -1,9 +1,10 @@
 import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
   applyCharacterPose,
   buildCharacterRig,
-  loadCharacter,
   disposeCharacterRig,
+  loadCharacter,
 } from "./characterBuilder3D";
 import {
   encodeCharacterAvatarKey,
@@ -14,14 +15,17 @@ import {
 
 export type CharacterSnapshotVariant = "full" | "bust" | "head";
 
-const MAX_CACHE_ENTRIES = 120;
+const MAX_CACHE_ENTRIES = 160;
 const snapshotCache = new Map<string, string>();
-let sharedRenderer: THREE.WebGLRenderer | null | undefined;
+let sharedCtx: {
+  renderer: THREE.WebGLRenderer;
+  envTexture: THREE.Texture;
+} | null | undefined;
 
-function getSharedRenderer(): THREE.WebGLRenderer | null {
-  if (sharedRenderer !== undefined) return sharedRenderer;
+function getSharedContext() {
+  if (sharedCtx !== undefined) return sharedCtx;
   if (typeof document === "undefined") {
-    sharedRenderer = null;
+    sharedCtx = null;
     return null;
   }
   try {
@@ -36,11 +40,18 @@ function getSharedRenderer(): THREE.WebGLRenderer | null {
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    sharedRenderer = renderer;
-    return renderer;
+    renderer.toneMappingExposure = 1.1;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmrem.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    pmrem.dispose();
+
+    sharedCtx = { renderer, envTexture: envRT.texture };
+    return sharedCtx;
   } catch {
-    sharedRenderer = null;
+    sharedCtx = null;
     return null;
   }
 }
@@ -95,43 +106,50 @@ async function renderSnapshotNow(
   pose: CharacterPose,
   size: number,
 ): Promise<string | null> {
-  const renderer = getSharedRenderer();
-  if (!renderer) return null;
+  const ctx = getSharedContext();
+  if (!ctx) return null;
+  const { renderer, envTexture } = ctx;
 
   try {
     renderer.setSize(size, size, false);
 
     const scene = new THREE.Scene();
+    scene.environment = envTexture;
 
-    // Studio 3-point lighting matching Focoya midnight studio mood
-    const hemi = new THREE.HemisphereLight("#eef4ff", "#1e293b", 1.15);
+    const hemi = new THREE.HemisphereLight("#f4f7ff", "#1e293b", 1.15);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight("#fff7e8", 1.9);
-    keyLight.position.set(2.4, 3.6, 3.2);
+    const keyLight = new THREE.DirectionalLight("#fff7e8", 2.0);
+    keyLight.position.set(2.4, 3.8, 3.2);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight("#7aa7ff", 1.1);
+    const fillLight = new THREE.DirectionalLight("#cbd5e1", 0.55);
+    fillLight.position.set(-2.2, 1.2, 2.0);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight("#7aa7ff", 1.25);
     rimLight.position.set(-2.6, 2.2, -2.5);
     scene.add(rimLight);
 
     const rig = buildCharacterRig(appearance, await loadCharacter(appearance));
-    // Slight three-quarter turn reads more alive than flat front
-    rig.root.rotation.y = variant === "head" ? -0.18 : -0.26;
+    rig.root.rotation.y = variant === "head" ? -0.14 : -0.2;
     applyCharacterPose(rig, pose, 0.35, true);
     scene.add(rig.root);
 
-    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
+    const h = rig.boundsHeight;
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
     if (variant === "head") {
-      camera.position.set(0, 0.96, 3.55);
-      camera.lookAt(0, 0.94, 0);
+      const targetY = rig.headFocusY;
+      camera.position.set(0, targetY + 0.06, Math.max(1.95, h * 1.28));
+      camera.lookAt(0, targetY + 0.02, 0);
     } else if (variant === "bust") {
-      camera.position.set(0, 0.62, 4.15);
-      camera.lookAt(0, 0.45, 0);
+      const targetY = rig.bustFocusY;
+      camera.position.set(0, targetY + 0.08, Math.max(1.85, h * 1.28));
+      camera.lookAt(0, targetY, 0);
     } else {
-      const tall = appearance.headgearCode === "h7";
-      camera.position.set(0, 0.6, tall ? 6.35 : 5.55);
-      camera.lookAt(0, tall ? 0.52 : 0.3, 0);
+      const midY = h * 0.5;
+      camera.position.set(0, midY + h * 0.12, Math.max(3.15, h * 2.15));
+      camera.lookAt(0, midY * 0.98, 0);
     }
 
     renderer.setClearColor(0x000000, 0);
@@ -140,7 +158,7 @@ async function renderSnapshotNow(
     const dataUrl = renderer.domElement.toDataURL("image/png");
 
     scene.remove(rig.root);
-    disposeCharacterRig(rig.root);
+    disposeCharacterRig(rig);
     return dataUrl;
   } catch {
     return null;
@@ -172,7 +190,7 @@ function scheduleDrain() {
     const cached = getCachedCharacterSnapshot(job.appearance, job.variant, job.pose, job.size);
     const result =
       cached ??
-      await renderSnapshotNow(job.appearance, job.variant, job.pose, job.size) ??
+      (await renderSnapshotNow(job.appearance, job.variant, job.pose, job.size)) ??
       getCharacterFallbackDataUrl(job.appearance, job.variant);
     inflight.delete(job.key);
     if (!cached && result.startsWith("data:image/png")) {
@@ -198,7 +216,7 @@ export function requestCharacterSnapshot(
   appearance: CharacterAppearance,
   variant: CharacterSnapshotVariant = "head",
   pose: CharacterPose = "IDLE",
-  size = variant === "full" ? 240 : variant === "bust" ? 160 : 112,
+  size = variant === "full" ? 260 : variant === "bust" ? 160 : 112,
 ): Promise<string> {
   const key = getCacheKey(appearance, variant, pose, size);
   const cached = getCachedCharacterSnapshot(appearance, variant, pose, size);

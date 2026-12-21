@@ -1,13 +1,13 @@
-import { ALL_PLAYER_SLOTS, type PlayerSlot } from '../../engine/gameTypes';
+import { MONOPOLY_SLOTS, type MonopolySlot } from '../../engine/gameTypes';
 
-export const PLAYER_COLORS: Record<PlayerSlot, string> = {
+export const PLAYER_COLORS: Record<MonopolySlot, string> = {
   P1: '#2563EB',
   P2: '#E11D48',
   P3: '#059669',
   P4: '#7C3AED',
 };
 
-export const PLAYER_HALO_COLORS: Record<PlayerSlot, string> = {
+export const PLAYER_HALO_COLORS: Record<MonopolySlot, string> = {
   P1: '#60A5FA',
   P2: '#FDA4AF',
   P3: '#6EE7B7',
@@ -27,6 +27,25 @@ export type MonopolyTileType =
   | 'GO_TO_JAIL';
 
 export type MonopolyPhase = 'ROLL' | 'BUY_DECISION' | 'MANAGE' | 'DEBT' | 'FINISHED';
+
+export type MonopolyBotSpeed = 'RELAXED' | 'NORMAL' | 'FAST';
+
+export const BOT_SPEED_OPTIONS: Array<{ value: MonopolyBotSpeed; label: string; shortLabel: string }> = [
+  { value: 'RELAXED', label: 'Chậm rãi', shortLabel: 'Chậm' },
+  { value: 'NORMAL', label: 'Chuẩn', shortLabel: 'Chuẩn' },
+  { value: 'FAST', label: 'Nhanh', shortLabel: 'Nhanh' },
+];
+
+export type MonopolyGameEvent = {
+  seq: number;
+  kind: string;
+  actor: MonopolySlot | null;
+  target: MonopolySlot | null;
+  tileIndex: number | null;
+  amount: number | null;
+  headline: string;
+  detail: string;
+};
 
 export type MonopolyTileDef = {
   index: number;
@@ -53,7 +72,7 @@ export type MonopolyPlayerState = {
 
 export type MonopolyLastMove = {
   seq: number;
-  actor: PlayerSlot;
+  actor: MonopolySlot;
   from: number;
   to: number;
   passedGo: boolean;
@@ -69,12 +88,12 @@ export type MonopolyCardView = {
   deck: 'CHANCE' | 'COMMUNITY_CHEST';
   title: string;
   description: string;
-  actor: PlayerSlot;
+  actor: MonopolySlot;
 };
 
 export type MonopolyLogEntry = {
   seq: number;
-  actor: PlayerSlot | null;
+  actor: MonopolySlot | null;
   text: string;
   tone: 'info' | 'good' | 'warn';
 };
@@ -83,19 +102,22 @@ export type MonopolyPublicState = {
   phase: MonopolyPhase;
   round: number;
   maxRounds: number;
+  botSpeed: MonopolyBotSpeed;
   turnCount: number;
-  turnOrder: PlayerSlot[];
+  turnOrder: MonopolySlot[];
   dice: [number, number];
   doublesCount: number;
   extraRollPending: boolean;
   rollSeq: number;
   pendingTile: number | null;
-  players: Record<PlayerSlot, MonopolyPlayerState>;
-  owners: Array<PlayerSlot | null>;
+  players: Record<MonopolySlot, MonopolyPlayerState>;
+  owners: Array<MonopolySlot | null>;
   houses: number[];
   mortgaged: boolean[];
   lastMove: MonopolyLastMove | null;
   lastCard: MonopolyCardView | null;
+  lastEvent: MonopolyGameEvent | null;
+  events: MonopolyGameEvent[];
   logs: MonopolyLogEntry[];
 };
 
@@ -237,8 +259,8 @@ export function getPawnTravelYaw(tileIndex: number): number {
 
 export function getPawnTargetPosition(
   tileIndex: number,
-  slot: PlayerSlot,
-  occupantsOnTile: PlayerSlot[],
+  slot: MonopolySlot,
+  occupantsOnTile: MonopolySlot[],
   inJail: boolean,
 ): { x: number; z: number } {
   const tf = getTileTransform(tileIndex);
@@ -301,13 +323,60 @@ export function getGroupTileIndices(group: string | null): number[] {
   return VIETNAM_TILES.filter((t) => t.group === group).map((t) => t.index);
 }
 
-export function hasFullGroup(owners: Array<PlayerSlot | null>, slot: PlayerSlot, group: string | null): boolean {
+export function hasFullGroup(owners: Array<MonopolySlot | null>, slot: MonopolySlot, group: string | null): boolean {
   const indices = getGroupTileIndices(group);
   return indices.length > 0 && indices.every((idx) => owners[idx] === slot);
 }
 
 export function isBuyableTile(tile: MonopolyTileDef): boolean {
   return tile.type === 'PROPERTY' || tile.type === 'RAILROAD' || tile.type === 'UTILITY';
+}
+
+export const PROPERTY_GROUPS = ['brown', 'sky', 'coral', 'amber', 'vermilion', 'gold', 'jade', 'indigo'] as const;
+
+export function getTileCurrentRent(tile: MonopolyTileDef, mono: MonopolyPublicState): number | null {
+  const owner = mono.owners[tile.index];
+  if (!owner || mono.mortgaged[tile.index]) return null;
+  if (tile.type === 'RAILROAD') {
+    const owned = getGroupTileIndices('railroad').filter((idx) => mono.owners[idx] === owner).length;
+    return tile.rents[Math.min(Math.max(owned - 1, 0), tile.rents.length - 1)] ?? null;
+  }
+  if (tile.type === 'UTILITY') {
+    const owned = getGroupTileIndices('utility').filter((idx) => mono.owners[idx] === owner).length;
+    const sum = mono.dice[0] + mono.dice[1];
+    return sum * (owned >= 2 ? 10 : 4);
+  }
+  if (tile.type === 'PROPERTY') {
+    const level = mono.houses[tile.index];
+    if (level > 0) return tile.rents[Math.min(level, tile.rents.length - 1)] ?? null;
+    const full = hasFullGroup(mono.owners, owner, tile.group);
+    return full ? tile.rents[0] * 2 : tile.rents[0];
+  }
+  return null;
+}
+
+export function getPlayerColorGroupCounts(mono: MonopolyPublicState, slot: MonopolySlot): Array<{
+  group: string;
+  color: string;
+  owned: number;
+  total: number;
+  complete: boolean;
+}> {
+  const out: Array<{ group: string; color: string; owned: number; total: number; complete: boolean }> = [];
+  for (const group of PROPERTY_GROUPS) {
+    const indices = getGroupTileIndices(group);
+    const owned = indices.filter((idx) => mono.owners[idx] === slot).length;
+    if (owned > 0) {
+      out.push({
+        group,
+        color: GROUP_COLORS[group],
+        owned,
+        total: indices.length,
+        complete: owned === indices.length,
+      });
+    }
+  }
+  return out;
 }
 
 function parsePlayer(raw: unknown): MonopolyPlayerState {
@@ -324,8 +393,8 @@ function parsePlayer(raw: unknown): MonopolyPlayerState {
   };
 }
 
-function asSlot(v: unknown): PlayerSlot | null {
-  return ALL_PLAYER_SLOTS.includes(v as PlayerSlot) ? (v as PlayerSlot) : null;
+function asSlot(v: unknown): MonopolySlot | null {
+  return MONOPOLY_SLOTS.includes(v as MonopolySlot) ? (v as MonopolySlot) : null;
 }
 
 export function parseMonopolyState(raw: Record<string, unknown>): MonopolyPublicState | null {
@@ -339,16 +408,16 @@ export function parseMonopolyState(raw: Record<string, unknown>): MonopolyPublic
   const housesRaw = Array.isArray(raw.houses) ? raw.houses : [];
   const mortgagedRaw = Array.isArray(raw.mortgaged) ? raw.mortgaged : [];
 
-  const owners: Array<PlayerSlot | null> = Array.from({ length: 40 }, (_, i) => asSlot(ownersRaw[i]));
+  const owners: Array<MonopolySlot | null> = Array.from({ length: 40 }, (_, i) => asSlot(ownersRaw[i]));
   const houses: number[] = Array.from({ length: 40 }, (_, i) => (typeof housesRaw[i] === 'number' ? (housesRaw[i] as number) : 0));
   const mortgaged: boolean[] = Array.from({ length: 40 }, (_, i) => Boolean(mortgagedRaw[i]));
 
   const turnOrderRaw = Array.isArray(raw.turnOrder) ? raw.turnOrder : [];
-  const parsedOrder = turnOrderRaw.map(asSlot).filter((s): s is PlayerSlot => s !== null);
-  const turnOrder: PlayerSlot[] = parsedOrder.length >= 2
+  const parsedOrder = turnOrderRaw.map(asSlot).filter((s): s is MonopolySlot => s !== null);
+  const turnOrder: MonopolySlot[] = parsedOrder.length >= 2
     ? parsedOrder
-    : ALL_PLAYER_SLOTS.filter((s) => s in playersObj).length >= 2
-      ? ALL_PLAYER_SLOTS.filter((s) => s in playersObj)
+    : MONOPOLY_SLOTS.filter((s) => s in playersObj).length >= 2
+      ? MONOPOLY_SLOTS.filter((s) => s in playersObj)
       : ['P1', 'P2'];
 
   let lastMove: MonopolyLastMove | null = null;
@@ -391,6 +460,33 @@ export function parseMonopolyState(raw: Record<string, unknown>): MonopolyPublic
       tone: entry.tone === 'good' || entry.tone === 'warn' ? entry.tone : 'info',
     }));
 
+  const parseEvent = (rawEvt: unknown): MonopolyGameEvent | null => {
+    if (!rawEvt || typeof rawEvt !== 'object') return null;
+    const e = rawEvt as Record<string, unknown>;
+    return {
+      seq: typeof e.seq === 'number' ? e.seq : 0,
+      kind: typeof e.kind === 'string' ? e.kind : 'INFO',
+      actor: asSlot(e.actor),
+      target: asSlot(e.target),
+      tileIndex: typeof e.tileIndex === 'number' ? e.tileIndex : null,
+      amount: typeof e.amount === 'number' ? e.amount : null,
+      headline: typeof e.headline === 'string' ? e.headline : '',
+      detail: typeof e.detail === 'string' ? e.detail : '',
+    };
+  };
+
+  const lastEvent = parseEvent(raw.lastEvent);
+  const eventsRaw = Array.isArray(raw.events) ? raw.events : [];
+  const events: MonopolyGameEvent[] = eventsRaw
+    .map(parseEvent)
+    .filter((e): e is MonopolyGameEvent => e !== null);
+
+  const botSpeedRaw = raw.botSpeed;
+  const botSpeed: MonopolyBotSpeed =
+    botSpeedRaw === 'RELAXED' || botSpeedRaw === 'FAST' || botSpeedRaw === 'NORMAL'
+      ? botSpeedRaw
+      : 'NORMAL';
+
   const phaseRaw = raw.phase;
   const phase: MonopolyPhase =
     phaseRaw === 'BUY_DECISION' || phaseRaw === 'MANAGE' || phaseRaw === 'DEBT' || phaseRaw === 'FINISHED'
@@ -401,6 +497,7 @@ export function parseMonopolyState(raw: Record<string, unknown>): MonopolyPublic
     phase,
     round: typeof raw.round === 'number' ? raw.round : 1,
     maxRounds: typeof raw.maxRounds === 'number' ? raw.maxRounds : 40,
+    botSpeed,
     turnCount: typeof raw.turnCount === 'number' ? raw.turnCount : 0,
     turnOrder,
     dice: [d1, d2],
@@ -419,6 +516,8 @@ export function parseMonopolyState(raw: Record<string, unknown>): MonopolyPublic
     mortgaged,
     lastMove,
     lastCard,
+    lastEvent,
+    events,
     logs,
   };
 }
