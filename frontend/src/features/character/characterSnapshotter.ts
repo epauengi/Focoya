@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {
   applyCharacterPose,
   buildCharacterRig,
+  loadCharacter,
   disposeCharacterRig,
 } from "./characterBuilder3D";
 import {
@@ -88,12 +89,12 @@ export function getCharacterFallbackDataUrl(
   )}`;
 }
 
-function renderSnapshotNow(
+async function renderSnapshotNow(
   appearance: CharacterAppearance,
   variant: CharacterSnapshotVariant,
   pose: CharacterPose,
   size: number,
-): string | null {
+): Promise<string | null> {
   const renderer = getSharedRenderer();
   if (!renderer) return null;
 
@@ -114,7 +115,7 @@ function renderSnapshotNow(
     rimLight.position.set(-2.6, 2.2, -2.5);
     scene.add(rimLight);
 
-    const rig = buildCharacterRig(appearance);
+    const rig = buildCharacterRig(appearance, await loadCharacter(appearance));
     // Slight three-quarter turn reads more alive than flat front
     rig.root.rotation.y = variant === "head" ? -0.18 : -0.26;
     applyCharacterPose(rig, pose, 0.35, true);
@@ -122,14 +123,15 @@ function renderSnapshotNow(
 
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
     if (variant === "head") {
-      camera.position.set(0, 0.96, 3.05);
-      camera.lookAt(0, 0.9, 0);
+      camera.position.set(0, 0.96, 3.55);
+      camera.lookAt(0, 0.94, 0);
     } else if (variant === "bust") {
       camera.position.set(0, 0.62, 4.15);
       camera.lookAt(0, 0.45, 0);
     } else {
-      camera.position.set(0, 0.57, 6);
-      camera.lookAt(0, 0.37, 0);
+      const tall = appearance.headgearCode === "h7";
+      camera.position.set(0, 0.6, tall ? 6.35 : 5.55);
+      camera.lookAt(0, tall ? 0.52 : 0.3, 0);
     }
 
     renderer.setClearColor(0x000000, 0);
@@ -161,18 +163,18 @@ let draining = false;
 function scheduleDrain() {
   if (draining) return;
   draining = true;
-  const run = () => {
+  const run = async () => {
     const job = queue.shift();
     if (!job) {
       draining = false;
       return;
     }
-    inflight.delete(job.key);
     const cached = getCachedCharacterSnapshot(job.appearance, job.variant, job.pose, job.size);
     const result =
       cached ??
-      renderSnapshotNow(job.appearance, job.variant, job.pose, job.size) ??
+      await renderSnapshotNow(job.appearance, job.variant, job.pose, job.size) ??
       getCharacterFallbackDataUrl(job.appearance, job.variant);
+    inflight.delete(job.key);
     if (!cached && result.startsWith("data:image/png")) {
       setLru(job.key, result);
     }

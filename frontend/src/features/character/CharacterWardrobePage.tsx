@@ -509,7 +509,7 @@ function CharacterWardrobeStudio({
                         appearance={cardAppearance}
                         variant="full"
                         pose={pose}
-                        size={200}
+                        size={320}
                         alt=""
                       />
                     </span>

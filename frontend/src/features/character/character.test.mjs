@@ -11,6 +11,20 @@ const modelCode = ts.transpileModule(modelSource, {
 }).outputText;
 const model = await import(`data:text/javascript;base64,${Buffer.from(modelCode).toString("base64")}`);
 
+it("ships self-contained KayKit rigs with wardrobe anchors and all three poses", () => {
+  for (const name of ["Knight", "Rogue", "Rogue_Hooded", "Mage", "Barbarian"]) {
+    const data = fs.readFileSync(new URL(`../../../public/characters/${name}.glb`, import.meta.url));
+    assert.equal(data.toString("ascii", 0, 4), "glTF");
+    assert.equal(data.readUInt32LE(8), data.length);
+    const gltf = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12)));
+    assert.deepEqual(gltf.animations.map((clip) => clip.name).sort(), ["Cheer", "Idle", "Sit_Floor_Idle"]);
+    for (const joint of ["head", "chest", "hand.l", "hand.r"]) {
+      assert.ok(gltf.nodes.some((node) => node.name === joint), `${name}: ${joint}`);
+    }
+    assert.ok(gltf.images.every((image) => gltf.bufferViews[image.bufferView]));
+  }
+});
+
 describe("characterModel", () => {
   it("encodes and decodes compact avatarKey strictly under 50 chars", () => {
     const appearance = {
