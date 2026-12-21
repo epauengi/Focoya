@@ -40,6 +40,35 @@ public class MonopolyGameEngine implements GameEngine {
     private static final Set<Integer> ALLOWED_MAX_ROUNDS = Set.of(0, 30, 40, 50);
     private static final Set<Integer> ALLOWED_MAX_PLAYERS = Set.of(2, 3, 4);
     private static final int MAX_LOGS = 14;
+    private static final int MAX_EVENTS = 10;
+
+    public enum BotSpeed {
+        RELAXED("Chậm rãi"),
+        NORMAL("Chuẩn"),
+        FAST("Nhanh");
+
+        private final String label;
+
+        BotSpeed(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public static BotSpeed parseStrict(String raw) {
+            if (raw == null || raw.isBlank()) {
+                return NORMAL;
+            }
+            return switch (raw.trim().toUpperCase(java.util.Locale.ROOT)) {
+                case "RELAXED" -> RELAXED;
+                case "NORMAL" -> NORMAL;
+                case "FAST" -> FAST;
+                default -> throw new IllegalArgumentException("Tốc độ Bot chỉ hỗ trợ RELAXED, NORMAL hoặc FAST.");
+            };
+        }
+    }
 
     private final RandomGenerator rng;
 
@@ -60,6 +89,17 @@ public class MonopolyGameEngine implements GameEngine {
     }
 
     public record LogEntry(long seq, String actor, String text, String tone) {}
+
+    public record GameEvent(
+            long seq,
+            String kind,
+            String actor,
+            String target,
+            Integer tileIndex,
+            Integer amount,
+            String headline,
+            String detail
+    ) {}
 
     public static final class PlayerState {
         int cash = VietnamMonopolyBoard.STARTING_CASH;
@@ -92,6 +132,7 @@ public class MonopolyGameEngine implements GameEngine {
         Phase phase = Phase.ROLL;
         int round = 1;
         final int maxRounds;
+        BotSpeed botSpeed;
         int turnCount = 0;
         int doublesCount = 0;
         boolean extraRollPending = false;
@@ -100,6 +141,7 @@ public class MonopolyGameEngine implements GameEngine {
         long moveSeq = 0;
         long cardSeq = 0;
         long logSeq = 0;
+        long eventSeq = 0;
         Integer pendingTile = null;
         PlayerSlot debtCreditor = null;
 
@@ -115,9 +157,16 @@ public class MonopolyGameEngine implements GameEngine {
 
         Map<String, Object> lastMove = null;
         Map<String, Object> lastCard = null;
+        Map<String, Object> lastEvent = null;
+        final Deque<GameEvent> events = new ArrayDeque<>();
         final Deque<LogEntry> logs = new ArrayDeque<>();
 
         MonopolyState(List<PlayerSlot> activePlayers, PlayerSlot startingPlayer, int maxRounds, RandomGenerator rng) {
+            this(activePlayers, startingPlayer, maxRounds, BotSpeed.NORMAL, rng);
+        }
+
+        MonopolyState(List<PlayerSlot> activePlayers, PlayerSlot startingPlayer, int maxRounds,
+                      BotSpeed botSpeed, RandomGenerator rng) {
             List<PlayerSlot> normalized = (activePlayers == null || activePlayers.size() < 2)
                     ? List.of(PlayerSlot.P1, PlayerSlot.P2)
                     : List.copyOf(activePlayers);
@@ -127,6 +176,7 @@ public class MonopolyGameEngine implements GameEngine {
             this.currentTurn = start;
             this.currentTurnOrderIndex = normalized.indexOf(start);
             this.maxRounds = maxRounds;
+            this.botSpeed = botSpeed == null ? BotSpeed.NORMAL : botSpeed;
             for (PlayerSlot slot : normalized) {
                 players.put(slot, new PlayerState());
             }
@@ -146,6 +196,39 @@ public class MonopolyGameEngine implements GameEngine {
                 logs.removeFirst();
             }
             logs.addLast(new LogEntry(logSeq, actor, text, tone));
+        }
+
+        void recordEvent(String kind, PlayerSlot actor, PlayerSlot target,
+                         Integer tileIndex, Integer amount, String headline, String detail) {
+            eventSeq++;
+            GameEvent evt = new GameEvent(
+                    eventSeq,
+                    kind,
+                    actor == null ? null : actor.name(),
+                    target == null ? null : target.name(),
+                    tileIndex,
+                    amount,
+                    headline,
+                    detail
+            );
+            if (events.size() >= MAX_EVENTS) {
+                events.removeFirst();
+            }
+            events.addLast(evt);
+            this.lastEvent = eventToMap(evt);
+        }
+
+        private static Map<String, Object> eventToMap(GameEvent evt) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("seq", evt.seq());
+            m.put("kind", evt.kind());
+            m.put("actor", evt.actor());
+            m.put("target", evt.target());
+            m.put("tileIndex", evt.tileIndex());
+            m.put("amount", evt.amount());
+            m.put("headline", evt.headline());
+            m.put("detail", evt.detail());
+            return m;
         }
 
         void recordMove(PlayerSlot actor, int from, int to, boolean passedGo,
@@ -182,7 +265,7 @@ public class MonopolyGameEngine implements GameEngine {
                 false,
                 45,
                 List.of(30, 45, 60, 90),
-                Map.of("maxRounds", DEFAULT_MAX_ROUNDS, "maxPlayers", DEFAULT_MAX_PLAYERS),
+                Map.of("maxRounds", DEFAULT_MAX_ROUNDS, "maxPlayers", DEFAULT_MAX_PLAYERS, "botSpeed", BotSpeed.NORMAL.name()),
                 2,
                 4
         );
@@ -192,6 +275,7 @@ public class MonopolyGameEngine implements GameEngine {
     public Map<String, Object> validateAndNormalizeConfig(Map<String, Object> rawConfig) {
         int maxRounds = DEFAULT_MAX_ROUNDS;
         int maxPlayers = DEFAULT_MAX_PLAYERS;
+        BotSpeed botSpeed = BotSpeed.NORMAL;
         if (rawConfig != null && rawConfig.containsKey("maxRounds") && rawConfig.get("maxRounds") != null) {
             Object raw = rawConfig.get("maxRounds");
             if (raw instanceof Number num) {
@@ -222,7 +306,15 @@ public class MonopolyGameEngine implements GameEngine {
         if (!ALLOWED_MAX_PLAYERS.contains(maxPlayers)) {
             throw new IllegalArgumentException("Số người chơi tối đa chỉ hỗ trợ 2, 3 hoặc 4 người.");
         }
-        return Map.of("maxRounds", maxRounds, "maxPlayers", maxPlayers);
+        if (rawConfig != null && rawConfig.containsKey("botSpeed") && rawConfig.get("botSpeed") != null) {
+            Object raw = rawConfig.get("botSpeed");
+            if (raw instanceof String str) {
+                botSpeed = BotSpeed.parseStrict(str);
+            } else {
+                throw new IllegalArgumentException("Tốc độ Bot chỉ hỗ trợ RELAXED, NORMAL hoặc FAST.");
+            }
+        }
+        return Map.of("maxRounds", maxRounds, "maxPlayers", maxPlayers, "botSpeed", botSpeed.name());
     }
 
     @Override
@@ -234,13 +326,21 @@ public class MonopolyGameEngine implements GameEngine {
     public Object createInitialState(Map<String, Object> config, List<PlayerSlot> activePlayers,
                                      PlayerSlot startingPlayer, Instant now) {
         int maxRounds = DEFAULT_MAX_ROUNDS;
+        BotSpeed botSpeed = BotSpeed.NORMAL;
         if (config != null && config.get("maxRounds") instanceof Number num) {
             maxRounds = num.intValue();
         }
         if (!ALLOWED_MAX_ROUNDS.contains(maxRounds)) {
             maxRounds = DEFAULT_MAX_ROUNDS;
         }
-        MonopolyState state = new MonopolyState(activePlayers, startingPlayer, maxRounds, rng);
+        if (config != null && config.get("botSpeed") instanceof String str) {
+            try {
+                botSpeed = BotSpeed.parseStrict(str);
+            } catch (IllegalArgumentException ignored) {
+                botSpeed = BotSpeed.NORMAL;
+            }
+        }
+        MonopolyState state = new MonopolyState(activePlayers, startingPlayer, maxRounds, botSpeed, rng);
         state.addLog(null, "Ván đấu Cờ Tỷ Phú Việt Nam bắt đầu (" + state.turnOrder.size() + " người chơi)! Mỗi bên nhận 1.500 Tr.", "info");
         return state;
     }
@@ -250,6 +350,9 @@ public class MonopolyGameEngine implements GameEngine {
         MonopolyState state = (MonopolyState) rawState;
         if (state.phase == Phase.FINISHED || state.currentTurn == null) {
             return ActionResult.rejected("MATCH_FINISHED", "Ván đấu đã kết thúc.");
+        }
+        if ("SET_BOT_SPEED".equals(actionType)) {
+            return handleSetBotSpeed(state, actor, payload);
         }
         if (actor != state.currentTurn) {
             return ActionResult.rejected("NOT_YOUR_TURN", "Chưa tới lượt của bạn.");
@@ -276,6 +379,26 @@ public class MonopolyGameEngine implements GameEngine {
         return result;
     }
 
+    private ActionResult handleSetBotSpeed(MonopolyState state, PlayerSlot actor, JsonNode payload) {
+        if (actor == null || state.players.get(actor) == null) {
+            return ActionResult.rejected("NOT_IN_MATCH", "Bạn không ở trong ván đấu này.");
+        }
+        if (payload == null || !payload.has("speed") || !payload.get("speed").isTextual()) {
+            return ActionResult.rejected("INVALID_PAYLOAD", "Thiếu thông tin tốc độ Bot.");
+        }
+        BotSpeed nextSpeed;
+        try {
+            nextSpeed = BotSpeed.parseStrict(payload.get("speed").asText());
+        } catch (IllegalArgumentException ex) {
+            return ActionResult.rejected("INVALID_PAYLOAD", ex.getMessage());
+        }
+        if (state.botSpeed != nextSpeed) {
+            state.botSpeed = nextSpeed;
+            state.addLog(actor.name(), "Đã chuyển tốc độ Bot sang " + nextSpeed.label() + ".", "info");
+        }
+        return ActionResult.ok(false);
+    }
+
     private ActionResult handleRollDice(MonopolyState state, PlayerSlot actor) {
         if (state.phase != Phase.ROLL) {
             return ActionResult.rejected("INVALID_PHASE", "Bạn không thể tung xúc xắc lúc này.");
@@ -295,6 +418,7 @@ public class MonopolyGameEngine implements GameEngine {
                 state.doublesCount = 0;
                 state.extraRollPending = false;
                 state.addLog(actor.name(), "Tung đôi " + d1 + " + " + d2 + " và được rời Trại Tạm Giam!", "good");
+                state.recordEvent("JAIL_ESCAPE", actor, null, player.position, null, "Thoát trại bằng đôi " + d1 + "-" + d2, "Rời Trại Tạm Giam");
                 return moveAndResolve(state, actor, sum, false, "JAIL_ESCAPE_DOUBLES");
             }
             player.jailTurns++;
@@ -304,6 +428,7 @@ public class MonopolyGameEngine implements GameEngine {
                 player.cash -= VietnamMonopolyBoard.JAIL_FINE;
                 state.extraRollPending = false;
                 state.addLog(actor.name(), "Lượt 3 trong trại: nộp phạt 50 Tr và di chuyển " + sum + " ô.", "warn");
+                state.recordEvent("JAIL_ESCAPE", actor, null, player.position, -VietnamMonopolyBoard.JAIL_FINE, "Ra tù (nộp phạt bắt buộc)", "Lượt 3 trong trại");
                 if (player.cash < 0) {
                     ActionResult debtRes = handleNegativeCash(state, actor, null);
                     if (debtRes != null) {
@@ -317,6 +442,7 @@ public class MonopolyGameEngine implements GameEngine {
             state.extraRollPending = false;
             state.recordMove(actor, player.position, player.position, false, state.lastDice, false, false, "JAIL_STAY");
             state.addLog(actor.name(), "Tung " + d1 + " + " + d2 + " (không đôi). Còn trong trại (" + player.jailTurns + "/3).", "warn");
+            state.recordEvent("ROLL", actor, null, player.position, null, "Tung " + d1 + " + " + d2 + " (không đôi)", "Còn trong trại (" + player.jailTurns + "/3)");
             return ActionResult.ok(true);
         }
 
@@ -328,9 +454,11 @@ public class MonopolyGameEngine implements GameEngine {
             }
             state.extraRollPending = true;
             state.addLog(actor.name(), "Tung đôi " + d1 + " + " + d2 + " (" + sum + " ô) — được tung thêm!", "good");
+            state.recordEvent("ROLL", actor, null, player.position, sum, "Tung đôi " + d1 + " + " + d2 + "!", "Được tung thêm lượt");
         } else {
             state.extraRollPending = false;
             state.addLog(actor.name(), "Tung xúc xắc được " + d1 + " + " + d2 + " (" + sum + " ô).", "info");
+            state.recordEvent("ROLL", actor, null, player.position, sum, "Tung được " + d1 + " + " + d2, "Di chuyển " + sum + " ô");
         }
 
         return moveAndResolve(state, actor, sum, isDoubles, "ROLL");
@@ -347,6 +475,7 @@ public class MonopolyGameEngine implements GameEngine {
         if (passedGo) {
             player.cash += VietnamMonopolyBoard.GO_SALARY;
             state.addLog(actor.name(), "Đi qua ô Xuất Phát, nhận +" + VietnamMonopolyBoard.GO_SALARY + " Tr.", "good");
+            state.recordEvent("PASS_GO", actor, null, 0, VietnamMonopolyBoard.GO_SALARY, "Qua Xuất Phát!", "Nhận lương vòng mới");
         }
 
         state.recordMove(actor, from, to, passedGo, state.lastDice, isDoubles, false, reason);
@@ -370,6 +499,7 @@ public class MonopolyGameEngine implements GameEngine {
             case TAX -> {
                 player.cash -= tile.price();
                 state.addLog(actor.name(), "Nộp " + tile.name() + ": -" + tile.price() + " Tr.", "warn");
+                state.recordEvent("TAX", actor, null, tileIndex, -tile.price(), tile.name(), "Nộp ngân sách");
                 ActionResult debt = handleNegativeCash(state, actor, null);
                 if (debt != null) {
                     return debt;
@@ -406,6 +536,7 @@ public class MonopolyGameEngine implements GameEngine {
                 player.cash -= rent;
                 state.players.get(owner).cash += rent;
                 state.addLog(actor.name(), "Trả tiền thuê " + tile.name() + ": " + rent + " Tr cho " + owner.name() + ".", "warn");
+                state.recordEvent("RENT", actor, owner, tileIndex, rent, "Trả tiền thuê", tile.name());
                 ActionResult debt = handleNegativeCash(state, actor, owner);
                 if (debt != null) {
                     return debt;
@@ -431,6 +562,13 @@ public class MonopolyGameEngine implements GameEngine {
 
         PlayerState player = state.players.get(actor);
         state.addLog(actor.name(), "Rút thẻ " + (card.deck().equals("CHANCE") ? "Cơ Hội" : "Khí Vận") + ": " + card.title() + ".", "info");
+        Integer cardAmount = switch (card.effect()) {
+            case CASH -> card.amount();
+            case COLLECT_FROM_OPPONENT -> card.amount();
+            case PAY_OPPONENT -> -card.amount();
+            default -> null;
+        };
+        state.recordEvent("CARD", actor, null, player.position, cardAmount, card.title(), card.description());
 
         switch (card.effect()) {
             case CASH -> {
@@ -573,6 +711,7 @@ public class MonopolyGameEngine implements GameEngine {
         player.inJail = false;
         player.jailTurns = 0;
         state.addLog(actor.name(), "Nộp phạt 50 Tr để ra khỏi Trại Tạm Giam.", "info");
+        state.recordEvent("JAIL_ESCAPE", actor, null, player.position, -VietnamMonopolyBoard.JAIL_FINE, "Nộp phạt ra tù", "Đã rời Trại Tạm Giam");
         return ActionResult.ok(false);
     }
 
@@ -592,6 +731,7 @@ public class MonopolyGameEngine implements GameEngine {
         player.jailTurns = 0;
         returnJailCardToDeck(state);
         state.addLog(actor.name(), "Sử dụng thẻ Miễn Vào Tù.", "good");
+        state.recordEvent("JAIL_ESCAPE", actor, null, player.position, null, "Dùng thẻ Miễn Vào Tù", "Đã rời Trại Tạm Giam");
         return ActionResult.ok(false);
     }
 
@@ -613,6 +753,11 @@ public class MonopolyGameEngine implements GameEngine {
         state.pendingTile = null;
         state.phase = Phase.MANAGE;
         state.addLog(actor.name(), "Mua " + tile.name() + " với giá " + tile.price() + " Tr.", "good");
+        state.recordEvent("BUY", actor, null, tileIndex, -tile.price(), "Mua " + tile.name(), "Đầu tư bất động sản");
+        if (tile.type() == TileType.PROPERTY && hasFullGroup(state, actor, tile.group())) {
+            state.recordEvent("MONOPOLY_SET", actor, null, tileIndex, null, "Đủ bộ màu!", tile.name());
+            state.addLog(actor.name(), "Hoàn thành trọn bộ màu tại " + tile.name() + " (×2 tiền thuê)!", "good");
+        }
         return ActionResult.ok(false);
     }
 
@@ -620,10 +765,12 @@ public class MonopolyGameEngine implements GameEngine {
         if (state.phase != Phase.BUY_DECISION || state.pendingTile == null) {
             return ActionResult.rejected("INVALID_PHASE", "Hiện không có giao dịch mua đất.");
         }
-        TileDef tile = VietnamMonopolyBoard.tile(state.pendingTile);
+        int tileIndex = state.pendingTile;
+        TileDef tile = VietnamMonopolyBoard.tile(tileIndex);
         state.pendingTile = null;
         state.phase = Phase.MANAGE;
         state.addLog(actor.name(), "Bỏ qua không mua " + tile.name() + ".", "info");
+        state.recordEvent("SKIP", actor, null, tileIndex, null, "Bỏ qua " + tile.name(), "Không mua đất");
         return ActionResult.ok(false);
     }
 
@@ -667,6 +814,7 @@ public class MonopolyGameEngine implements GameEngine {
         state.houses[tileIndex] = current + 1;
         String built = state.houses[tileIndex] == VietnamMonopolyBoard.HOTEL_LEVEL ? "Khách sạn" : ("Nhà cấp " + state.houses[tileIndex]);
         state.addLog(actor.name(), "Xây " + built + " tại " + tile.name() + " (-" + tile.houseCost() + " Tr).", "good");
+        state.recordEvent("BUILD", actor, null, tileIndex, -tile.houseCost(), "Xây " + built, tile.name());
         return ActionResult.ok(false);
     }
 
@@ -698,6 +846,7 @@ public class MonopolyGameEngine implements GameEngine {
         PlayerState player = state.players.get(actor);
         player.cash += refund;
         state.addLog(actor.name(), "Bán 1 công trình tại " + tile.name() + " (+" + refund + " Tr).", "info");
+        state.recordEvent("SELL", actor, null, tileIndex, refund, "Bán công trình", tile.name());
 
         if (state.phase == Phase.DEBT && player.cash >= 0) {
             state.debtCreditor = null;
@@ -734,6 +883,7 @@ public class MonopolyGameEngine implements GameEngine {
         PlayerState player = state.players.get(actor);
         player.cash += gain;
         state.addLog(actor.name(), "Thế chấp " + tile.name() + " nhận +" + gain + " Tr.", "warn");
+        state.recordEvent("MORTGAGE", actor, null, tileIndex, gain, "Thế chấp " + tile.name(), "Nhận tiền mặt tạm thời");
 
         if (state.phase == Phase.DEBT && player.cash >= 0) {
             state.debtCreditor = null;
@@ -765,6 +915,7 @@ public class MonopolyGameEngine implements GameEngine {
         player.cash -= cost;
         state.mortgaged[tileIndex] = false;
         state.addLog(actor.name(), "Chuộc lại " + tile.name() + " (-" + cost + " Tr).", "good");
+        state.recordEvent("UNMORTGAGE", actor, null, tileIndex, -cost, "Chuộc lại " + tile.name(), "Khôi phục thu tiền thuê");
         return ActionResult.ok(false);
     }
 
@@ -926,6 +1077,7 @@ public class MonopolyGameEngine implements GameEngine {
         loserState.inJail = false;
         loserState.jailTurns = 0;
         state.debtCreditor = null;
+        state.recordEvent("BANKRUPT", loser, creditor, loserState.position, null, "Phá sản!", creditor != null ? "Tài sản chuyển cho " + creditor.name() : "Tài sản trả về Ngân hàng");
 
         List<PlayerSlot> survivors = new ArrayList<>();
         for (PlayerSlot slot : state.turnOrder) {
@@ -964,6 +1116,7 @@ public class MonopolyGameEngine implements GameEngine {
         state.phase = Phase.MANAGE;
         state.recordMove(actor, from, VietnamMonopolyBoard.JAIL_TILE, false, state.lastDice, false, true, "GO_TO_JAIL");
         state.addLog(actor.name(), message, "warn");
+        state.recordEvent("JAIL", actor, null, VietnamMonopolyBoard.JAIL_TILE, null, "Vào Trại Tạm Giam!", message);
     }
 
     private int calculateRent(MonopolyState state, TileDef tile, PlayerSlot owner,
@@ -1151,10 +1304,16 @@ public class MonopolyGameEngine implements GameEngine {
             logsList.add(l);
         }
 
+        List<Map<String, Object>> eventsList = new ArrayList<>(state.events.size());
+        for (GameEvent evt : state.events) {
+            eventsList.add(MonopolyState.eventToMap(evt));
+        }
+
         Map<String, Object> view = new HashMap<>();
         view.put("phase", state.phase.name());
         view.put("round", state.round);
         view.put("maxRounds", state.maxRounds);
+        view.put("botSpeed", state.botSpeed.name());
         view.put("turnCount", state.turnCount);
         view.put("turnOrder", orderList);
         view.put("dice", List.of(state.lastDice[0], state.lastDice[1]));
@@ -1168,6 +1327,8 @@ public class MonopolyGameEngine implements GameEngine {
         view.put("mortgaged", mortgagedList);
         view.put("lastMove", state.lastMove);
         view.put("lastCard", state.lastCard);
+        view.put("lastEvent", state.lastEvent);
+        view.put("events", eventsList);
         view.put("logs", logsList);
         return view;
     }

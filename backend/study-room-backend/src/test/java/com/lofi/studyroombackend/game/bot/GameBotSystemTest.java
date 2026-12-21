@@ -4,8 +4,10 @@ import com.lofi.studyroombackend.entity.UserEntity;
 import com.lofi.studyroombackend.game.CaroRulesEngine;
 import com.lofi.studyroombackend.game.bot.strategies.DeductionBotStrategies;
 import com.lofi.studyroombackend.game.bot.strategies.GridBoardBotStrategies;
+import com.lofi.studyroombackend.game.bot.strategies.LudoBotStrategy;
 import com.lofi.studyroombackend.game.bot.strategies.MonopolyBotStrategy;
 import com.lofi.studyroombackend.game.bot.strategies.SpeedBotStrategies;
+import com.lofi.studyroombackend.game.bot.strategies.WerewolfBotStrategy;
 import com.lofi.studyroombackend.game.engine.ActionResult;
 import com.lofi.studyroombackend.game.engine.GameEngine;
 import com.lofi.studyroombackend.game.engine.GameEngineCatalog;
@@ -24,6 +26,7 @@ import com.lofi.studyroombackend.game.games.ConnectFourGameEngine;
 import com.lofi.studyroombackend.game.games.DotsAndBoxesGameEngine;
 import com.lofi.studyroombackend.game.games.GomokuGameEngine;
 import com.lofi.studyroombackend.game.games.HexGameEngine;
+import com.lofi.studyroombackend.game.games.LudoGameEngine;
 import com.lofi.studyroombackend.game.games.MancalaGameEngine;
 import com.lofi.studyroombackend.game.games.MathDuelGameEngine;
 import com.lofi.studyroombackend.game.games.MemoryMatchGameEngine;
@@ -32,6 +35,7 @@ import com.lofi.studyroombackend.game.games.NumberRaceGameEngine;
 import com.lofi.studyroombackend.game.games.ReactionBattleGameEngine;
 import com.lofi.studyroombackend.game.games.ReversiGameEngine;
 import com.lofi.studyroombackend.game.games.UltimateTttGameEngine;
+import com.lofi.studyroombackend.game.games.WerewolfGameEngine;
 import com.lofi.studyroombackend.game.games.WordDuelGameEngine;
 import com.lofi.studyroombackend.realtime.PresenceRegistry;
 import com.lofi.studyroombackend.realtime.StompSecurityInterceptor;
@@ -78,6 +82,8 @@ class GameBotSystemTest {
         SpeedBotStrategies speed = new SpeedBotStrategies();
         return new GameBotCatalog(List.of(
                 new MonopolyBotStrategy(),
+                new LudoBotStrategy(),
+                new WerewolfBotStrategy(),
                 grid.gomokuBotStrategy(),
                 grid.connectFourBotStrategy(),
                 grid.reversiBotStrategy(),
@@ -113,7 +119,9 @@ class GameBotSystemTest {
                 new CheckersGameEngine(),
                 new HexGameEngine(),
                 new WordDuelGameEngine(),
-                new MonopolyGameEngine()
+                new MonopolyGameEngine(),
+                new LudoGameEngine(),
+                new WerewolfGameEngine()
         ));
     }
 
@@ -245,6 +253,120 @@ class GameBotSystemTest {
         service.leave("sh", host.getId(), summary.id());
         assertThat(live.hasConnectedHuman()).isFalse();
         assertThat(scheduler.activeBotTasks()).isZero();
+    }
+
+    @Test
+    void monopolyBotUsesAnimationAwarePacingAndRespectsBotSpeed() {
+        MonopolyBotStrategy strategy = new MonopolyBotStrategy();
+        MonopolyGameEngine engine = new MonopolyGameEngine();
+        List<PlayerSlot> four = List.of(PlayerSlot.P1, PlayerSlot.P2, PlayerSlot.P3, PlayerSlot.P4);
+
+        Map<String, Object> baseView = new HashMap<>(engine.toPublicView(
+                engine.createInitialState(Map.of("botSpeed", "NORMAL"), four, PlayerSlot.P2, NOW),
+                PlayerSlot.P2
+        ));
+        baseView.put("phase", "BUY_DECISION");
+        baseView.put("pendingTile", 8);
+        baseView.put("lastMove", Map.of(
+                "seq", 1L,
+                "actor", "P2",
+                "from", 0,
+                "to", 8,
+                "passedGo", false,
+                "sentToJail", false,
+                "reason", "ROLL"
+        ));
+
+        Map<String, Object> normalMem = new HashMap<>();
+        BotDecision buyAfterMove = strategy.decide(baseView, PlayerSlot.P2, BotDifficulty.MEDIUM, normalMem, new Random(7L))
+                .orElseThrow();
+        // 8-step move: 720ms dice + 1560ms hop + 1100ms think = >= 3380ms
+        assertThat(buyAfterMove.delayMs()).isGreaterThanOrEqualTo(3300L);
+
+        // Subsequent MANAGE / END_TURN reuses seenMoveSeq -> no duplicate hop wait
+        baseView.put("phase", "MANAGE");
+        BotDecision endTurn = strategy.decide(baseView, PlayerSlot.P2, BotDifficulty.MEDIUM, normalMem, new Random(7L))
+                .orElseThrow();
+        assertThat(endTurn.delayMs()).isLessThan(buyAfterMove.delayMs() - 1200L);
+
+        // Compare speed multipliers on fresh memory with same move
+        baseView.put("phase", "BUY_DECISION");
+        baseView.put("botSpeed", "RELAXED");
+        long relaxedDelay = strategy.decide(baseView, PlayerSlot.P2, BotDifficulty.MEDIUM, new HashMap<>(), new Random(7L))
+                .orElseThrow().delayMs();
+        baseView.put("botSpeed", "NORMAL");
+        long normalDelay = strategy.decide(baseView, PlayerSlot.P2, BotDifficulty.MEDIUM, new HashMap<>(), new Random(7L))
+                .orElseThrow().delayMs();
+        baseView.put("botSpeed", "FAST");
+        long fastDelay = strategy.decide(baseView, PlayerSlot.P2, BotDifficulty.MEDIUM, new HashMap<>(), new Random(7L))
+                .orElseThrow().delayMs();
+
+        assertThat(relaxedDelay).isGreaterThan(normalDelay);
+        assertThat(normalDelay).isGreaterThan(fastDelay);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void rematchWithBotsStartsImmediatelyWhenHumanRequestsRematch() {
+        MutableClock clock = new MutableClock(NOW);
+        GameRoomRegistry registry = new GameRoomRegistry(clock);
+        GameEngineCatalog engines = buildEngineCatalog();
+        GameBotCatalog bots = buildBotCatalog();
+
+        Map<UUID, UserEntity> users = new HashMap<>();
+        UserRepository userRepo = mock(UserRepository.class);
+        when(userRepo.findById(any(UUID.class))).thenAnswer(call -> Optional.ofNullable(users.get(call.getArgument(0))));
+
+        JwtTokenProvider jwt = new JwtTokenProvider("bot-rematch-test-secret-at-least-32-bytes", 30, 7);
+        StompSecurityInterceptor security = new StompSecurityInterceptor(jwt, new PresenceRegistry(), null);
+        SimpMessagingTemplate messaging = mock(SimpMessagingTemplate.class);
+        FakeTaskScheduler scheduler = new FakeTaskScheduler();
+
+        ObjectProvider<TaskScheduler> turnProv = mock(ObjectProvider.class);
+        when(turnProv.getIfAvailable()).thenReturn(scheduler);
+        ObjectProvider<GameBotCatalog> botCatProv = mock(ObjectProvider.class);
+        when(botCatProv.getIfAvailable()).thenReturn(bots);
+
+        GameSessionService service = new GameSessionService(registry, engines, userRepo, security, messaging, turnProv, botCatProv, turnProv);
+
+        UserEntity host = new UserEntity();
+        host.setId(UUID.randomUUID());
+        host.setEmail("phong-" + UUID.randomUUID() + "@test.local");
+        host.setDisplayName("Phong");
+        users.put(host.getId(), host);
+        auth(security, jwt, "sp", host);
+
+        CreateGameRoomRequest req = new CreateGameRoomRequest();
+        req.setGameType("gomoku");
+        req.setName("Caro Bot Rematch");
+        req.setVisibility("PRIVATE");
+        req.setTurnSeconds(30);
+        req.setBotCount(1);
+        req.setBotDifficulty("MEDIUM");
+
+        GameRoomSummaryResponse created = service.createRoom(req, host.getId());
+        service.join("sp", host.getId(), created.id(), created.inviteCode());
+        service.setReady("sp", host.getId(), created.id(), true);
+
+        GameRoomRegistry.GameRoom room = registry.getRoom(created.id());
+        assertThat(room.status()).isEqualTo(GameRoomStatus.PLAYING);
+        // Bot stays auto-ready for rematch even while playing
+        assertThat(room.seatFor(PlayerSlot.P2).rematchRequested()).isTrue();
+
+        // Human resigns -> match finishes, bot still has rematchRequested = true
+        service.resign("sp", host.getId(), created.id());
+        assertThat(room.status()).isEqualTo(GameRoomStatus.FINISHED);
+        assertThat(room.seatFor(PlayerSlot.P2).rematchRequested()).isTrue();
+        assertThat(room.seatFor(PlayerSlot.P1).rematchRequested()).isFalse();
+        long finishedRevision = room.revision();
+
+        // Single human rematch click immediately starts the next match with the bot starting first
+        service.requestRematch("sp", host.getId(), created.id());
+        assertThat(room.status()).isEqualTo(GameRoomStatus.PLAYING);
+        assertThat(room.startingSlot()).isEqualTo(PlayerSlot.P2);
+        assertThat(room.revision()).isGreaterThan(finishedRevision);
+        assertThat(room.seatFor(PlayerSlot.P2).rematchRequested()).isTrue();
+        assertThat(scheduler.activeBotTasks()).isGreaterThanOrEqualTo(1L);
     }
 
     private static void auth(StompSecurityInterceptor security, JwtTokenProvider jwt, String sessionId, UserEntity user) {
