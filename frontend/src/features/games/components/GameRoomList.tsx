@@ -39,7 +39,7 @@ export function GameRoomList({
 
   const filteredRooms = rooms.filter((room) => (filter === 'ALL' ? true : room.status === filter));
 
-  function renderSeatChip(seat: GameSeatInfo | null, badge: string, slotClass: 'X' | 'O' | 'P3' | 'P4') {
+  function renderSeatChip(seat: GameSeatInfo | null, badge: string, slotClass: 'X' | 'O' | 'P3' | 'P4' | 'P5' | 'P6') {
     if (!seat) {
       return (
         <span className="games-seat-chip games-seat-chip--empty">

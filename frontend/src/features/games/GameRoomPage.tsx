@@ -20,6 +20,7 @@ import { useRoomPreferences } from '../rooms/RoomsLayout';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { GAME_BOARD_REGISTRY } from './boards/boardRegistry';
 import { GameChatBox } from './components/GameChatBox';
+import { EMOTE_META, GameDuelStage3D } from './components/GameDuelStage3D';
 import { GamePlayerCard } from './components/GamePlayerCard';
 import { GameResultModal } from './components/GameResultModal';
 import { getGameAccess, grantGameAccess, subscribeGameAccess } from './engine/gameAccess';
@@ -38,7 +39,7 @@ import {
   playWinFanfare,
   playWoodClack,
 } from './engine/gameSound';
-import { slotsForMaxPlayers, type GameSeatInfo, type PlayerSlot } from './engine/gameTypes';
+import { GAME_EMOTE_CODES, slotsForMaxPlayers, type GameEmoteCode, type GameSeatInfo, type PlayerSlot } from './engine/gameTypes';
 import './games.css';
 import './game-boards.css';
 
@@ -73,9 +74,28 @@ export function GameRoomPage() {
     connection: 'disconnected',
     state: null,
     chatMessages: [],
+    emotesBySlot: {},
     error: '',
     errorCode: null,
   });
+  const [emoteCooling, setEmoteCooling] = useState(false);
+  const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+  }, []);
+
+  const handleSendEmote = useCallback((code: GameEmoteCode) => {
+    if (emoteCooling) return;
+    if (clientRef.current?.sendEmote(code)) {
+      setEmoteCooling(true);
+      if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
+      emoteTimerRef.current = setTimeout(() => {
+        setEmoteCooling(false);
+        emoteTimerRef.current = null;
+      }, 1250);
+    }
+  }, [emoteCooling]);
 
   const clientRef = useRef<ReturnType<typeof createGameClient> | null>(null);
   const prevRevisionRef = useRef<number | null>(null);
@@ -484,7 +504,7 @@ export function GameRoomPage() {
     gameState
     && gameState.status !== 'WAITING'
     && (gameState.inMatchScoreP1 > 0 || gameState.inMatchScoreP2 > 0
-      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship', 'mancala', 'ultimate-ttt', 'checkers', 'hex', 'word-duel', 'monopoly'].includes(effectiveType)),
+      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship', 'mancala', 'ultimate-ttt', 'checkers', 'hex', 'word-duel', 'monopoly', 'ludo', 'werewolf'].includes(effectiveType)),
   );
 
   return (
@@ -573,13 +593,46 @@ export function GameRoomPage() {
 
             {gameState ? (
               <div className="game-board-stage">
+                {!['monopoly', 'ludo', 'werewolf', 'number-race'].includes(effectiveType) && (
+                  <GameDuelStage3D
+                    gameState={gameState}
+                    mode={
+                      effectiveType === 'reaction-battle'
+                        ? 'reaction'
+                        : effectiveType === 'math-duel' || effectiveType === 'word-duel'
+                          ? 'quiz'
+                          : 'duel'
+                    }
+                    emotesBySlot={wsSnapshot.emotesBySlot}
+                  />
+                )}
                 <BoardComponent
                   gameState={gameState}
                   mySlot={mySlot}
                   canAct={canAct}
                   soundEnabled={soundEnabled}
+                  emotesBySlot={wsSnapshot.emotesBySlot}
                   onAction={(actionType, payload) => clientRef.current?.sendAction(actionType, payload) ?? false}
                 />
+
+                {mySlot && wsSnapshot.connection === 'connected' && (
+                  <div className="game-emote-bar" role="group" aria-label="Thả biểu cảm nhanh">
+                    {GAME_EMOTE_CODES.map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        className="game-emote-btn"
+                        disabled={emoteCooling}
+                        title={EMOTE_META[code].label}
+                        aria-label={`Thả biểu cảm ${EMOTE_META[code].label}`}
+                        onClick={() => handleSendEmote(code)}
+                      >
+                        <span aria-hidden="true">{EMOTE_META[code].emoji}</span>
+                        <span className="game-emote-label">{EMOTE_META[code].label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {gameState.status === 'FINISHED' && !resultDismissed && (
                   <GameResultModal

@@ -3,8 +3,9 @@ import { motion } from 'motion/react';
 import { Crown } from 'lucide-react';
 import { playErrorCue, playKeyClick } from '../engine/gameSound';
 import type { GameBoardProps } from './boardTypes';
+import { NumberRaceTrack3D } from './NumberRaceTrack3D';
 
-export function NumberRaceBoard({ gameState, mySlot, canAct, soundEnabled, onAction }: GameBoardProps) {
+export function NumberRaceBoard({ gameState, mySlot, canAct, soundEnabled, emotesBySlot, onAction }: GameBoardProps) {
   const [wrongIdx, setWrongIdx] = useState<number | null>(null);
   const state = gameState.state;
   const board = Array.isArray(state.board) ? (state.board as number[]) : [];
@@ -29,6 +30,13 @@ export function NumberRaceBoard({ gameState, mySlot, canAct, soundEnabled, onAct
 
   return (
     <div className="nr-wrap">
+      <NumberRaceTrack3D
+        gameState={gameState}
+        progressP1={p1}
+        progressP2={p2}
+        target={target}
+        emotesBySlot={emotesBySlot}
+      />
       <div className="nr-lanes">
         <div className={`nr-lane${p1 > p2 ? ' is-leading' : ''}`}>
           <div className="nr-lane-head">
