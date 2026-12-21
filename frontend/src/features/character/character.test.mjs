@@ -26,6 +26,14 @@ it("ships self-contained KayKit rigs with wardrobe anchors and all three poses",
 });
 
 describe("characterModel", () => {
+  it("preserves Santa's hat, coat and beard in avatar keys and SVG fallback", () => {
+    const santa = model.parseBundleConfig("p1:h8:o9:a7:u3");
+    assert.deepEqual(model.decodeCharacterAvatarKey(model.encodeCharacterAvatarKey(santa)), santa);
+    const svg = model.renderCharacterSvgFallback(santa, "full");
+    assert.ok(svg.includes(model.OUTFIT_PALETTES.o9.main));
+    assert.notEqual(svg, model.renderCharacterSvgFallback({ ...santa, accessoryCode: "a0" }, "full"));
+  });
+
   it("encodes and decodes compact avatarKey strictly under 50 chars", () => {
     const appearance = {
       bodyToneCode: "p4",

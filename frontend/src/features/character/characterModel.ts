@@ -126,6 +126,7 @@ export const OUTFIT_PALETTES: Record<string, { main: string; secondary: string; 
   o6: { main: "#96613d", secondary: "#f3e3cf", pants: "#573d2e", shoe: "#e5c9a8" },
   o7: { main: "#e8eef7", secondary: "#f97316", pants: "#cbd5e1", shoe: "#f97316" },
   o8: { main: "#2e2459", secondary: "#fbbf24", pants: "#1e163d", shoe: "#92400e" },
+  o9: { main: "#df2238", secondary: "#fff8ed", pants: "#941629", shoe: "#282232" },
 };
 
 export const RARITY_LABELS: Record<ItemRarity, string> = {
@@ -135,12 +136,12 @@ export const RARITY_LABELS: Record<ItemRarity, string> = {
 };
 
 export const CATEGORY_LABELS: Record<"FEATURED" | Exclude<CharacterItemCategory, "SKIN">, string> = {
-  FEATURED: "Sản phẩm mới",
-  HEADGEAR: "Mũ & Tóc",
+  FEATURED: "Nhân vật",
+  HEADGEAR: "Mũ và tóc",
   OUTFIT: "Trang phục",
   ACCESSORY: "Phụ kiện",
-  BODY_TONE: "Tông màu",
-  AURA: "Hào quang",
+  BODY_TONE: "Màu da",
+  AURA: "Hiệu ứng",
 };
 
 const AVATAR_KEY_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
@@ -415,12 +416,15 @@ export function renderCharacterSvgFallback(
             : appearance.headgearCode === "h7"
               ? "#2e2459"
               : "#1e2f56";
+  const santaHat = appearance.headgearCode === "h8";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">
     <rect x="30" y="54" width="40" height="36" rx="14" fill="${outfit.main}"/>
     <rect x="35" y="86" width="12" height="18" rx="6" fill="${outfit.pants}"/>
     <rect x="53" y="86" width="12" height="18" rx="6" fill="${outfit.pants}"/>
     <circle cx="50" cy="36" r="22" fill="${tone.skin}"/>
-    <path d="M28 33c0-13 10-21 22-21s22 8 22 21c-6-5-38-5-44 0z" fill="${hatColor}"/>
+    <path d="M28 33c0-13 10-21 22-21s22 8 22 21c-6-5-38-5-44 0z" fill="${santaHat ? "#df2238" : hatColor}"/>
+    ${santaHat ? '<rect x="26" y="26" width="48" height="8" rx="4" fill="white"/><circle cx="65" cy="15" r="6" fill="white"/>' : ""}
+    ${appearance.accessoryCode === "a7" ? '<path d="M29 43Q50 54 71 43Q50 93 29 43" fill="white"/>' : ""}
     <ellipse cx="42" cy="40" rx="3.2" ry="4.6" fill="#182033"/>
     <ellipse cx="58" cy="40" rx="3.2" ry="4.6" fill="#182033"/>
     <circle cx="43" cy="38.2" r="1.2" fill="#fff"/>

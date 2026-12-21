@@ -182,6 +182,7 @@ function CharacterWardrobeStudio({
 
   const featuredBannerItem = useMemo(
     () =>
+      hub.catalog.find((i) => i.code === "skin_santa") ??
       hub.catalog.find((i) => i.code === "skin_astro") ??
       hub.catalog.find((i) => i.category === "SKIN") ??
       null,
