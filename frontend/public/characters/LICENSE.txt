@@ -1,33 +1,39 @@
+Focoya 3D Character Assets — Attribution & Licensing
+====================================================
 
-	KayKit : Adventurers Character Pack (1.0)
+This project is a non-commercial university coursework project (SE347).
+All 3D models below are sourced from open-source / free-to-use repositories:
 
-	Created/distributed by Kay Lousberg (www.kaylousberg.com)
-	Creation date: 13/03/2023 09:00
+1. Polyfork Catalog (CC BY 4.0)
+   Source: https://github.com/lucas-martinic/polyfork-catalog (https://polyfork.dev)
+   Assets: presets/student.glb, presets/barista.glb, presets/cat_kid.glb,
+           presets/mushroom_druid.glb, presets/astronaut.glb, presets/santa.glb,
+           presets/witch.glb,
+           accessories/headphones.glb, accessories/wizard_hat.glb,
+           accessories/crown.glb, accessories/backpack.glb,
+           accessories/coffee_cup.glb, accessories/book.glb,
+           accessories/magic_wand.glb, accessories/guitar.glb
 
-			------------------------------
+2. Doraemon, Nobita & Shizuka 3D Characters
+   Source: https://github.com/lnanhkhoa/nobita-house-3d (educational / non-commercial fan project)
+   Assets: presets/doraemon.glb, presets/nobita.glb, presets/shizuka.glb
 
-	License: (Creative Commons Zero, CC0)
-	http://creativecommons.org/publicdomain/zero/1.0/
+3. Chiikawa Usagi 3D Model (MIT License)
+   Source: https://github.com/Rickyoung221/portfolio-template
+   Assets: presets/chiikawa_usagi.glb
 
-	This content is free to use in personal, educational and commercial projects.
+4. Chibi Anime Character (MIT License)
+   Source: https://github.com/banipest/deepseek-chan-3d
+   Assets: presets/sakura.glb
 
-	Support me by using a brand resource provided in this pack or by crediting Kay Lousberg, www.kaylousberg.com (this is not mandatory)
+5. Modular Custom Avatar Parts & Poses
+   Source: https://github.com/adorablemussel/3D-character-creator
+           https://github.com/wass08/r3f-ultimate-character-configurator
+   Assets: custom/Armature.glb, custom/Poses.glb, custom/NakedFullBody.glb,
+           custom/Head_*.glb, custom/Eyes_*.glb, custom/Eyebrow_*.glb,
+           custom/Nose_*.glb, custom/Hair_*.glb, custom/Top_*.glb,
+           custom/Bottom_*.glb, custom/Shoes_*.glb
 
-			------------------------------
-
-    This asset pack is here thanks to all the wonderful people who support KayKit on Patreon and those who buy our EXTRA or SOURCE packs on itch.io.
-
-	And a big, special thank you to my Super Supporters:
-
-	- Brian McBarron
-	- Silva
-
-
-
-			------------------------------
-
-
-	Patreon:  http://patreon.com/kaylousberg
-
-	Follow on Twitter for updates:
-	http://twitter.com/KayLousberg
+6. Modular Hat Accessories (CC0)
+   Source: https://github.com/NoLimitNexus/game-models
+   Assets: accessories/hat_beanie.glb, accessories/hat_cap.glb, accessories/hat_straw.glb

@@ -12,8 +12,9 @@ import {
   parseCharacterItem,
   parseCharacterLoadout,
   parseCharacterPreset,
-  type CharacterAppearance,
+  type CharacterGender,
   type CharacterHubData,
+  type CharacterMode,
   type ClaimQuestResult,
   type MysteryBoxResult,
   type UnlockItemResult,
@@ -29,6 +30,18 @@ function requireCurrent(userId: string, generation: number) {
     throw new ApiError(401, "Vui lòng đăng nhập lại.");
   }
 }
+
+export type UpdateLoadoutPayload = {
+  mode: CharacterMode;
+  activePresetCode?: string | null;
+  baseGender?: CharacterGender;
+  bodyToneCode?: string;
+  headgearCode?: string;
+  outfitCode?: string;
+  accessoryCode?: string;
+  auraCode?: string;
+  stageSceneKey?: string;
+};
 
 export function characterHubQuery(userId: string | undefined, timezone?: string) {
   const tz = timezone ?? (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "Asia/Ho_Chi_Minh");
@@ -54,7 +67,7 @@ export function characterHubQuery(userId: string | undefined, timezone?: string)
 
 export function updateLoadoutMutation(userId: string, generation: number) {
   return mutationOptions({
-    mutationFn: async (payload: CharacterAppearance & { stageSceneKey?: string }) => {
+    mutationFn: async (payload: UpdateLoadoutPayload) => {
       requireCurrent(userId, generation);
       const res = await apiRequest(
         "/character/loadout",
@@ -150,7 +163,15 @@ export function openMysteryBoxMutation(userId: string, generation: number) {
 
 export function createPresetMutation(userId: string, generation: number) {
   return mutationOptions({
-    mutationFn: async (payload: { name: string } & Partial<CharacterAppearance>) => {
+    mutationFn: async (payload: {
+      name: string;
+      baseGender?: CharacterGender;
+      bodyToneCode?: string;
+      headgearCode?: string;
+      outfitCode?: string;
+      accessoryCode?: string;
+      auraCode?: string;
+    }) => {
       requireCurrent(userId, generation);
       const res = await apiRequest(
         "/character/presets",

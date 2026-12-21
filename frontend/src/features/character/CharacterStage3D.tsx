@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RotateCcw, RotateCw } from "lucide-react";
 import {
   applyCharacterPose,
@@ -9,6 +10,7 @@ import {
   type CharacterRig,
 } from "./characterBuilder3D";
 import {
+  encodeCharacterAvatarKey,
   renderCharacterSvgFallback,
   type CharacterAppearance,
   type CharacterPose,
@@ -30,12 +32,17 @@ export function CharacterStage3D({
   const containerRef = useRef<HTMLDivElement>(null);
   const poseRef = useRef<CharacterPose>(pose);
   const [webglFailed, setWebglFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rigRef = useRef<CharacterRig | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rimLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const floorRingRef = useRef<THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> | null>(null);
   const renderOnceRef = useRef<(() => void) | null>(null);
-  const dragRef = useRef({ active: false, lastX: 0, targetYaw: -0.22, yaw: -0.22, velocity: 0 });
+  const dragRef = useRef({ active: false, lastX: 0, targetYaw: -0.18, yaw: -0.18, velocity: 0 });
+
+  const avatarKey = encodeCharacterAvatarKey(appearance);
 
   useEffect(() => {
     poseRef.current = pose;
@@ -45,8 +52,11 @@ export function CharacterStage3D({
   useEffect(() => {
     if (rimLightRef.current) {
       rimLightRef.current.color.set(accentColor);
-      renderOnceRef.current?.();
     }
+    if (floorRingRef.current) {
+      floorRingRef.current.material.color.set(accentColor);
+    }
+    renderOnceRef.current?.();
   }, [accentColor]);
 
   // Mount WebGLRenderer once
@@ -70,7 +80,9 @@ export function CharacterStage3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x000000, 0);
 
     const canvas = renderer.domElement;
@@ -83,39 +95,80 @@ export function CharacterStage3D({
     const scene = new THREE.Scene();
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
-    camera.position.set(0, 0.62, 6.75);
-    camera.lookAt(0, 0.42, 0);
+    // Soft studio IBL reflections
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envTarget.texture;
+    roomEnv.dispose();
 
-    const hemi = new THREE.HemisphereLight("#eef4ff", "#172033", 1.2);
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
+    camera.position.set(0, 1.25, 4.1);
+    camera.lookAt(0, 0.85, 0);
+    cameraRef.current = camera;
+
+    const hemi = new THREE.HemisphereLight("#f4f7ff", "#1e293b", 1.15);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight("#fff6e6", 1.95);
-    keyLight.position.set(2.8, 4.0, 3.6);
+    const keyLight = new THREE.DirectionalLight("#fff6e8", 2.05);
+    keyLight.position.set(2.4, 4.2, 3.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 14;
+    const d = 1.8;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = 2.6;
+    keyLight.shadow.camera.bottom = -0.4;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.radius = 4;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight("#cbd5e1", 0.55);
-    fillLight.position.set(-2.2, 0.8, 2.4);
+    const fillLight = new THREE.DirectionalLight("#cbd5e1", 0.65);
+    fillLight.position.set(-2.5, 1.4, 2.2);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(accentColor, 1.35);
-    rimLight.position.set(-2.6, 2.4, -2.8);
+    const rimLight = new THREE.DirectionalLight(accentColor, 1.45);
+    rimLight.position.set(-2.2, 2.6, -2.6);
     rimLightRef.current = rimLight;
     scene.add(rimLight);
 
-    // Subtle studio floor disc under the character
+    // Soft shadow catcher + luminous pedestal ring at y = 0
+    const shadowCatcher = new THREE.Mesh(
+      new THREE.CircleGeometry(1.5, 48),
+      new THREE.ShadowMaterial({ opacity: 0.34 }),
+    );
+    shadowCatcher.rotation.x = -Math.PI / 2;
+    shadowCatcher.position.y = 0;
+    shadowCatcher.receiveShadow = true;
+    scene.add(shadowCatcher);
+
     const floorRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.92, 1.02, 48),
+      new THREE.RingGeometry(0.68, 0.74, 64),
       new THREE.MeshBasicMaterial({
-        color: "#93c5fd",
+        color: accentColor,
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.28,
         side: THREE.DoubleSide,
       }),
     );
     floorRing.rotation.x = -Math.PI / 2;
-    floorRing.position.y = -1.05;
+    floorRing.position.y = 0.004;
+    floorRingRef.current = floorRing;
     scene.add(floorRing);
+
+    const pedestalDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.68, 64),
+      new THREE.MeshBasicMaterial({
+        color: "#1e293b",
+        transparent: true,
+        opacity: 0.35,
+      }),
+    );
+    pedestalDisc.rotation.x = -Math.PI / 2;
+    pedestalDisc.position.y = 0.001;
+    scene.add(pedestalDisc);
 
     const resize = () => {
       const w = Math.max(container.clientWidth, 1);
@@ -185,10 +238,10 @@ export function CharacterStage3D({
       }
     };
     const onDoubleClick = () => {
-      dragRef.current.targetYaw = -0.22;
+      dragRef.current.targetYaw = -0.18;
       dragRef.current.velocity = 0;
       if (reducedMotion) {
-        dragRef.current.yaw = -0.22;
+        dragRef.current.yaw = -0.18;
         renderFrame(performance.now());
       }
     };
@@ -210,12 +263,21 @@ export function CharacterStage3D({
       renderOnceRef.current = null;
       if (rigRef.current) {
         scene.remove(rigRef.current.root);
-        disposeCharacterRig(rigRef.current.root);
+        disposeCharacterRig(rigRef.current);
         rigRef.current = null;
       }
-      disposeCharacterRig(floorRing);
+      shadowCatcher.geometry.dispose();
+      shadowCatcher.material.dispose();
+      floorRing.geometry.dispose();
+      floorRing.material.dispose();
+      pedestalDisc.geometry.dispose();
+      pedestalDisc.material.dispose();
+      envTarget.dispose();
+      pmrem.dispose();
       sceneRef.current = null;
+      cameraRef.current = null;
       rimLightRef.current = null;
+      floorRingRef.current = null;
       renderer.dispose();
       canvas.remove();
     };
@@ -227,21 +289,41 @@ export function CharacterStage3D({
     const scene = sceneRef.current;
     if (!scene) return;
     let cancelled = false;
-    loadCharacter(appearance).then((source) => {
-      if (cancelled) return;
-      const rig = buildCharacterRig(appearance, source);
-      if (rigRef.current) {
-        scene.remove(rigRef.current.root);
-        disposeCharacterRig(rigRef.current.root);
-      }
-      scene.add(rig.root);
-      rigRef.current = rig;
-      renderOnceRef.current?.();
-    }).catch(() => {
-      if (!cancelled) setWebglFailed(true);
-    });
-    return () => { cancelled = true; };
-  }, [appearance]);
+    setLoading(true);
+    loadCharacter(appearance)
+      .then((source) => {
+        if (cancelled) return;
+        const rig = buildCharacterRig(appearance, source);
+        if (rigRef.current) {
+          scene.remove(rigRef.current.root);
+          disposeCharacterRig(rigRef.current);
+        }
+        scene.add(rig.root);
+        rigRef.current = rig;
+
+        // Frame camera dynamically to fit the character cleanly
+        const cam = cameraRef.current;
+        if (cam) {
+          const midY = rig.boundsHeight * 0.5;
+          const dist = Math.max(3.5, rig.boundsHeight * 2.25);
+          cam.position.set(0, midY + rig.boundsHeight * 0.14, dist);
+          cam.lookAt(0, midY * 0.98, 0);
+        }
+
+        setLoading(false);
+        renderOnceRef.current?.();
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setWebglFailed(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avatarKey]);
 
   if (webglFailed) {
     const svg = renderCharacterSvgFallback(appearance, "full");
@@ -262,13 +344,20 @@ export function CharacterStage3D({
   function rotate(direction: number) {
     const drag = dragRef.current;
     drag.velocity = 0;
-    drag.targetYaw += direction * Math.PI / 6;
+    drag.targetYaw += (direction * Math.PI) / 6;
     drag.yaw = drag.targetYaw;
     renderOnceRef.current?.();
   }
 
   return (
-    <div ref={containerRef} className={className} role="group" aria-label="Sân khấu nhân vật 3D">
+    <div
+      ref={containerRef}
+      className={className}
+      role="group"
+      aria-label="Sân khấu nhân vật 3D"
+      data-loading={loading || undefined}
+    >
+      {loading && <div className="char-stage-loading" aria-hidden="true">Đang tải mô hình 3D…</div>}
       <button type="button" className="char-rotate" aria-label="Xoay trái" onClick={() => rotate(-1)}>
         <RotateCcw size={18} />
       </button>
