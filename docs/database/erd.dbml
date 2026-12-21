@@ -22,6 +22,7 @@ Table gamification_profiles {
   longest_streak int [not null, default: 0]
   last_study_date date
   daily_goal_minutes int [not null, default: 60]
+  focus_coins int [not null, default: 0]
   updated_at timestamptz [not null]
   Note: 'Level không lưu, tính từ total_xp'
 }
@@ -82,5 +83,70 @@ Table user_badges {
 
   indexes {
     (user_id, badge_id) [unique]
+  }
+}
+
+Table character_items {
+  id uuid [pk]
+  code varchar(40) [not null, unique]
+  short_code varchar(8) [not null]
+  name varchar(80) [not null]
+  description varchar(220)
+  category varchar(20) [not null, note: 'SKIN | HEADGEAR | OUTFIT | ACCESSORY | BODY_TONE | AURA']
+  rarity varchar(20) [not null, note: 'COMMON | RARE | LEGENDARY']
+  price_coins int [not null, default: 0]
+  is_default boolean [not null, default: false]
+  is_featured boolean [not null, default: false]
+  bundle_config varchar(60)
+  sort_order int [not null, default: 0]
+}
+
+Table user_character_items {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  item_id uuid [not null, ref: > character_items.id]
+  source varchar(20) [not null, note: 'DEFAULT | PURCHASE | MYSTERY_BOX | QUEST | BUNDLE']
+  unlocked_at timestamptz [not null]
+
+  indexes {
+    (user_id, item_id) [unique]
+  }
+}
+
+Table user_character_loadouts {
+  id uuid [pk]
+  user_id uuid [not null, unique, ref: - users.id]
+  body_tone_code varchar(8) [not null, default: 'p0']
+  headgear_code varchar(8) [not null, default: 'h1']
+  outfit_code varchar(8) [not null, default: 'o0']
+  accessory_code varchar(8) [not null, default: 'a0']
+  aura_code varchar(8) [not null, default: 'u0']
+  stage_scene_key varchar(60) [not null, default: '/room-assets/midnight.png']
+  updated_at timestamptz [not null]
+}
+
+Table user_character_presets {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  name varchar(40) [not null]
+  body_tone_code varchar(8) [not null]
+  headgear_code varchar(8) [not null]
+  outfit_code varchar(8) [not null]
+  accessory_code varchar(8) [not null]
+  aura_code varchar(8) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table user_quest_claims {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  quest_code varchar(40) [not null]
+  period_key varchar(20) [not null]
+  coins_awarded int [not null, default: 0]
+  claimed_at timestamptz [not null]
+
+  indexes {
+    (user_id, quest_code, period_key) [unique]
   }
 }

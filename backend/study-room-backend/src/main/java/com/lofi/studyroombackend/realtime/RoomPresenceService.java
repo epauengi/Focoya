@@ -77,6 +77,12 @@ public class RoomPresenceService {
         return event;
     }
 
+    public synchronized void refreshUserAvatar(UUID userId, String avatarKey) {
+        for (PresenceRegistry.Snapshot snapshot : presenceRegistry.updateAvatarKey(userId, avatarKey)) {
+            messaging.convertAndSend(topic(snapshot.roomId()), PresenceEvent.from(snapshot));
+        }
+    }
+
     @EventListener
     public synchronized void onDisconnect(SessionDisconnectEvent event) {
         security.expireSession(event.getSessionId());

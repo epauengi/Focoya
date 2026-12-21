@@ -105,6 +105,23 @@ public class PresenceRegistry {
         return snapshot(roomId);
     }
 
+    public synchronized List<Snapshot> updateAvatarKey(UUID userId, String avatarKey) {
+        if (userId == null) {
+            return List.of();
+        }
+        List<Snapshot> updated = new java.util.ArrayList<>();
+        for (Map.Entry<UUID, Map<UUID, Entry>> roomEntry : rooms.entrySet()) {
+            Entry entry = roomEntry.getValue().get(userId);
+            if (entry != null && !Objects.equals(entry.member.avatarKey(), avatarKey)) {
+                Member previous = entry.member;
+                entry.member = new Member(previous.userId(), previous.displayName(), avatarKey, previous.status());
+                revision++;
+                updated.add(snapshot(roomEntry.getKey()));
+            }
+        }
+        return updated;
+    }
+
     public synchronized boolean contains(String sessionId, UUID roomId) {
         Location location = sessions.get(sessionId);
         return location != null && location.roomId().equals(roomId);

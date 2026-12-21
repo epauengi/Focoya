@@ -1,0 +1,59 @@
+package com.lofi.studyroombackend.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Entity
+@Table(name = "user_character_loadouts")
+@Getter
+@Setter
+@NoArgsConstructor
+public class UserCharacterLoadoutEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private UserEntity user;
+
+    @Column(name = "body_tone_code", nullable = false, length = 8)
+    private String bodyToneCode = "p0";
+
+    @Column(name = "headgear_code", nullable = false, length = 8)
+    private String headgearCode = "h1";
+
+    @Column(name = "outfit_code", nullable = false, length = 8)
+    private String outfitCode = "o0";
+
+    @Column(name = "accessory_code", nullable = false, length = 8)
+    private String accessoryCode = "a0";
+
+    @Column(name = "aura_code", nullable = false, length = 8)
+    private String auraCode = "u0";
+
+    @Column(name = "stage_scene_key", nullable = false, length = 60)
+    private String stageSceneKey = "/room-assets/midnight.png";
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+}

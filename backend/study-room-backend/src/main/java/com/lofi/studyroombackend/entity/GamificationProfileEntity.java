@@ -26,6 +26,7 @@ import java.util.UUID;
 @Table(name = "gamification_profiles")
 @Check(name = "chk_gp_total_xp", constraints = "total_xp >= 0")
 @Check(name = "chk_gp_streak", constraints = "current_streak >= 0 AND longest_streak >= 0")
+@Check(name = "chk_gp_focus_coins", constraints = "focus_coins >= 0")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -55,6 +56,9 @@ public class GamificationProfileEntity {
 
     @Column(name = "daily_goal_minutes", nullable = false)
     private int dailyGoalMinutes = 60;
+
+    @Column(name = "focus_coins", nullable = false)
+    private int focusCoins = 0;
 
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)

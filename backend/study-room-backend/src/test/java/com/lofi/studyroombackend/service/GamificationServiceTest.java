@@ -141,6 +141,7 @@ class GamificationServiceTest {
         verify(gamificationProfileRepository).save(captor.capture());
         GamificationProfileEntity saved = captor.getValue();
         assertEquals(25, saved.getTotalXp());
+        assertEquals(50, saved.getFocusCoins());
         assertEquals(1, saved.getCurrentStreak());
         assertEquals(1, saved.getLongestStreak());
         assertEquals(LocalDate.of(2026, 10, 26), saved.getLastStudyDate());
@@ -164,6 +165,7 @@ class GamificationServiceTest {
 
         service.recordCompletedSession(user.getId(), 35, 35);
         assertEquals(135, profile.getTotalXp());
+        assertEquals(70, profile.getFocusCoins());
         assertEquals(4, profile.getCurrentStreak());
         assertEquals(4, profile.getLongestStreak());
         assertEquals(LocalDate.of(2026, 10, 26), profile.getLastStudyDate());
@@ -175,6 +177,7 @@ class GamificationServiceTest {
 
         service.recordCompletedSession(user.getId(), 30, 30);
         assertEquals(185, profile.getTotalXp());
+        assertEquals(170, profile.getFocusCoins()); // 70 + 30*2 + 40 daily goal bonus
         assertEquals(4, profile.getCurrentStreak());
 
         // Phiên 3 cùng ngày: +25p -> tổng 90p (trước đó đã >= 60p -> KHÔNG thưởng bonus lần 2)
@@ -184,6 +187,7 @@ class GamificationServiceTest {
 
         service.recordCompletedSession(user.getId(), 25, 25);
         assertEquals(210, profile.getTotalXp());
+        assertEquals(220, profile.getFocusCoins()); // 170 + 25*2
         assertEquals(4, profile.getCurrentStreak());
     }
 

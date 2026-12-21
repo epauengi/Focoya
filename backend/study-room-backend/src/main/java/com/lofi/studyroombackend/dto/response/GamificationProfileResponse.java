@@ -22,6 +22,7 @@ public class GamificationProfileResponse {
     private final int dailyGoalMinutes;
     private final long todayStudyMinutes;
     private final boolean dailyGoalReached;
+    private final int focusCoins;
 
     public GamificationProfileResponse(int totalXp,
                                        int currentStreak,
@@ -29,6 +30,16 @@ public class GamificationProfileResponse {
                                        LocalDate lastStudyDate,
                                        int dailyGoalMinutes,
                                        long todayStudyMinutes) {
+        this(totalXp, currentStreak, longestStreak, lastStudyDate, dailyGoalMinutes, todayStudyMinutes, 0);
+    }
+
+    public GamificationProfileResponse(int totalXp,
+                                       int currentStreak,
+                                       int longestStreak,
+                                       LocalDate lastStudyDate,
+                                       int dailyGoalMinutes,
+                                       long todayStudyMinutes,
+                                       int focusCoins) {
         int safeXp = Math.max(totalXp, 0);
         int computedLevel = GamificationCalculator.calculateLevel(safeXp);
         this.totalXp = safeXp;
@@ -43,5 +54,6 @@ public class GamificationProfileResponse {
         this.dailyGoalMinutes = dailyGoalMinutes;
         this.todayStudyMinutes = Math.max(todayStudyMinutes, 0L);
         this.dailyGoalReached = this.todayStudyMinutes >= dailyGoalMinutes;
+        this.focusCoins = Math.max(focusCoins, 0);
     }
 }
