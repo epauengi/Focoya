@@ -14,9 +14,10 @@ All 3D models below are sourced from open-source / free-to-use repositories:
            accessories/coffee_cup.glb, accessories/book.glb,
            accessories/magic_wand.glb, accessories/guitar.glb
 
-2. Doraemon, Nobita & Shizuka 3D Characters
+2. Doraemon, Nobita, Shizuka, Gian, Suneo & Dekisugi 3D Characters
    Source: https://github.com/lnanhkhoa/nobita-house-3d (educational / non-commercial fan project)
-   Assets: presets/doraemon.glb, presets/nobita.glb, presets/shizuka.glb
+   Assets: presets/doraemon.glb, presets/nobita.glb, presets/shizuka.glb,
+           presets/gian.glb, presets/suneo.glb, presets/dekisugi.glb
 
 3. Chiikawa Usagi 3D Model (MIT License)
    Source: https://github.com/Rickyoung221/portfolio-template
@@ -26,14 +27,29 @@ All 3D models below are sourced from open-source / free-to-use repositories:
    Source: https://github.com/banipest/deepseek-chan-3d
    Assets: presets/sakura.glb
 
-5. Modular Custom Avatar Parts & Poses
-   Source: https://github.com/adorablemussel/3D-character-creator
-           https://github.com/wass08/r3f-ultimate-character-configurator
-   Assets: custom/Armature.glb, custom/Poses.glb, custom/NakedFullBody.glb,
-           custom/Head_*.glb, custom/Eyes_*.glb, custom/Eyebrow_*.glb,
-           custom/Nose_*.glb, custom/Hair_*.glb, custom/Top_*.glb,
-           custom/Bottom_*.glb, custom/Shoes_*.glb
+5. Modular Custom Avatar Base Templates (2 Polyfork + 2 Quaternius)
+   - Polyfork Stylized (CC BY 4.0)
+     Source: https://github.com/lucas-martinic/polyfork-catalog (https://polyfork.dev)
+     Assets: custom/polyfork_female.glb (school-student-385134),
+             custom/polyfork_male.glb (teen-player-37865e)
+   - Quaternius Animated Men / Women (CC0 1.0 Public Domain)
+     Source: https://quaternius.com (mirror: https://huggingface.co/datasets/codepawl/quaternius-glb)
+     Assets: custom/quaternius_female.glb (Smooth_Female_Casual),
+             custom/quaternius_male.glb (Smooth_Male_LongSleeve)
 
 6. Modular Hat Accessories (CC0)
    Source: https://github.com/NoLimitNexus/game-models
    Assets: accessories/hat_beanie.glb, accessories/hat_cap.glb, accessories/hat_straw.glb
+
+7. Pokemon 3D Models (Educational / non-commercial fan project)
+   Source: https://github.com/Pokemon-3D-api/assets
+   Assets: presets/pikachu.glb, presets/jigglypuff.glb, presets/gengar.glb,
+           presets/psyduck.glb, presets/squirtle.glb, presets/snorlax.glb
+
+8. Super Mario & Toad 3D Models (Educational / non-commercial fan project)
+   Source: https://github.com/fchapoulliep/mariodex3d
+   Assets: presets/mario.glb, presets/toad.glb
+
+9. Kirby 3D Model (Educational / non-commercial fan project)
+   Source: https://github.com/d3adrabbit/kirby
+   Assets: presets/kirby.glb

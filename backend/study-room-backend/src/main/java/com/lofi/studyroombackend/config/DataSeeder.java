@@ -119,6 +119,42 @@ public class DataSeeder implements CommandLineRunner {
         seedCharacterItem("skin_bear", "s5", "Yêu Tinh Rừng Xanh",
                 "Cư dân khu rừng nấm nhỏ nhắn và thân thiện.",
                 CharacterItemCategory.SKIN, ItemRarity.RARE, 1300, false, true, null, order++);
+        seedCharacterItem("skin_gian", "s12", "Chaien",
+                "Cậu bạn Chaien hào sảng, năng động với áo vàng sọc tím quen thuộc.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1400, false, true, null, order++);
+        seedCharacterItem("skin_suneo", "s13", "Xêkô",
+                "Xêkô lanh lợi với kiểu tóc nhọn đặc trưng trong nhóm bạn Doraemon.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1400, false, true, null, order++);
+        seedCharacterItem("skin_dekisugi", "s14", "Dekisugi",
+                "Học bá Dekisugi chăm chỉ, người bạn đồng hành lý tưởng khi ôn thi.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1600, false, true, null, order++);
+        seedCharacterItem("skin_pikachu", "s15", "Pikachu",
+                "Bạn đồng hành điện vàng siêu đáng yêu tiếp thêm năng lượng học tập.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2500, false, true, null, order++);
+        seedCharacterItem("skin_kirby", "s16", "Kirby",
+                "Bé Kirby hồng tròn xoe cùng cây đũa sao phép thuật.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2300, false, true, null, order++);
+        seedCharacterItem("skin_mario", "s17", "Mario",
+                "Anh chàng Mario mũ đỏ kinh điển sẵn sàng chinh phục mọi mục tiêu.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2400, false, true, null, order++);
+        seedCharacterItem("skin_toad", "s18", "Toad",
+                "Chú nấm Toad vui vẻ cổ vũ bạn hoàn thành từng phiên Pomodoro.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1500, false, true, null, order++);
+        seedCharacterItem("skin_jigglypuff", "s19", "Jigglypuff",
+                "Bé tròn màu hồng dịu êm mang lại không khí học tập nhẹ nhàng.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1600, false, true, null, order++);
+        seedCharacterItem("skin_gengar", "s20", "Gengar",
+                "Cậu ma tím tinh nghịch dành cho hội cú đêm ôn bài.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2100, false, true, null, order++);
+        seedCharacterItem("skin_psyduck", "s21", "Psyduck",
+                "Chú vịt ngơ ngác siêu hài hước đồng cảm mọi deadline.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1500, false, true, null, order++);
+        seedCharacterItem("skin_squirtle", "s22", "Squirtle",
+                "Chú rùa xanh năng động giữ tinh thần mát mẻ suốt buổi học.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1500, false, true, null, order++);
+        seedCharacterItem("skin_snorlax", "s23", "Snorlax",
+                "Gấu ngủ tròn mũm mĩm nhắc bạn nghỉ giải lao đúng giờ.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2000, false, true, null, order++);
 
         // Body Tones (Custom Avatar only)
         seedCharacterItem("tone_porcelain", "p0", "Trắng sứ", "Tông da sáng tự nhiên.",
