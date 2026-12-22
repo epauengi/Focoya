@@ -19,7 +19,8 @@ public class RoomPresenceController {
     private static final Pattern UUID_PATTERN = Pattern.compile(
             "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     private static final Set<String> ERROR_CODES = Set.of("FORBIDDEN", "ROOM_FULL", "NOT_JOINED",
-            "ALREADY_IN_ROOM", "ROOM_NOT_FOUND", "USER_NOT_FOUND", "INVALID_STATUS", "INVALID_INVITE_CODE", "UNAUTHORIZED");
+            "ALREADY_IN_ROOM", "ROOM_NOT_FOUND", "USER_NOT_FOUND", "INVALID_STATUS", "INVALID_INVITE_CODE",
+            "INVALID_STICKER", "RATE_LIMITED", "UNAUTHORIZED");
     private final RoomPresenceService service;
 
     public RoomPresenceController(RoomPresenceService service) {
@@ -41,6 +42,12 @@ public class RoomPresenceController {
     public void status(@DestinationVariable String roomId, @Payload(required = false) RoomPresenceService.StatusPayload payload,
                        Principal principal, SimpMessageHeaderAccessor headers) {
         service.updateStatus(session(headers), user(principal), uuid(roomId), payload);
+    }
+
+    @MessageMapping("/rooms/{roomId}/reaction")
+    public void reaction(@DestinationVariable String roomId, @Payload(required = false) RoomPresenceService.ReactionPayload payload,
+                         Principal principal, SimpMessageHeaderAccessor headers) {
+        service.sendReaction(session(headers), user(principal), uuid(roomId), payload);
     }
 
     @MessageExceptionHandler(Exception.class)

@@ -15,19 +15,27 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 @Service
 public class RoomPresenceService {
     private static final Pattern INVITE_CODE = Pattern.compile("^[A-Za-z0-9]{6}$");
+    private static final Set<String> ALLOWED_STICKERS = Set.of(
+            "bread-smart", "zen-monk", "pass-charm", "lucky-clover", "study-for-me",
+            "a-plus", "loopy-stress", "angry-study");
+    private static final long REACTION_COOLDOWN_MS = 1_000L;
     private final RoomRepository roomRepository;
     private final UserRepository userRepository;
     private final PresenceRegistry presenceRegistry;
     private final StompSecurityInterceptor security;
     private final SimpMessagingTemplate messaging;
+    private final Map<String, Long> lastReactionBySession = new HashMap<>();
 
     public RoomPresenceService(RoomRepository roomRepository, UserRepository userRepository,
                                PresenceRegistry presenceRegistry, StompSecurityInterceptor security,
@@ -77,6 +85,42 @@ public class RoomPresenceService {
         return event;
     }
 
+    public synchronized RoomReactionEvent sendReaction(String sessionId, UUID userId, UUID roomId, ReactionPayload payload) {
+        requireActive(sessionId);
+        if (!presenceRegistry.contains(sessionId, roomId)) {
+            throw failure(HttpStatus.FORBIDDEN, "NOT_JOINED");
+        }
+        String stickerId = payload == null || payload.stickerId() == null ? "" : payload.stickerId().trim();
+        if (!ALLOWED_STICKERS.contains(stickerId)) {
+            throw failure(HttpStatus.BAD_REQUEST, "INVALID_STICKER");
+        }
+        long nowMs = System.currentTimeMillis();
+        Long lastMs = lastReactionBySession.get(sessionId);
+        if (lastMs != null && nowMs - lastMs < REACTION_COOLDOWN_MS) {
+            throw failure(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
+        }
+        lastReactionBySession.put(sessionId, nowMs);
+
+        String displayName = userRepository.findById(userId)
+                .map(UserEntity::getDisplayName)
+                .orElse("Thành viên");
+        String clientId = payload.clientReactionId() == null ? "" : payload.clientReactionId().trim();
+        String reactionId = (!clientId.isEmpty() && clientId.length() <= 64)
+                ? clientId
+                : UUID.randomUUID().toString();
+        RoomReactionEvent event = new RoomReactionEvent(
+                "STICKER_REACTION",
+                roomId,
+                reactionId,
+                userId,
+                displayName,
+                stickerId,
+                Instant.now()
+        );
+        messaging.convertAndSend(topic(roomId), event);
+        return event;
+    }
+
     public synchronized void refreshUserAvatar(UUID userId, String avatarKey) {
         for (PresenceRegistry.Snapshot snapshot : presenceRegistry.updateAvatarKey(userId, avatarKey)) {
             messaging.convertAndSend(topic(snapshot.roomId()), PresenceEvent.from(snapshot));
@@ -85,6 +129,7 @@ public class RoomPresenceService {
 
     @EventListener
     public synchronized void onDisconnect(SessionDisconnectEvent event) {
+        lastReactionBySession.remove(event.getSessionId());
         security.expireSession(event.getSessionId());
         PresenceRegistry.Snapshot snapshot = presenceRegistry.disconnect(event.getSessionId());
         if (snapshot != null) messaging.convertAndSend(topic(snapshot.roomId()), PresenceEvent.from(snapshot));
@@ -126,4 +171,5 @@ public class RoomPresenceService {
 
     public record JoinPayload(String inviteCode) {}
     public record StatusPayload(PresenceRegistry.Status status) {}
+    public record ReactionPayload(String stickerId, String clientReactionId) {}
 }

@@ -4,11 +4,12 @@ import { getAccessToken, getSession, getSessionGeneration, subscribeSession } fr
 import { Link } from 'react-router';
 import { rejectPrivateRoomAccess } from './privateRoomAccess';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
+import { AvatarFrameOverlay } from '../profile/AvatarFrameOverlay';
 import { getAvatarKey as getLegacyAvatarKey } from '../profile/profile';
 import { CharacterAvatarImage } from '../character/CharacterAvatarImage';
-import { decodeCharacterAvatarKey, DEFAULT_CHARACTER_APPEARANCE } from '../character/characterModel';
+import { decodeCharacterAvatarKey, DEFAULT_CHARACTER_APPEARANCE, normalizeFrameCode } from '../character/characterModel';
 import { applyPresetMutation, characterHubQuery } from '../character/characterQueries';
-import { createRoomPresence, type PresenceState, type PresenceStatus, type PresenceUser } from './realtime';
+import { createRoomPresence, type PresenceState, type PresenceStatus, type PresenceUser, type RoomStickerReaction } from './realtime';
 import { initialChatState, type ChatState } from './roomChat';
 import { projectPresence, type PresencePresentation } from './presencePresentation';
 import './room-presence.css';
@@ -37,6 +38,25 @@ const RoomChatContext = createContext<RoomChatContextValue>({
 });
 
 export const useRoomChat = () => useContext(RoomChatContext);
+
+export type FloatingReactionItem = RoomStickerReaction & {
+  lanePercent: number;
+  tiltDeg: number;
+};
+
+export type RoomReactionContextValue = {
+  ready: boolean;
+  reactions: FloatingReactionItem[];
+  sendReaction: (stickerId: string) => boolean;
+};
+
+const RoomReactionContext = createContext<RoomReactionContextValue>({
+  ready: false,
+  reactions: [],
+  sendReaction: () => false,
+});
+
+export const useRoomReactions = () => useContext(RoomReactionContext);
 
 const initialState: PresenceState = {
   connection: 'connecting', snapshot: null, error: '', errorCode: null,
@@ -96,9 +116,19 @@ function Seat({
   onSelfClick?: () => void;
   quickOpen?: boolean;
 }) {
+  const frameCode = normalizeFrameCode(decodeCharacterAvatarKey(user.avatarKey)?.frameCode);
+  const hasFrame = frameCode !== 'f0';
   const inner = <>
-    <span className="focus-seat__portrait" data-self={self} data-status={user.status}>
-      <SeatAvatar user={user} />
+    <span
+      className={`focus-seat__portrait${hasFrame ? ' avatar-framed' : ''}`}
+      data-self={self}
+      data-status={user.status}
+      data-avatar-frame={hasFrame ? frameCode : undefined}
+    >
+      <span className="focus-seat__portrait-inner">
+        <SeatAvatar user={user} />
+      </span>
+      {hasFrame && <AvatarFrameOverlay frameCode={frameCode} />}
     </span>
     <span className="focus-seat__name" title={user.displayName}>{self ? 'Bạn' : user.displayName}</span>
     <span className="focus-seat__status" data-status={user.status}>{statusLabels[user.status]}</span>
@@ -199,6 +229,28 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
   const [chatConnection, setChatConnection] = useState<{ session: typeof session; chat: ChatState }>({
     session, chat: defaultChatState,
   });
+  const [reactions, setReactions] = useState<FloatingReactionItem[]>([]);
+  const reactionTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const seenReactionIds = useRef<Set<string>>(new Set());
+  const lastReactionSentAt = useRef<number>(0);
+
+  const pushReaction = useCallback((reaction: RoomStickerReaction) => {
+    if (seenReactionIds.current.has(reaction.id)) return;
+    seenReactionIds.current.add(reaction.id);
+    if (seenReactionIds.current.size > 64) {
+      const oldest = seenReactionIds.current.values().next().value;
+      if (oldest) seenReactionIds.current.delete(oldest);
+    }
+    const lanePercent = 22 + Math.floor(Math.random() * 56);
+    const tiltDeg = Math.round((Math.random() * 14 - 7) * 10) / 10;
+    const item: FloatingReactionItem = { ...reaction, lanePercent, tiltDeg };
+    setReactions((prev) => [...prev.slice(-11), item]);
+    const timerId = setTimeout(() => {
+      reactionTimers.current.delete(reaction.id);
+      setReactions((prev) => prev.filter((r) => r.id !== reaction.id));
+    }, 4800);
+    reactionTimers.current.set(reaction.id, timerId);
+  }, []);
   const [motion, setMotion] = useState(noMotion);
   const [attempt, setAttempt] = useState(0);
   const [inviteCode, setInviteCode] = useState('');
@@ -258,6 +310,10 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
       client = createRoomPresence({
         roomId, userId: session.user?.id, inviteCode: submittedCode || undefined, url: endpoint.href,
         getToken: getAccessToken,
+        onReaction: (reaction) => {
+          if (!active) return;
+          pushReaction(reaction);
+        },
         onChatChange: (nextChat) => {
           if (!active) return;
           setChatConnection({ session, chat: nextChat });
@@ -313,6 +369,10 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
       active = false;
       controller.current = null;
       client?.disconnect();
+      for (const timerId of reactionTimers.current.values()) clearTimeout(timerId);
+      reactionTimers.current.clear();
+      seenReactionIds.current.clear();
+      setReactions([]);
     };
     // Authentication publishes a new session on token refresh; replace the old socket.
   }, [roomId, submittedCode, initialInviteCode, attempt, paused, session]);
@@ -343,6 +403,34 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
     setOpen: setChatOpen,
     clearError: clearChatError,
   }), [chat, session.user?.id, sendMessage, setChatOpen, clearChatError]);
+
+  const sendReaction = useCallback((stickerId: string) => {
+    const nowMs = Date.now();
+    if (nowMs - lastReactionSentAt.current < 1000) return false;
+    const clientReactionId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `r-${nowMs}-${Math.random().toString(36).slice(2, 8)}`;
+    const ok = controller.current?.sendReaction(stickerId, clientReactionId) ?? false;
+    if (ok) {
+      lastReactionSentAt.current = nowMs;
+      pushReaction({
+        id: clientReactionId,
+        roomId,
+        userId: session.user?.id ?? 'self',
+        displayName: self?.displayName ?? session.user?.displayName ?? 'Bạn',
+        stickerId,
+        sentAt: new Date(nowMs).toISOString(),
+      });
+    }
+    return ok;
+  }, [pushReaction, roomId, self?.displayName, session.user?.displayName, session.user?.id]);
+
+  const reactionContextValue = useMemo<RoomReactionContextValue>(() => ({
+    ready: Boolean(self && members),
+    reactions,
+    sendReaction,
+  }), [self, members, reactions, sendReaction]);
 
   function showMembers() {
     if (panel.current) panel.current.open = true;
@@ -450,14 +538,16 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
 
   return <TimerPresenceContext.Provider value={{ ready: Boolean(self && members), setTimerStatus }}>
     <RoomChatContext.Provider value={chatContextValue}>
-      {presence.connection === 'error' && <section className="focus-admission-error" role="alert" aria-label="Chưa được vào phòng">
-        <h1>Chưa thể vào phòng</h1><p>{presence.error || 'Không thể xác nhận quyền vào phòng này.'}</p>
-        {!needsCode && <button type="button" onClick={reconnect}>Thử lại</button>}
-        <Link to="/my-rooms">Quay về Phòng của tôi</Link>
-        <Link to="/rooms">Chọn phòng khác</Link>
-        {presence.errorCode === 'UNAUTHORIZED' && <Link to="/login">Đăng nhập lại</Link>}
-      </section>}
-      {children(details, seats)}
+      <RoomReactionContext.Provider value={reactionContextValue}>
+        {presence.connection === 'error' && <section className="focus-admission-error" role="alert" aria-label="Chưa được vào phòng">
+          <h1>Chưa thể vào phòng</h1><p>{presence.error || 'Không thể xác nhận quyền vào phòng này.'}</p>
+          {!needsCode && <button type="button" onClick={reconnect}>Thử lại</button>}
+          <Link to="/my-rooms">Quay về Phòng của tôi</Link>
+          <Link to="/rooms">Chọn phòng khác</Link>
+          {presence.errorCode === 'UNAUTHORIZED' && <Link to="/login">Đăng nhập lại</Link>}
+        </section>}
+        {children(details, seats)}
+      </RoomReactionContext.Provider>
     </RoomChatContext.Provider>
   </TimerPresenceContext.Provider>;
 }
