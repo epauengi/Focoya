@@ -80,7 +80,7 @@ export function CharacterStage3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 0.98;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor(0x000000, 0);
@@ -110,7 +110,7 @@ export function CharacterStage3D({
     const hemi = new THREE.HemisphereLight("#f4f7ff", "#1e293b", 1.15);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight("#fff6e8", 2.05);
+    const keyLight = new THREE.DirectionalLight("#fff2df", 1.5);
     keyLight.position.set(2.4, 4.2, 3.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
