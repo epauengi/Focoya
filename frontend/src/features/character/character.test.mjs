@@ -12,6 +12,32 @@ const modelCode = ts.transpileModule(modelSource, {
 const model = await import(`data:text/javascript;base64,${Buffer.from(modelCode).toString("base64")}`);
 
 describe("character assets", () => {
+  it("attaches held items to the animated right hand on every custom base", async () => {
+    const { createServer } = await import("vite");
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+    const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } });
+    try {
+      const builder = await server.ssrLoadModule("/src/features/character/characterBuilder3D.ts");
+      const { MeshoptDecoder } = await import("three/addons/libs/meshopt_decoder.module.js");
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const load = (file) => loader.parseAsync(Uint8Array.from(fs.readFileSync(new URL(`../../../public/characters/${file}.glb`, import.meta.url))).buffer, "");
+      const accessory = await load("accessories/magic_wand");
+      for (const baseStyle of ["POLYFORK", "QUATERNIUS"]) {
+        for (const baseGender of ["FEMALE", "MALE"]) {
+          const sceneGltf = await load(`custom/${baseStyle}_${baseGender}`.toLowerCase());
+          const hand = baseStyle === "POLYFORK" ? "RightHand" : "MiddleHandR";
+          const appearance = { ...model.DEFAULT_CHARACTER_APPEARANCE, baseStyle, baseGender, accessoryCode: "a9" };
+          const template = { targetHeight: 1.7, hideMeshes: [], baseSkinHex: "#d9ae8c", yawOffset: 0, poseClips: model.PRESET_CHARACTER_LIST[0].poseClips };
+          const rig = builder.buildCharacterRig(appearance, { mode: "CUSTOM", sceneGltf, template, accessory, hatConfig: { hairColor: "#000000" } });
+          assert.equal(rig.root.getObjectByName(hand).children.length, sceneGltf.scene.getObjectByName(hand).children.length + 1);
+          builder.disposeCharacterRig(rig);
+        }
+      }
+    } finally {
+      await server.close();
+    }
+  });
+
   it("ships valid GLB files for all 24 preset characters", () => {
     assert.equal(model.PRESET_CHARACTER_LIST.length, 24);
     for (const spec of model.PRESET_CHARACTER_LIST) {

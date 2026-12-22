@@ -100,6 +100,7 @@ export function CharacterStage3D({
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.45;
     roomEnv.dispose();
 
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 30);
@@ -174,6 +175,7 @@ export function CharacterStage3D({
       const w = Math.max(container.clientWidth, 1);
       const h = Math.max(container.clientHeight, 1);
       camera.aspect = w / h;
+      camera.zoom = Math.min(1, camera.aspect);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
     };
@@ -305,7 +307,8 @@ export function CharacterStage3D({
         const cam = cameraRef.current;
         if (cam) {
           const midY = rig.boundsHeight * 0.5;
-          const dist = Math.max(3.5, rig.boundsHeight * 2.25);
+          const wizard = appearance.mode === "CUSTOM" && appearance.headgearCode === "h7";
+          const dist = Math.max(3.5, rig.boundsHeight * (wizard ? 2.8 : 2.25));
           cam.position.set(0, midY + rig.boundsHeight * 0.14, dist);
           cam.lookAt(0, midY * 0.98, 0);
         }

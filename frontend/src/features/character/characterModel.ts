@@ -421,7 +421,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     fallbackSub: "#eff6ff",
     targetHeight: 1.62,
     yawOffset: 0,
-    headFocusRatio: 0.78,
+    headFocusRatio: 0.59,
     bustFocusRatio: 0.62,
     poseClips: POLYFORK_CLIPS,
   },

@@ -51,7 +51,6 @@ type CustomBaseTemplate = {
   defaultHairHex: string;
   hideMeshes: string[];
   hatScaleMul: number;
-  hatYOffset: number;
   hatZOffset: number;
   glassesScale: number;
   glassesZOffset: number;
@@ -69,12 +68,11 @@ const CUSTOM_BASE_SPECS: Record<"POLYFORK_FEMALE" | "POLYFORK_MALE" | "QUATERNIU
     baseSkinHex: "#d9ae8c",
     defaultHairHex: "#3b2420",
     hideMeshes: ["attach-back-mesh"],
-    hatScaleMul: 0.78,
-    hatYOffset: 0.04,
-    hatZOffset: -0.015,
-    glassesScale: 0.56,
-    glassesZOffset: 0.025,
-    glassesYOffset: -0.028,
+    hatScaleMul: 0.9,
+    hatZOffset: 0,
+    glassesScale: 0.43,
+    glassesZOffset: 0.146,
+    glassesYOffset: 0.074,
     poseClips: {
       IDLE: ["Idle"],
       STUDYING: ["Idle"],
@@ -94,12 +92,11 @@ const CUSTOM_BASE_SPECS: Record<"POLYFORK_FEMALE" | "POLYFORK_MALE" | "QUATERNIU
     baseSkinHex: "#d6b293",
     defaultHairHex: "#27232f",
     hideMeshes: ["attach-lefthand-mesh", "attach-righthand-mesh"],
-    hatScaleMul: 0.78,
-    hatYOffset: 0.04,
-    hatZOffset: -0.015,
-    glassesScale: 0.56,
-    glassesZOffset: 0.025,
-    glassesYOffset: -0.028,
+    hatScaleMul: 0.9,
+    hatZOffset: 0,
+    glassesScale: 0.43,
+    glassesZOffset: 0.146,
+    glassesYOffset: 0.074,
     poseClips: {
       IDLE: ["Idle"],
       STUDYING: ["Idle"],
@@ -119,12 +116,11 @@ const CUSTOM_BASE_SPECS: Record<"POLYFORK_FEMALE" | "POLYFORK_MALE" | "QUATERNIU
     baseSkinHex: "#d8b498",
     defaultHairHex: "#3e2b26",
     hideMeshes: [],
-    hatScaleMul: 0.58,
-    hatYOffset: 0.015,
-    hatZOffset: -0.005,
-    glassesScale: 0.42,
-    glassesZOffset: 0.015,
-    glassesYOffset: -0.048,
+    hatScaleMul: 0.69,
+    hatZOffset: 0.016,
+    glassesScale: 0.36,
+    glassesZOffset: 0.156,
+    glassesYOffset: 0.076,
     poseClips: {
       IDLE: ["Female_Idle", "Female_Standing"],
       STUDYING: ["Female_Idle", "Female_Standing"],
@@ -144,12 +140,11 @@ const CUSTOM_BASE_SPECS: Record<"POLYFORK_FEMALE" | "POLYFORK_MALE" | "QUATERNIU
     baseSkinHex: "#c89b78",
     defaultHairHex: "#2a2320",
     hideMeshes: [],
-    hatScaleMul: 0.58,
-    hatYOffset: 0.015,
-    hatZOffset: -0.005,
-    glassesScale: 0.42,
-    glassesZOffset: 0.015,
-    glassesYOffset: -0.048,
+    hatScaleMul: 0.69,
+    hatZOffset: 0.016,
+    glassesScale: 0.36,
+    glassesZOffset: 0.156,
+    glassesYOffset: 0.076,
     poseClips: {
       IDLE: ["Man_Idle", "Man_Standing"],
       STUDYING: ["Man_Idle", "Man_Standing"],
@@ -193,7 +188,7 @@ function resolveHeadgearConfig(code: string, isMale: boolean, defaultHair: strin
         hairColor: defaultHair,
         hatUrl: "/characters/accessories/hat_beanie.glb",
         hatScale: 0.42,
-        hatY: -0.04,
+        hatY: 0.005,
         hatZ: -0.01,
         hatColor: "#29417d",
       };
@@ -201,8 +196,8 @@ function resolveHeadgearConfig(code: string, isMale: boolean, defaultHair: strin
       return {
         hairColor: isMale ? "#222b3d" : "#44303a",
         hatUrl: "/characters/accessories/headphones.glb",
-        hatScale: 0.56,
-        hatY: -0.1,
+        hatScale: 0.45,
+        hatY: -0.118,
         hatZ: 0.0,
       };
     case "h3":
@@ -210,7 +205,7 @@ function resolveHeadgearConfig(code: string, isMale: boolean, defaultHair: strin
         hairColor: defaultHair,
         hatUrl: "/characters/accessories/hat_cap.glb",
         hatScale: 0.44,
-        hatY: -0.03,
+        hatY: -0.012,
         hatZ: 0.03,
         hatColor: "#1f2937",
       };
@@ -239,7 +234,7 @@ function resolveHeadgearConfig(code: string, isMale: boolean, defaultHair: strin
         hairColor: "#2e204f",
         hatUrl: "/characters/accessories/wizard_hat.glb",
         hatScale: 0.66,
-        hatY: 0.14,
+        hatY: 0.195,
         hatZ: -0.01,
       };
     case "h8":
@@ -521,7 +516,11 @@ function createGlassesProp(): THREE.Group {
     rim.position.set(side * 0.115, 0, 0);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.082, 24), lensMat);
     lens.position.set(side * 0.115, 0, 0);
-    g.add(rim, lens);
+    lensMat.depthWrite = false;
+    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.018, 0.32), rimMat);
+    temple.position.set(side * 0.224, 0, -0.155);
+    temple.rotation.y = -side * 0.14;
+    g.add(rim, lens, temple);
   }
   const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.06, 8), rimMat);
   bridge.rotation.z = Math.PI / 2;
@@ -895,7 +894,7 @@ function buildCustomRig(appearance: CharacterAppearance, assets: LoadedCustomAss
   const headBone = findBoneByNames(model, ["Head"]);
   const neckBone = findBoneByNames(model, ["Neck"]);
   const spineBone = findBoneByNames(model, ["Spine2", "UpperChest", "Torso", "Chest", "Spine1", "Spine"]);
-  const rightHandBone = findBoneByNames(model, ["RightHand", "Palm.R", "Hand.R", "Wrist.R", "LowerArm.R"]);
+  const rightHandBone = findBoneByNames(model, ["RightHand", "MiddleHandR", "PalmR", "Palm.R", "Hand.R", "Wrist.R", "LowerArm.R"]);
 
   const headPos = new THREE.Vector3(0, targetHeight * 0.82, 0);
   const neckPos = new THREE.Vector3(0, targetHeight * 0.72, 0);
@@ -906,14 +905,14 @@ function buildCustomRig(appearance: CharacterAppearance, assets: LoadedCustomAss
   if (spineBone) spineBone.getWorldPosition(spinePos);
   if (rightHandBone) rightHandBone.getWorldPosition(handPos);
 
-  const headTopY = targetHeight * (isPolyfork ? 0.99 : 0.995);
-  const headHeight = Math.max(headTopY - headPos.y, 0.2);
-  const eyeLineY = headPos.y + headHeight * (isPolyfork ? 0.46 : 0.5) + template.glassesYOffset;
-  const faceFrontZ = (isPolyfork ? 0.13 : 0.115) + template.glassesZOffset;
+  // Eye centres measured relative to Head in the normalized bind pose.
+  const eyeLineY = headPos.y + template.glassesYOffset;
+  const faceFrontZ = template.glassesZOffset;
+  const headTopY = targetHeight;
 
   // Hats & headphones
   if (assets.hat && headBone) {
-    const hatScale = (hatConfig.hatScale ?? 0.48) * (template.hatScaleMul / 0.84);
+    const hatScale = (hatConfig.hatScale ?? 0.48) * template.hatScaleMul;
     const hatProp = cloneAndNormalizeProp(assets.hat.scene, hatScale, hatConfig.hatColor);
     if (hatConfig.hatRotX) hatProp.rotation.x = hatConfig.hatRotX;
     if (hatConfig.hatRotY) hatProp.rotation.y = hatConfig.hatRotY;
@@ -923,7 +922,7 @@ function buildCustomRig(appearance: CharacterAppearance, assets: LoadedCustomAss
       hatProp,
       new THREE.Vector3(
         headPos.x,
-        headTopY + (hatConfig.hatY ?? 0) + template.hatYOffset,
+        headTopY + (hatConfig.hatY ?? 0) * template.hatScaleMul,
         headPos.z + (hatConfig.hatZ ?? 0) + template.hatZOffset,
       ),
     );
@@ -936,8 +935,8 @@ function buildCustomRig(appearance: CharacterAppearance, assets: LoadedCustomAss
     attachPropAtWorldPos(root, headBone, glasses, new THREE.Vector3(headPos.x, eyeLineY, headPos.z + faceFrontZ));
   } else if (appearance.accessoryCode === "a2" && neckBone) {
     const scarf = createScarfProp();
-    scarf.scale.setScalar(isPolyfork ? 0.72 : 0.62);
-    attachPropAtWorldPos(root, neckBone, scarf, new THREE.Vector3(neckPos.x, neckPos.y + 0.02, neckPos.z + 0.01));
+    scarf.scale.set(isPolyfork ? 0.61 : 0.49, 0.57, isPolyfork ? 0.69 : 0.58);
+    attachPropAtWorldPos(root, neckBone, scarf, new THREE.Vector3(neckPos.x, neckPos.y - 0.015, neckPos.z + 0.015));
   } else if (appearance.accessoryCode === "a5" && spineBone) {
     const wings = createCrystalWingsProp();
     wings.scale.setScalar(0.82);

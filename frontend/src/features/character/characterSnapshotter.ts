@@ -115,6 +115,7 @@ async function renderSnapshotNow(
 
     const scene = new THREE.Scene();
     scene.environment = envTexture;
+    scene.environmentIntensity = 0.45;
 
     const hemi = new THREE.HemisphereLight("#f4f7ff", "#1e293b", 1.15);
     scene.add(hemi);
@@ -138,17 +139,20 @@ async function renderSnapshotNow(
 
     const h = rig.boundsHeight;
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
+    const wizard = appearance.mode === "CUSTOM" && appearance.headgearCode === "h7";
     if (variant === "head") {
-      const targetY = rig.headFocusY;
-      camera.position.set(0, targetY + 0.06, Math.max(1.95, h * 1.28));
-      camera.lookAt(0, targetY + 0.02, 0);
+      const targetY = wizard ? h * 0.93 : rig.headFocusY;
+      // Leave room for ears and wide faces without shrinking human portraits.
+      const distance = wizard ? 1.32 : THREE.MathUtils.clamp((1 - targetY / h) * 5.4, 0.88, 2.2);
+      camera.position.set(0, targetY + 0.06, h * distance);
+      camera.lookAt(0, targetY, 0);
     } else if (variant === "bust") {
-      const targetY = rig.bustFocusY;
-      camera.position.set(0, targetY + 0.08, Math.max(1.85, h * 1.28));
+      const targetY = wizard ? h * 0.79 : rig.bustFocusY;
+      camera.position.set(0, targetY + 0.08, Math.max(h * 1.48, (h - targetY) * 4.6, wizard ? h * 1.92 : 0));
       camera.lookAt(0, targetY, 0);
     } else {
       const midY = h * 0.5;
-      camera.position.set(0, midY + h * 0.12, Math.max(3.15, h * 2.15));
+      camera.position.set(0, midY + h * 0.12, Math.max(3.15, h * (wizard ? 2.95 : 2.25)));
       camera.lookAt(0, midY * 0.98, 0);
     }
 
