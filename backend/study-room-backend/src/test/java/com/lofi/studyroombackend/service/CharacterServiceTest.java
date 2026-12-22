@@ -114,7 +114,9 @@ class CharacterServiceTest {
                 item("outfit_cardigan", "o2", CharacterItemCategory.OUTFIT, ItemRarity.COMMON, 500, false, null),
                 item("acc_none", "a0", CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 0, true, null),
                 item("acc_glasses", "a1", CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 250, false, null),
-                item("aura_none", "u0", CharacterItemCategory.AURA, ItemRarity.COMMON, 0, true, null)
+                item("aura_none", "u0", CharacterItemCategory.AURA, ItemRarity.COMMON, 0, true, null),
+                item("frame_none", "f0", CharacterItemCategory.AVATAR_FRAME, ItemRarity.COMMON, 0, true, null),
+                item("frame_sakura", "f3", CharacterItemCategory.AVATAR_FRAME, ItemRarity.RARE, 550, false, null)
         );
     }
 
@@ -138,9 +140,18 @@ class CharacterServiceTest {
         assertEquals("char:v2:c:mq:p0:h0:o0:a0:u0", quaterniusMale);
         assertTrue(quaterniusMale.length() <= 50);
 
+        String framedCustom = CharacterServiceImpl.encodeCustomAvatarKey(
+                CharacterGender.FEMALE, CharacterBaseStyle.QUATERNIUS, "p4", "h10", "o12", "a11", "u10", "f7");
+        assertEquals("char:v2:c:fq:p4:h10:o12:a11:u10:f7", framedCustom);
+        assertTrue(framedCustom.length() <= 50);
+
         String presetKey = CharacterServiceImpl.encodePresetAvatarKey("s8");
         assertEquals("char:v2:p:s8", presetKey);
         assertTrue(presetKey.length() <= 50);
+
+        String framedPreset = CharacterServiceImpl.encodePresetAvatarKey("s8", "f3");
+        assertEquals("char:v2:p:s8:f3", framedPreset);
+        assertTrue(framedPreset.length() <= 50);
     }
 
     @Test

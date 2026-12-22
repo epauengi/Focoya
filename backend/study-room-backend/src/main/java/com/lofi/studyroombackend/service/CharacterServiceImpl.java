@@ -87,6 +87,7 @@ public class CharacterServiceImpl implements CharacterService {
     private static final String DEFAULT_OUTFIT = "o0";
     private static final String DEFAULT_ACC = "a0";
     private static final String DEFAULT_AURA = "u0";
+    private static final String DEFAULT_FRAME = "f0";
 
     private final UserRepository userRepository;
     private final GamificationProfileRepository gamificationProfileRepository;
@@ -141,7 +142,13 @@ public class CharacterServiceImpl implements CharacterService {
     }
 
     public static String encodePresetAvatarKey(String presetShortCode) {
-        String encoded = "char:v2:p:" + presetShortCode;
+        return encodePresetAvatarKey(presetShortCode, DEFAULT_FRAME);
+    }
+
+    public static String encodePresetAvatarKey(String presetShortCode, String frame) {
+        String safeFrame = normalizeFrame(frame);
+        String encoded = "char:v2:p:" + presetShortCode
+                + (DEFAULT_FRAME.equals(safeFrame) ? "" : ":" + safeFrame);
         if (encoded.length() > 50) {
             throw new IllegalStateException("Encoded preset avatarKey exceeds 50 chars: " + encoded.length());
         }
@@ -154,7 +161,7 @@ public class CharacterServiceImpl implements CharacterService {
                                                  String outfit,
                                                  String accessory,
                                                  String aura) {
-        return encodeCustomAvatarKey(gender, DEFAULT_BASE_STYLE, bodyTone, headgear, outfit, accessory, aura);
+        return encodeCustomAvatarKey(gender, DEFAULT_BASE_STYLE, bodyTone, headgear, outfit, accessory, aura, DEFAULT_FRAME);
     }
 
     public static String encodeCustomAvatarKey(CharacterGender gender,
@@ -164,9 +171,22 @@ public class CharacterServiceImpl implements CharacterService {
                                                  String outfit,
                                                  String accessory,
                                                  String aura) {
+        return encodeCustomAvatarKey(gender, baseStyle, bodyTone, headgear, outfit, accessory, aura, DEFAULT_FRAME);
+    }
+
+    public static String encodeCustomAvatarKey(CharacterGender gender,
+                                                 CharacterBaseStyle baseStyle,
+                                                 String bodyTone,
+                                                 String headgear,
+                                                 String outfit,
+                                                 String accessory,
+                                                 String aura,
+                                                 String frame) {
         String g = (gender == CharacterGender.MALE) ? "m" : "f";
         String suffix = (baseStyle == CharacterBaseStyle.QUATERNIUS) ? "q" : "";
-        String encoded = "char:v2:c:" + g + suffix + ":" + bodyTone + ":" + headgear + ":" + outfit + ":" + accessory + ":" + aura;
+        String safeFrame = normalizeFrame(frame);
+        String encoded = "char:v2:c:" + g + suffix + ":" + bodyTone + ":" + headgear + ":" + outfit + ":" + accessory + ":" + aura
+                + (DEFAULT_FRAME.equals(safeFrame) ? "" : ":" + safeFrame);
         if (encoded.length() > 50) {
             throw new IllegalStateException("Encoded custom avatarKey exceeds 50 chars: " + encoded.length());
         }
@@ -174,7 +194,11 @@ public class CharacterServiceImpl implements CharacterService {
     }
 
     public static String encodeAvatarKey(String bodyTone, String headgear, String outfit, String accessory, String aura) {
-        return encodeCustomAvatarKey(DEFAULT_GENDER, bodyTone, headgear, outfit, accessory, aura);
+        return encodeCustomAvatarKey(DEFAULT_GENDER, DEFAULT_BASE_STYLE, bodyTone, headgear, outfit, accessory, aura, DEFAULT_FRAME);
+    }
+
+    private static String normalizeFrame(String frameCode) {
+        return (frameCode == null || frameCode.isBlank()) ? DEFAULT_FRAME : frameCode.trim();
     }
 
     @Override
@@ -225,6 +249,12 @@ public class CharacterServiceImpl implements CharacterService {
         Set<String> ownedCodes = loadOwnedCodes(userId, catalog);
 
         CharacterMode mode = request.getMode() != null ? request.getMode() : CharacterMode.CUSTOM;
+        String frameCode = request.getFrameCode() != null && !request.getFrameCode().isBlank()
+                ? normalizeFrame(request.getFrameCode())
+                : null;
+        if (frameCode != null) {
+            validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.AVATAR_FRAME, frameCode);
+        }
         String sceneKey = resolveScene(request.getStageSceneKey());
 
         UserCharacterLoadoutEntity loadout = userCharacterLoadoutRepository.findByUserId(userId)
@@ -279,6 +309,12 @@ public class CharacterServiceImpl implements CharacterService {
             loadout.setOutfitCode(outfit);
             loadout.setAccessoryCode(acc);
             loadout.setAuraCode(aura);
+        }
+
+        if (frameCode != null) {
+            loadout.setFrameCode(frameCode);
+        } else if (loadout.getFrameCode() == null || loadout.getFrameCode().isBlank()) {
+            loadout.setFrameCode(DEFAULT_FRAME);
         }
 
         if (request.getStageSceneKey() != null && !request.getStageSceneKey().isBlank()) {
@@ -377,6 +413,7 @@ public class CharacterServiceImpl implements CharacterService {
         String outfit = request.getOutfitCode() != null ? request.getOutfitCode() : current.getOutfitCode();
         String acc = request.getAccessoryCode() != null ? request.getAccessoryCode() : current.getAccessoryCode();
         String aura = request.getAuraCode() != null ? request.getAuraCode() : current.getAuraCode();
+        String frame = request.getFrameCode() != null ? normalizeFrame(request.getFrameCode()) : normalizeFrame(current.getFrameCode());
 
         List<CharacterItemEntity> catalog = characterItemRepository.findAllByOrderBySortOrderAsc();
         Set<String> ownedCodes = loadOwnedCodes(userId, catalog);
@@ -385,6 +422,7 @@ public class CharacterServiceImpl implements CharacterService {
         validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.OUTFIT, outfit);
         validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.ACCESSORY, acc);
         validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.AURA, aura);
+        validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.AVATAR_FRAME, frame);
 
         UserCharacterPresetEntity preset = new UserCharacterPresetEntity();
         preset.setUser(user);
@@ -396,6 +434,7 @@ public class CharacterServiceImpl implements CharacterService {
         preset.setOutfitCode(outfit);
         preset.setAccessoryCode(acc);
         preset.setAuraCode(aura);
+        preset.setFrameCode(frame);
         preset = userCharacterPresetRepository.save(preset);
 
         return toPresetResponse(preset);
@@ -426,6 +465,7 @@ public class CharacterServiceImpl implements CharacterService {
         loadout.setOutfitCode(preset.getOutfitCode());
         loadout.setAccessoryCode(preset.getAccessoryCode());
         loadout.setAuraCode(preset.getAuraCode());
+        loadout.setFrameCode(normalizeFrame(preset.getFrameCode()));
         loadout = userCharacterLoadoutRepository.save(loadout);
 
         CharacterLoadoutResponse response = toLoadoutResponse(loadout, catalog);
@@ -699,6 +739,7 @@ public class CharacterServiceImpl implements CharacterService {
         loadout.setOutfitCode(DEFAULT_OUTFIT);
         loadout.setAccessoryCode(DEFAULT_ACC);
         loadout.setAuraCode(DEFAULT_AURA);
+        loadout.setFrameCode(DEFAULT_FRAME);
         loadout.setStageSceneKey(DEFAULT_SCENE);
         return loadout;
     }
@@ -709,6 +750,7 @@ public class CharacterServiceImpl implements CharacterService {
         CharacterGender gender = loadout.getBaseGender() != null ? loadout.getBaseGender() : DEFAULT_GENDER;
         CharacterBaseStyle baseStyle = loadout.getBaseStyle() != null ? loadout.getBaseStyle() : DEFAULT_BASE_STYLE;
         String activePresetCode = loadout.getActivePresetCode();
+        String frameCode = normalizeFrame(loadout.getFrameCode());
         String avatarKey;
 
         if (mode == CharacterMode.PRESET) {
@@ -721,7 +763,7 @@ public class CharacterServiceImpl implements CharacterService {
                     .findFirst()
                     .orElse(DEFAULT_PRESET_SHORT);
             activePresetCode = resolvedCode;
-            avatarKey = encodePresetAvatarKey(shortCode);
+            avatarKey = encodePresetAvatarKey(shortCode, frameCode);
         } else {
             avatarKey = encodeCustomAvatarKey(
                     gender,
@@ -730,7 +772,8 @@ public class CharacterServiceImpl implements CharacterService {
                     loadout.getHeadgearCode(),
                     loadout.getOutfitCode(),
                     loadout.getAccessoryCode(),
-                    loadout.getAuraCode()
+                    loadout.getAuraCode(),
+                    frameCode
             );
         }
 
@@ -744,6 +787,7 @@ public class CharacterServiceImpl implements CharacterService {
                 loadout.getOutfitCode(),
                 loadout.getAccessoryCode(),
                 loadout.getAuraCode(),
+                frameCode,
                 loadout.getStageSceneKey(),
                 avatarKey
         );
@@ -752,6 +796,7 @@ public class CharacterServiceImpl implements CharacterService {
     private CharacterPresetResponse toPresetResponse(UserCharacterPresetEntity preset) {
         CharacterGender gender = preset.getBaseGender() != null ? preset.getBaseGender() : DEFAULT_GENDER;
         CharacterBaseStyle baseStyle = preset.getBaseStyle() != null ? preset.getBaseStyle() : DEFAULT_BASE_STYLE;
+        String frameCode = normalizeFrame(preset.getFrameCode());
         String avatarKey = encodeCustomAvatarKey(
                 gender,
                 baseStyle,
@@ -759,7 +804,8 @@ public class CharacterServiceImpl implements CharacterService {
                 preset.getHeadgearCode(),
                 preset.getOutfitCode(),
                 preset.getAccessoryCode(),
-                preset.getAuraCode()
+                preset.getAuraCode(),
+                frameCode
         );
         return new CharacterPresetResponse(
                 preset.getId(),
@@ -771,6 +817,7 @@ public class CharacterServiceImpl implements CharacterService {
                 preset.getOutfitCode(),
                 preset.getAccessoryCode(),
                 preset.getAuraCode(),
+                frameCode,
                 avatarKey,
                 preset.getUpdatedAt()
         );

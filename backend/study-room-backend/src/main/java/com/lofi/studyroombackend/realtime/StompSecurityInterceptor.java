@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 @Component
 public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Pattern ROOM_DESTINATION = Pattern.compile(
-            "^/app/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(join|leave|status)$");
+            "^/app/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(join|leave|status|reaction)$");
     private static final Pattern CHAT_DESTINATION = Pattern.compile(
             "^/app/rooms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/chat/(send|history)$");
     private static final Pattern PRESENCE_TOPIC = Pattern.compile(

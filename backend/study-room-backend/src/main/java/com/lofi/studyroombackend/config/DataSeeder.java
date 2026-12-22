@@ -11,6 +11,7 @@ import com.lofi.studyroombackend.repository.CharacterItemRepository;
 import com.lofi.studyroombackend.repository.RoomRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;
@@ -31,18 +32,27 @@ public class DataSeeder implements CommandLineRunner {
     private final RoomRepository roomRepository;
     private final BadgeRepository badgeRepository;
     private final CharacterItemRepository characterItemRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     @Autowired
     public DataSeeder(RoomRepository roomRepository,
                       BadgeRepository badgeRepository,
-                      CharacterItemRepository characterItemRepository) {
+                      CharacterItemRepository characterItemRepository,
+                      JdbcTemplate jdbcTemplate) {
         this.roomRepository = roomRepository;
         this.badgeRepository = badgeRepository;
         this.characterItemRepository = characterItemRepository;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public DataSeeder(RoomRepository roomRepository,
+                      BadgeRepository badgeRepository,
+                      CharacterItemRepository characterItemRepository) {
+        this(roomRepository, badgeRepository, characterItemRepository, null);
     }
 
     public DataSeeder(RoomRepository roomRepository, BadgeRepository badgeRepository) {
-        this(roomRepository, badgeRepository, null);
+        this(roomRepository, badgeRepository, null, null);
     }
 
     @Override
@@ -76,7 +86,22 @@ public class DataSeeder implements CommandLineRunner {
                 "award", "TOTAL_STUDY_MINUTES", 600);
 
         if (characterItemRepository != null) {
+            ensureCharacterCategoryConstraint();
             seedCharacterCatalog();
+        }
+    }
+
+    private void ensureCharacterCategoryConstraint() {
+        if (jdbcTemplate == null) {
+            return;
+        }
+        try {
+            jdbcTemplate.execute("ALTER TABLE character_items DROP CONSTRAINT IF EXISTS character_items_category_check");
+            jdbcTemplate.execute(
+                    "ALTER TABLE character_items ADD CONSTRAINT character_items_category_check " +
+                    "CHECK (category IN ('SKIN','HEADGEAR','OUTFIT','ACCESSORY','BODY_TONE','AURA','AVATAR_FRAME'))");
+        } catch (Exception ignored) {
+            // Non-PostgreSQL or restricted DDL environments can skip safely.
         }
     }
 
@@ -249,6 +274,24 @@ public class DataSeeder implements CommandLineRunner {
                 CharacterItemCategory.AURA, ItemRarity.RARE, 750, false, false, null, order++);
         seedCharacterItem("aura_golden", "u4", "Vòng sáng vàng", "Vòng vàng kim và bụi sao lấp lánh.",
                 CharacterItemCategory.AURA, ItemRarity.LEGENDARY, 1300, false, false, null, order++);
+
+        // Avatar Frames
+        seedCharacterItem("frame_none", "f0", "Không khung", "Viền trơn gọn gàng, tối giản.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.COMMON, 0, true, false, null, order++);
+        seedCharacterItem("frame_focoya_blue", "f1", "Viền xanh Focoya", "Vòng gradient xanh dương đặc trưng của Focoya.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.COMMON, 250, false, false, null, order++);
+        seedCharacterItem("frame_warm_latte", "f2", "Cà phê ấm", "Viền nâu latte phối kem ấm áp phong cách quán mưa.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.COMMON, 300, false, false, null, order++);
+        seedCharacterItem("frame_sakura", "f3", "Cánh hoa anh đào", "Viền hồng phấn thanh thoát với ánh sáng dịu nhẹ.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.RARE, 550, false, false, null, order++);
+        seedCharacterItem("frame_autumn", "f4", "Rừng thu lá đỏ", "Sắc hổ phách và cam đồng ấm rực mùa thu.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.RARE, 600, false, false, null, order++);
+        seedCharacterItem("frame_starlight", "f5", "Đêm sao tĩnh lặng", "Viền chàm tím ánh xanh dịu cho những buổi học khuya.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.RARE, 750, false, false, null, order++);
+        seedCharacterItem("frame_golden_halo", "f6", "Vầng hào quang vàng", "Viền vàng kim xoay nhẹ đầy nổi bật.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.LEGENDARY, 1200, false, false, null, order++);
+        seedCharacterItem("frame_aurora", "f7", "Tinh vân cực quang", "Dải chuyển sắc lam – tím – bạc hà chuyển động êm dịu.",
+                CharacterItemCategory.AVATAR_FRAME, ItemRarity.LEGENDARY, 1500, false, false, null, order++);
     }
 
     private void seedCharacterItem(String code,

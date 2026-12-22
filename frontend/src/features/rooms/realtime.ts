@@ -18,6 +18,14 @@ import {
 export type PresenceStatus = 'STUDYING' | 'BREAK' | 'IDLE';
 export type PresenceUser = { userId: string; displayName: string; avatarKey: string | null; status: PresenceStatus };
 export type PresenceSnapshot = { type: 'SNAPSHOT'; roomId: string; revision: number; onlineCount: number; users: PresenceUser[] };
+export type RoomStickerReaction = {
+  id: string;
+  roomId: string;
+  userId: string;
+  displayName: string;
+  stickerId: string;
+  sentAt: string;
+};
 export type PresenceState = {
   connection: 'disconnected' | 'connecting' | 'reconnecting' | 'connected' | 'error';
   snapshot: PresenceSnapshot | null;
@@ -52,6 +60,7 @@ export function createRoomPresence(options: {
   roomId: string; userId?: string; inviteCode?: string; url: string; getToken: () => Promise<string>;
   onChange: (state: PresenceState) => void;
   onChatChange?: (state: ChatState) => void;
+  onReaction?: (reaction: RoomStickerReaction) => void;
   chatPendingTimeoutMs?: number;
   now?: () => number;
   // Transport injection lets tests exercise real STOMP framing without a live server.
@@ -201,6 +210,32 @@ export function createRoomPresence(options: {
     if (!stopped && current === epoch) ready();
   }
   function snapshot(message: IMessage, acknowledgement: boolean) {
+    if (!acknowledgement) {
+      try {
+        const raw = JSON.parse(message.body) as Record<string, unknown>;
+        if (raw && raw.type === 'STICKER_REACTION') {
+          if (
+            typeof raw.roomId === 'string' && raw.roomId.toLowerCase() === roomId
+            && typeof raw.id === 'string' && raw.id.length > 0
+            && typeof raw.userId === 'string' && uuid.test(raw.userId)
+            && typeof raw.displayName === 'string'
+            && typeof raw.stickerId === 'string' && raw.stickerId.length > 0
+          ) {
+            options.onReaction?.({
+              id: raw.id,
+              roomId: raw.roomId,
+              userId: raw.userId,
+              displayName: raw.displayName,
+              stickerId: raw.stickerId,
+              sentAt: typeof raw.sentAt === 'string' ? raw.sentAt : new Date(now()).toISOString(),
+            });
+          }
+          return;
+        }
+      } catch {
+        // Fall through to strict snapshot parser.
+      }
+    }
     const command = acknowledgement ? commands.shift() : undefined;
     if (phase === 'leaving') { if (command === 'leave') shutdown(); return; }
     if (stopped) return;
@@ -272,6 +307,7 @@ export function createRoomPresence(options: {
         try {
           const value: unknown = JSON.parse(frame.body);
           const code = value && typeof value === 'object' && 'code' in value ? value.code : null;
+          if (code === 'RATE_LIMITED' || code === 'INVALID_STICKER') return;
           fail(typeof code === 'string' && Object.hasOwn(errors, code) ? code as PresenceErrorCode : 'PROTOCOL');
         } catch { fail('PROTOCOL'); }
       }, queueReady);
@@ -313,6 +349,18 @@ export function createRoomPresence(options: {
       if (stopped || !statuses.has(status)) return;
       desiredStatus = status;
       sendStatus();
+    },
+    sendReaction(stickerId: string, clientReactionId?: string) {
+      if (stopped || phase !== 'ready' || !client.connected) return false;
+      const trimmed = stickerId.trim();
+      if (!trimmed) return false;
+      client.publish({
+        destination: `${app}/reaction`,
+        body: JSON.stringify(
+          clientReactionId ? { stickerId: trimmed, clientReactionId } : { stickerId: trimmed },
+        ),
+      });
+      return true;
     },
     sendChatMessage(rawContent: string) {
       if (stopped || phase !== 'ready' || !client.connected) {

@@ -66,6 +66,9 @@ public class UserCharacterPresetEntity {
     @Column(name = "aura_code", nullable = false, length = 8)
     private String auraCode = "u0";
 
+    @Column(name = "frame_code", nullable = false, length = 8, columnDefinition = "varchar(8) not null default 'f0'")
+    private String frameCode = "f0";
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

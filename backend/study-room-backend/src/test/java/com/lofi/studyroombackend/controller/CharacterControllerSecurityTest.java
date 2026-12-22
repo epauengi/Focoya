@@ -67,7 +67,7 @@ class CharacterControllerSecurityTest {
 
         CharacterLoadoutResponse loadout = new CharacterLoadoutResponse(
                 CharacterMode.CUSTOM, "skin_student", CharacterGender.FEMALE, CharacterBaseStyle.POLYFORK,
-                "p0", "h0", "o0", "a0", "u0", "/room-assets/midnight.png", "char:v2:c:f:p0:h0:o0:a0:u0");
+                "p0", "h0", "o0", "a0", "u0", "f0", "/room-assets/midnight.png", "char:v2:c:f:p0:h0:o0:a0:u0");
         when(characterService.getCharacterHub(eq(user.getId()), any()))
                 .thenReturn(new CharacterHubResponse(450, 400, 5, loadout, List.of(), List.of(), List.of()));
 

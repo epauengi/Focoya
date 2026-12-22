@@ -24,6 +24,7 @@ import { RoomChat } from './RoomChatPanel';
 import { RoomScene } from './RoomSceneLayer';
 import { AmbientAudioControls } from './AmbientAudioControls';
 import { RoomMediaControls } from './RoomMediaControls';
+import { RoomStickerControls, RoomStickerStage } from './RoomStickerControls';
 import { resolveRoomScene } from './roomScene';
 import { BUNDLED_WALLPAPERS } from './roomPreferences';
 
@@ -290,6 +291,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
     >
       <RoomScene {...scene} />
       <div className="focus-room__overlay" aria-hidden="true" />
+      <RoomStickerStage hidden={isZenHud} />
 
       {isZenHud && (
         <button
@@ -645,6 +647,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
           <div className="focus-tools__dock">
             <AmbientAudioControls key={room.id} defaultPreset={scene.preset} />
             <RoomMediaControls key={`media-${room.id}`} />
+            <RoomStickerControls key={`stickers-${room.id}`} />
             <RoomChat key={`chat-${room.id}`} />
             <Link
               to="/rooms"

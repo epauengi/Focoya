@@ -70,6 +70,9 @@ public class UserCharacterLoadoutEntity {
     @Column(name = "aura_code", nullable = false, length = 8)
     private String auraCode = "u0";
 
+    @Column(name = "frame_code", nullable = false, length = 8, columnDefinition = "varchar(8) not null default 'f0'")
+    private String frameCode = "f0";
+
     @Column(name = "stage_scene_key", nullable = false, length = 60)
     private String stageSceneKey = "/room-assets/midnight.png";
 

@@ -1,0 +1,138 @@
+/* Avatar Frame styles — shared by ProfileAvatar and CharacterWardrobePage */
+.avatar-framed {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
+.avatar-framed__inner {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #2b3f74, #171f36);
+}
+
+.avatar-framed[data-avatar-frame]:not([data-avatar-frame="f0"]) {
+  padding: var(--avatar-frame-width, 3px);
+  overflow: visible !important;
+}
+
+/* f1: Viền xanh Focoya */
+.avatar-framed[data-avatar-frame="f1"] {
+  background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #93c5fd 100%);
+  box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.45), 0 4px 14px -2px rgba(37, 99, 235, 0.45);
+}
+
+/* f2: Cà phê ấm */
+.avatar-framed[data-avatar-frame="f2"] {
+  background: linear-gradient(135deg, #78350f 0%, #b45309 48%, #fde68a 100%);
+  box-shadow: 0 0 0 1px rgba(253, 230, 138, 0.45), 0 4px 14px -2px rgba(146, 64, 14, 0.45);
+}
+
+/* f3: Cánh hoa anh đào */
+.avatar-framed[data-avatar-frame="f3"] {
+  background: linear-gradient(135deg, #ec4899 0%, #f472b6 45%, #fbcfe8 100%);
+  box-shadow: 0 0 0 1px rgba(251, 207, 232, 0.6), 0 0 14px rgba(244, 114, 182, 0.45);
+}
+
+/* f4: Rừng thu lá đỏ */
+.avatar-framed[data-avatar-frame="f4"] {
+  background: linear-gradient(135deg, #c2410c 0%, #ea580c 45%, #fbbf24 100%);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.55), 0 0 14px rgba(234, 88, 12, 0.45);
+}
+
+/* f5: Đêm sao tĩnh lặng */
+.avatar-framed[data-avatar-frame="f5"] {
+  background: linear-gradient(135deg, #312e81 0%, #6366f1 48%, #38bdf8 100%);
+  box-shadow: 0 0 0 1px rgba(165, 180, 252, 0.55), 0 0 16px rgba(99, 102, 241, 0.5);
+}
+
+/* f6: Vầng hào quang vàng (Legendary) */
+.avatar-framed[data-avatar-frame="f6"] {
+  background: conic-gradient(from 0deg, #b45309, #f59e0b, #fef08a, #f59e0b, #b45309);
+  box-shadow: 0 0 0 1.5px rgba(254, 240, 138, 0.65), 0 0 18px rgba(245, 158, 11, 0.55);
+  animation: avatar-frame-glow 3.6s ease-in-out infinite;
+}
+
+/* f7: Tinh vân cực quang (Legendary) */
+.avatar-framed[data-avatar-frame="f7"] {
+  background: conic-gradient(from 45deg, #06b6d4, #6366f1, #a855f7, #34d399, #06b6d4);
+  box-shadow: 0 0 0 1.5px rgba(165, 243, 252, 0.65), 0 0 20px rgba(99, 102, 241, 0.55);
+  animation: avatar-frame-glow 4.2s ease-in-out infinite;
+}
+
+/* Standalone ring preview used inside wardrobe frame cards */
+.char-frame-swatch {
+  width: 58px;
+  height: 58px;
+  border-radius: 999px;
+  --avatar-frame-width: 4px;
+}
+
+.char-frame-swatch[data-avatar-frame="f0"] {
+  border: 2px dashed rgba(203, 213, 225, 0.35);
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.char-frame-swatch .avatar-framed__inner {
+  background: radial-gradient(circle at 50% 35%, rgba(43, 63, 116, 0.85), rgba(15, 23, 42, 0.92));
+}
+
+@keyframes avatar-frame-glow {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-framed[data-avatar-frame="f6"],
+  .avatar-framed[data-avatar-frame="f7"] {
+    animation: none;
+  }
+}
+
+.avatar-framed__overlay {
+  position: absolute;
+  inset: -14%;
+  width: 128%;
+  height: 128%;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.32));
+}
+
+.avatar-framed__twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: avatar-frame-twinkle 2.8s ease-in-out infinite;
+}
+
+.avatar-framed__twinkle--delay {
+  animation-delay: 1.2s;
+}
+
+@keyframes avatar-frame-twinkle {
+  0%, 100% {
+    opacity: 0.78;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-framed__twinkle {
+    animation: none;
+  }
+}

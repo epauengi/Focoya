@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   BookmarkPlus,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { getSession, getSessionGeneration, subscribeSession } from "@/auth/session";
+import { ProfileAvatar } from "../profile/ProfileAvatar";
 import { useRoomPreferences } from "../rooms/RoomsLayout";
 import { CharacterAvatarImage } from "./CharacterAvatarImage";
 import { CharacterStage3D } from "./CharacterStage3D";
@@ -22,9 +24,11 @@ import {
   BASE_STYLE_LABELS,
   CATEGORY_LABELS,
   DEFAULT_PRESET_CODE,
+  encodeCharacterAvatarKey,
   getPresetSpec,
   isItemActiveInAppearance,
   makePresetAppearance,
+  normalizeFrameCode,
   presetToAppearance,
   RARITY_LABELS,
   sameAppearance,
@@ -61,7 +65,15 @@ const CUSTOM_TAB_ORDER: CustomTab[] = [
   "ACCESSORY",
   "BODY_TONE",
   "AURA",
+  "AVATAR_FRAME",
 ];
+
+function resolveInitialCustomTab(rawTab: string | null): CustomTab | null {
+  if (rawTab && (CUSTOM_TAB_ORDER as string[]).includes(rawTab)) {
+    return rawTab as CustomTab;
+  }
+  return null;
+}
 
 const QUEST_TABS: Array<{ id: CharacterQuestCategory; label: string }> = [
   { id: "DAILY", label: "Hằng ngày" },
@@ -132,9 +144,11 @@ function CharacterWardrobeStudio({
   generation: number;
   notify: (msg: string) => void;
 }) {
-  const initialMode: CharacterMode = hub.loadout.mode;
+  const [searchParams] = useSearchParams();
+  const initialRequestedTab = resolveInitialCustomTab(searchParams.get("tab"));
+  const initialMode: CharacterMode = initialRequestedTab ? "CUSTOM" : hub.loadout.mode;
   const [studioMode, setStudioMode] = useState<CharacterMode>(initialMode);
-  const [customTab, setCustomTab] = useState<CustomTab>("HEADGEAR");
+  const [customTab, setCustomTab] = useState<CustomTab>(initialRequestedTab ?? "HEADGEAR");
   const [pose, setPose] = useState<CharacterPose>("IDLE");
   const [sceneKey, setSceneKey] = useState<string>(hub.loadout.stageSceneKey);
 
@@ -152,6 +166,7 @@ function CharacterWardrobeStudio({
     outfitCode: hub.loadout.outfitCode,
     accessoryCode: hub.loadout.accessoryCode,
     auraCode: hub.loadout.auraCode,
+    frameCode: normalizeFrameCode(hub.loadout.frameCode),
   });
 
   const [openDialog, setOpenDialog] = useState<DialogType>(null);
@@ -180,6 +195,14 @@ function CharacterWardrobeStudio({
   const applyPresetMut = useMutation(applyPresetMutation(userId, generation));
   const deletePresetMut = useMutation(deletePresetMutation(userId, generation));
   const claimQuestMut = useMutation(claimQuestMutation(userId, generation));
+
+  useEffect(() => {
+    const requested = resolveInitialCustomTab(searchParams.get("tab"));
+    if (requested) {
+      setStudioMode("CUSTOM");
+      setCustomTab(requested);
+    }
+  }, [searchParams]);
 
   const presetItems = useMemo(
     () => hub.catalog.filter((item) => item.category === "SKIN"),
@@ -211,12 +234,16 @@ function CharacterWardrobeStudio({
       outfitCode: hub.loadout.outfitCode,
       accessoryCode: hub.loadout.accessoryCode,
       auraCode: hub.loadout.auraCode,
+      frameCode: normalizeFrameCode(hub.loadout.frameCode),
     }),
     [hub.loadout],
   );
 
   const stageAppearance: CharacterAppearance = useMemo(
-    () => (studioMode === "PRESET" ? makePresetAppearance(selectedPresetCode) : customDraft),
+    () =>
+      studioMode === "PRESET"
+        ? { ...makePresetAppearance(selectedPresetCode), frameCode: normalizeFrameCode(customDraft.frameCode) }
+        : customDraft,
     [studioMode, selectedPresetCode, customDraft],
   );
 
@@ -232,6 +259,7 @@ function CharacterWardrobeStudio({
       ["OUTFIT", customDraft.outfitCode],
       ["ACCESSORY", customDraft.accessoryCode],
       ["AURA", customDraft.auraCode],
+      ["AVATAR_FRAME", normalizeFrameCode(customDraft.frameCode)],
     ];
     const missing: CharacterItem[] = [];
     for (const [category, shortCode] of slotChecks) {
@@ -455,6 +483,7 @@ function CharacterWardrobeStudio({
         outfitCode: loadout.outfitCode,
         accessoryCode: loadout.accessoryCode,
         auraCode: loadout.auraCode,
+        frameCode: normalizeFrameCode(loadout.frameCode),
       });
       setOpenDialog(null);
       notify(`Đã áp dụng "${name}".`);
@@ -725,13 +754,20 @@ function CharacterWardrobeStudio({
                           </span>
                         )}
                         <span className="char-item-card__preview">
-                          <CharacterAvatarImage
-                            appearance={previewItem}
-                            variant={variant}
-                            pose="IDLE"
-                            size={240}
-                            alt=""
-                          />
+                          {item.category === "AVATAR_FRAME" ? (
+                            <ProfileAvatar
+                              avatarKey={encodeCharacterAvatarKey(previewItem)}
+                              className="char-frame-card-preview"
+                            />
+                          ) : (
+                            <CharacterAvatarImage
+                              appearance={previewItem}
+                              variant={variant}
+                              pose="IDLE"
+                              size={240}
+                              alt=""
+                            />
+                          )}
                         </span>
                         <span className="char-item-card__name">{item.name}</span>
                         {isEquipped ? (
@@ -780,6 +816,21 @@ function CharacterWardrobeStudio({
               accentColor={stageAccent}
               className="char-stage-canvas"
             />
+
+            <div className="char-stage-avatar-strip">
+              <ProfileAvatar
+                avatarKey={encodeCharacterAvatarKey(stageAppearance)}
+                className="char-stage-avatar-preview"
+              />
+              <div className="char-stage-avatar-meta">
+                <strong>
+                  {hub.catalog.find(
+                    (i) => i.category === "AVATAR_FRAME" && i.shortCode === normalizeFrameCode(stageAppearance.frameCode),
+                  )?.name ?? "Không khung"}
+                </strong>
+                <span>Xem trước avatar & khung hiển thị toàn hệ thống</span>
+              </div>
+            </div>
 
             <div className="char-pose-bar" role="group" aria-label="Xem thử tư thế trong phòng học">
               {(

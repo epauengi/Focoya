@@ -7,6 +7,7 @@ import {
   updateSessionAvatarKey,
 } from "../../auth/session";
 import { profileQuery } from "../profile/profileQueries";
+import type { UserProfile } from "../profile/profile";
 import {
   parseCharacterHub,
   parseCharacterItem,
@@ -89,6 +90,9 @@ export function updateLoadoutMutation(userId: string, generation: number) {
       updateSessionAvatarKey(loadout.avatarKey);
       client.setQueryData<CharacterHubData>(characterKey(userId), (prev) =>
         prev ? { ...prev, loadout } : prev,
+      );
+      client.setQueryData<UserProfile>(profileQuery(userId).queryKey, (prev) =>
+        prev ? { ...prev, avatarKey: loadout.avatarKey } : prev,
       );
       void client.invalidateQueries({ queryKey: profileQuery(userId).queryKey, exact: true });
     },
@@ -218,6 +222,9 @@ export function applyPresetMutation(userId: string, generation: number) {
       updateSessionAvatarKey(loadout.avatarKey);
       client.setQueryData<CharacterHubData>(characterKey(userId), (prev) =>
         prev ? { ...prev, loadout } : prev,
+      );
+      client.setQueryData<UserProfile>(profileQuery(userId).queryKey, (prev) =>
+        prev ? { ...prev, avatarKey: loadout.avatarKey } : prev,
       );
       void client.invalidateQueries({ queryKey: profileQuery(userId).queryKey, exact: true });
     },

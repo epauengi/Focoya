@@ -17,7 +17,8 @@ export type CharacterItemCategory =
   | "OUTFIT"
   | "ACCESSORY"
   | "BODY_TONE"
-  | "AURA";
+  | "AURA"
+  | "AVATAR_FRAME";
 
 export type ItemRarity = "COMMON" | "RARE" | "LEGENDARY";
 
@@ -31,9 +32,11 @@ export type CharacterAppearance = {
   outfitCode: string;
   accessoryCode: string;
   auraCode: string;
+  frameCode?: string;
 };
 
 export type CharacterLoadout = CharacterAppearance & {
+  frameCode: string;
   stageSceneKey: string;
   avatarKey: string;
 };
@@ -63,6 +66,7 @@ export type CharacterPreset = {
   outfitCode: string;
   accessoryCode: string;
   auraCode: string;
+  frameCode: string;
   avatarKey: string;
   updatedAt: string | null;
 };
@@ -539,7 +543,12 @@ export const DEFAULT_CHARACTER_APPEARANCE: CharacterAppearance = {
   outfitCode: "o0",
   accessoryCode: "a0",
   auraCode: "u0",
+  frameCode: "f0",
 };
+
+export function normalizeFrameCode(frameCode: string | null | undefined): string {
+  return typeof frameCode === "string" && /^f\d{1,2}$/.test(frameCode.trim()) ? frameCode.trim() : "f0";
+}
 
 export const STAGE_SCENES = [
   { key: "/room-assets/midnight.png", name: "Đêm tĩnh", accent: "#60a5fa" },
@@ -584,11 +593,12 @@ export const CATEGORY_LABELS: Record<Exclude<CharacterItemCategory, "SKIN">, str
   ACCESSORY: "Phụ kiện",
   BODY_TONE: "Màu da",
   AURA: "Hiệu ứng",
+  AVATAR_FRAME: "Khung avatar",
 };
 
-const V2_PRESET_REGEX = /^char:v2:p:(s\d{1,2})$/;
-const V2_CUSTOM_REGEX = /^char:v2:c:(mq|fq|m|f):(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
-const V1_CUSTOM_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
+const V2_PRESET_REGEX = /^char:v2:p:(s\d{1,2})(?::(f\d{1,2}))?$/;
+const V2_CUSTOM_REGEX = /^char:v2:c:(mq|fq|m|f):(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})(?::(f\d{1,2}))?$/;
+const V1_CUSTOM_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})(?::(f\d{1,2}))?$/;
 
 export function isCharacterAvatarKey(value: string | null | undefined): boolean {
   if (typeof value !== "string") return false;
@@ -597,15 +607,17 @@ export function isCharacterAvatarKey(value: string | null | undefined): boolean 
 }
 
 export function encodeCharacterAvatarKey(appearance: CharacterAppearance): string {
+  const frame = normalizeFrameCode(appearance.frameCode);
+  const frameSuffix = frame === "f0" ? "" : `:${frame}`;
   if (appearance.mode === "PRESET") {
     const spec = getPresetSpec(appearance.activePresetCode);
-    const key = `char:v2:p:${spec.shortCode}`;
+    const key = `char:v2:p:${spec.shortCode}${frameSuffix}`;
     if (key.length > 50) throw new Error("Mã nhân vật vượt quá 50 ký tự.");
     return key;
   }
   const g = appearance.baseGender === "MALE" ? "m" : "f";
   const suffix = appearance.baseStyle === "QUATERNIUS" ? "q" : "";
-  const key = `char:v2:c:${g}${suffix}:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}`;
+  const key = `char:v2:c:${g}${suffix}:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}${frameSuffix}`;
   if (key.length > 50) throw new Error("Mã ngoại hình vượt quá 50 ký tự.");
   return key;
 }
@@ -621,6 +633,7 @@ export function decodeCharacterAvatarKey(value: string | null | undefined): Char
       ...DEFAULT_CHARACTER_APPEARANCE,
       mode: "PRESET",
       activePresetCode: spec.code,
+      ...(presetMatch[2] ? { frameCode: presetMatch[2] } : {}),
     };
   }
 
@@ -637,6 +650,7 @@ export function decodeCharacterAvatarKey(value: string | null | undefined): Char
       outfitCode: customMatch[4],
       accessoryCode: customMatch[5],
       auraCode: customMatch[6],
+      ...(customMatch[7] ? { frameCode: customMatch[7] } : {}),
     };
   }
 
@@ -653,6 +667,7 @@ export function decodeCharacterAvatarKey(value: string | null | undefined): Char
       outfitCode: legacyMatch[3],
       accessoryCode: legacyMatch[4],
       auraCode: legacyMatch[5],
+      ...(legacyMatch[6] ? { frameCode: legacyMatch[6] } : {}),
     };
   }
 
@@ -661,6 +676,7 @@ export function decodeCharacterAvatarKey(value: string | null | undefined): Char
 
 export function sameAppearance(a: CharacterAppearance, b: CharacterAppearance): boolean {
   if (a.mode !== b.mode) return false;
+  if (normalizeFrameCode(a.frameCode) !== normalizeFrameCode(b.frameCode)) return false;
   if (a.mode === "PRESET") {
     return (a.activePresetCode ?? DEFAULT_PRESET_CODE) === (b.activePresetCode ?? DEFAULT_PRESET_CODE);
   }
@@ -679,6 +695,9 @@ export function applyItemToAppearance(
   current: CharacterAppearance,
   item: CharacterItem,
 ): CharacterAppearance {
+  if (item.category === "AVATAR_FRAME") {
+    return { ...current, frameCode: item.shortCode };
+  }
   if (item.category === "SKIN") {
     return {
       ...current,
@@ -707,6 +726,9 @@ export function isItemActiveInAppearance(
   appearance: CharacterAppearance,
   item: CharacterItem,
 ): boolean {
+  if (item.category === "AVATAR_FRAME") {
+    return normalizeFrameCode(appearance.frameCode) === item.shortCode;
+  }
   if (item.category === "SKIN") {
     return appearance.mode === "PRESET" && appearance.activePresetCode === item.code;
   }
@@ -756,6 +778,7 @@ const VALID_CATEGORIES = new Set<CharacterItemCategory>([
   "ACCESSORY",
   "BODY_TONE",
   "AURA",
+  "AVATAR_FRAME",
 ]);
 const VALID_RARITIES = new Set<ItemRarity>(["COMMON", "RARE", "LEGENDARY"]);
 
@@ -826,6 +849,7 @@ export function parseCharacterLoadout(raw: unknown): CharacterLoadout {
     outfitCode: d.outfitCode,
     accessoryCode: d.accessoryCode,
     auraCode: d.auraCode,
+    frameCode: normalizeFrameCode(typeof d.frameCode === "string" ? d.frameCode : undefined),
     stageSceneKey: d.stageSceneKey,
     avatarKey: d.avatarKey,
   };
@@ -860,6 +884,7 @@ export function parseCharacterPreset(raw: unknown): CharacterPreset {
     outfitCode: d.outfitCode,
     accessoryCode: d.accessoryCode,
     auraCode: d.auraCode,
+    frameCode: normalizeFrameCode(typeof d.frameCode === "string" ? d.frameCode : undefined),
     avatarKey: d.avatarKey,
     updatedAt: typeof d.updatedAt === "string" ? d.updatedAt : null,
   };

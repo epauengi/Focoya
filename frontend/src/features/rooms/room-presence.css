@@ -295,6 +295,26 @@
   box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.65), 0 10px 24px rgba(15, 23, 42, 0.45);
 }
 
+.focus-seat__portrait-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+}
+
+.focus-seat__portrait[data-avatar-frame] {
+  border-radius: 999px;
+  border-color: transparent;
+  --avatar-frame-width: 3px;
+  overflow: visible;
+}
+
+.focus-seat__portrait[data-avatar-frame] .focus-seat__portrait-inner {
+  background: radial-gradient(circle at 50% 35%, rgba(43, 63, 116, 0.92), rgba(23, 31, 54, 0.95));
+}
+
 .focus-seat__chibi {
   width: 66px;
   height: 66px;
