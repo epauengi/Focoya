@@ -29,8 +29,16 @@ public class GamificationServiceImpl implements GamificationService {
     static final String DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
     static final int DEFAULT_DAILY_GOAL_MINUTES = 60;
     static final int DAILY_GOAL_BONUS_XP = 20;
-    static final int COINS_PER_MINUTE = 2;
-    static final int DAILY_GOAL_BONUS_COINS = 40;
+    static final int COINS_PER_MINUTE = 10;
+    static final int POMODORO_BONUS_MINUTES = 25;
+    static final int POMODORO_BONUS_COINS = 50;
+    static final int DEEP_FOCUS_BONUS_MINUTES = 50;
+    static final int DEEP_FOCUS_BONUS_COINS = 150;
+    static final int DAILY_GOAL_BONUS_COINS = 200;
+    static final int STREAK_TIER_1_DAYS = 3;
+    static final int STREAK_TIER_1_BONUS_PERCENT = 20;
+    static final int STREAK_TIER_2_DAYS = 7;
+    static final int STREAK_TIER_2_BONUS_PERCENT = 40;
 
     private final GamificationProfileRepository gamificationProfileRepository;
     private final StudySessionRepository studySessionRepository;
@@ -94,7 +102,7 @@ public class GamificationServiceImpl implements GamificationService {
 
     @Override
     @Transactional
-    public void recordCompletedSession(UUID userId, int durationMinutes, int xpEarned) {
+    public int recordCompletedSession(UUID userId, int durationMinutes, int xpEarned) {
         GamificationProfileEntity profile = findOrCreateProfile(userId);
 
         ZoneId streakZone = ZoneId.of(DEFAULT_TIMEZONE);
@@ -106,18 +114,35 @@ public class GamificationServiceImpl implements GamificationService {
         // nên tổng phút hôm nay đã bao gồm durationMinutes của phiên vừa hoàn thành.
         long todayMinutes = sumTodayMinutes(userId, today, streakZone);
         long previousTodayMinutes = Math.max(0L, todayMinutes - Math.max(durationMinutes, 0));
-        int bonusXp = (durationMinutes > 0
+        boolean dailyGoalJustReached = durationMinutes > 0
                 && previousTodayMinutes < profile.getDailyGoalMinutes()
-                && todayMinutes >= profile.getDailyGoalMinutes())
-                ? DAILY_GOAL_BONUS_XP
-                : 0;
+                && todayMinutes >= profile.getDailyGoalMinutes();
+        int bonusXp = dailyGoalJustReached ? DAILY_GOAL_BONUS_XP : 0;
 
         int safeEarned = Math.max(xpEarned, 0);
-        int earnedCoins = Math.max(durationMinutes, 0) * COINS_PER_MINUTE
-                + (bonusXp > 0 ? DAILY_GOAL_BONUS_COINS : 0);
+        int earnedCoins = calculateSessionCoins(
+                durationMinutes, profile.getCurrentStreak(), dailyGoalJustReached);
         profile.setTotalXp(profile.getTotalXp() + safeEarned + bonusXp);
         profile.setFocusCoins(profile.getFocusCoins() + earnedCoins);
         gamificationProfileRepository.save(profile);
+        return earnedCoins;
+    }
+
+    static int calculateSessionCoins(int durationMinutes, int currentStreak, boolean dailyGoalJustReached) {
+        int safeMinutes = Math.max(durationMinutes, 0);
+        if (safeMinutes == 0) {
+            return 0;
+        }
+        int baseCoins = safeMinutes * COINS_PER_MINUTE;
+        int streakPercent = currentStreak >= STREAK_TIER_2_DAYS
+                ? STREAK_TIER_2_BONUS_PERCENT
+                : (currentStreak >= STREAK_TIER_1_DAYS ? STREAK_TIER_1_BONUS_PERCENT : 0);
+        int streakBonus = (baseCoins * streakPercent) / 100;
+        int durationBonus = safeMinutes >= DEEP_FOCUS_BONUS_MINUTES
+                ? DEEP_FOCUS_BONUS_COINS
+                : (safeMinutes >= POMODORO_BONUS_MINUTES ? POMODORO_BONUS_COINS : 0);
+        int dailyGoalBonus = dailyGoalJustReached ? DAILY_GOAL_BONUS_COINS : 0;
+        return baseCoins + streakBonus + durationBonus + dailyGoalBonus;
     }
 
     private void updateStreak(GamificationProfileEntity profile, LocalDate today) {

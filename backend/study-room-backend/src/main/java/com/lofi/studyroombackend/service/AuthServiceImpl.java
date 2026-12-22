@@ -5,14 +5,18 @@ import com.lofi.studyroombackend.dto.request.RefreshTokenRequest;
 import com.lofi.studyroombackend.dto.request.RegisterRequest;
 import com.lofi.studyroombackend.dto.response.AuthResponse;
 import com.lofi.studyroombackend.dto.response.UserResponse;
+import com.lofi.studyroombackend.entity.GamificationProfileEntity;
 import com.lofi.studyroombackend.entity.UserEntity;
+import com.lofi.studyroombackend.repository.GamificationProfileRepository;
 import com.lofi.studyroombackend.repository.UserRepository;
 import com.lofi.studyroombackend.security.JwtTokenProvider;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
@@ -25,20 +29,32 @@ public class AuthServiceImpl implements AuthService {
     private static final String WRONG_LOGIN_MESSAGE = "Email hoặc mật khẩu không đúng";
     private static final String WRONG_REFRESH_MESSAGE = "Refresh token không hợp lệ hoặc đã hết hạn, vui lòng đăng nhập lại";
 
+    static final int STARTER_WELCOME_COINS = 20_000;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final GamificationProfileRepository gamificationProfileRepository;
 
-    // Spring tự truyền 3 object này vào (dependency injection qua constructor).
+    @Autowired
     public AuthServiceImpl(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
-                           JwtTokenProvider jwtTokenProvider) {
+                           JwtTokenProvider jwtTokenProvider,
+                           GamificationProfileRepository gamificationProfileRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.gamificationProfileRepository = gamificationProfileRepository;
+    }
+
+    public AuthServiceImpl(UserRepository userRepository,
+                           PasswordEncoder passwordEncoder,
+                           JwtTokenProvider jwtTokenProvider) {
+        this(userRepository, passwordEncoder, jwtTokenProvider, null);
     }
 
     @Override
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
         // Chuẩn hóa email: bỏ khoảng trắng, viết thường. "Tho@Gmail.com " và "tho@gmail.com" là 1 người.
         String email = request.getEmail().trim().toLowerCase();
@@ -58,7 +74,15 @@ public class AuthServiceImpl implements AuthService {
         // 3. Lưu vào DB. Sau dòng này user mới có id (DB/Hibernate sinh UUID).
         user = userRepository.save(user);
 
-        // 4. Đăng ký xong coi như đăng nhập luôn: trả về 2 token + thông tin user.
+        // 4. Tặng quà tân thủ 20.000 Xu Tập Trung trong cùng transaction tạo tài khoản.
+        if (gamificationProfileRepository != null) {
+            GamificationProfileEntity starterProfile = new GamificationProfileEntity();
+            starterProfile.setUser(user);
+            starterProfile.setFocusCoins(STARTER_WELCOME_COINS);
+            gamificationProfileRepository.save(starterProfile);
+        }
+
+        // 5. Đăng ký xong coi như đăng nhập luôn: trả về 2 token + thông tin user.
         return createAuthResponse(user);
     }
 

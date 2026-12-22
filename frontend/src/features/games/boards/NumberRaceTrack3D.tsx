@@ -312,9 +312,17 @@ export function NumberRaceTrack3D({
         const hopY = Math.sin(hopRemaining * Math.PI) * 0.36;
         r.holder.position.x = r.currentX;
         r.rigHolder.position.y = 0.06 + hopY;
-        const cheering = now < r.cheerUntil || hopRemaining > 0;
+        const moving = Math.abs(r.targetX - r.currentX) > 0.035;
+        const cheering = now < r.cheerUntil;
         if (r.rig) {
-          applyBoardCharacterPose(r.rig, cheering ? 'Cheer' : 'Idle', t + (slot === 'P1' ? 0 : 0.7), false);
+          const clip = cheering
+            ? 'Cheer'
+            : hopRemaining > 0.22
+              ? 'Jump'
+              : moving
+                ? 'Run'
+                : 'Idle';
+          applyBoardCharacterPose(r.rig, clip, t + (slot === 'P1' ? 0 : 0.7), false);
         }
       }
 

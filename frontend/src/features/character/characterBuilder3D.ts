@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import {
@@ -12,9 +13,13 @@ import {
   type PresetCharacterSpec,
 } from "./characterModel";
 
-// Shared cached GLTF loader configured with local MeshoptDecoder (zero CDN dependency).
+// Shared cached GLTF loader configured with local MeshoptDecoder + local DRACOLoader (zero CDN dependency).
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath("/draco/");
+
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
+loader.setDRACOLoader(dracoLoader);
 
 const gltfCache = new Map<string, Promise<GLTF>>();
 
@@ -36,27 +41,134 @@ export type LoadedPresetAssets = {
   sceneGltf: GLTF;
 };
 
-type CustomOutfitMeshConfig = {
-  topUrl: string;
-  bottomUrl: string;
-  shoesUrl: string;
+type CustomBaseTemplate = {
+  modelUrl: string;
+  targetHeight: number;
+  yawOffset: number;
+  headFocusRatio: number;
+  bustFocusRatio: number;
+  baseSkinHex: string;
+  defaultHairHex: string;
+  hideMeshes: string[];
+  hatScaleMul: number;
+  hatZOffset: number;
+  glassesScale: number;
+  glassesZOffset: number;
+  glassesYOffset: number;
+  poseClips: PresetCharacterSpec["poseClips"];
 };
 
-const CUSTOM_OUTFIT_MESHES: Record<string, CustomOutfitMeshConfig> = {
-  o0: { topUrl: "/characters/custom/Top_01.glb", bottomUrl: "/characters/custom/Bottom_01.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o1: { topUrl: "/characters/custom/Top_02.glb", bottomUrl: "/characters/custom/Bottom_01.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o2: { topUrl: "/characters/custom/Top_01.glb", bottomUrl: "/characters/custom/Bottom_02.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o3: { topUrl: "/characters/custom/Top_03.glb", bottomUrl: "/characters/custom/Bottom_01.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o4: { topUrl: "/characters/custom/Top_02.glb", bottomUrl: "/characters/custom/Bottom_02.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o5: { topUrl: "/characters/custom/Top_01.glb", bottomUrl: "/characters/custom/Bottom_01.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o6: { topUrl: "/characters/custom/Top_02.glb", bottomUrl: "/characters/custom/Bottom_01.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o7: { topUrl: "/characters/custom/Top_03.glb", bottomUrl: "/characters/custom/Bottom_02.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o8: { topUrl: "/characters/custom/Top_01.glb", bottomUrl: "/characters/custom/Bottom_02.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
-  o9: { topUrl: "/characters/custom/Top_02.glb", bottomUrl: "/characters/custom/Bottom_01.glb", shoesUrl: "/characters/custom/Shoes_02.glb" },
+const CUSTOM_BASE_SPECS: Record<"POLYFORK_FEMALE" | "POLYFORK_MALE" | "QUATERNIUS_FEMALE" | "QUATERNIUS_MALE", CustomBaseTemplate> = {
+  POLYFORK_FEMALE: {
+    modelUrl: "/characters/custom/polyfork_female.glb",
+    targetHeight: 1.66,
+    yawOffset: 0,
+    headFocusRatio: 0.85,
+    bustFocusRatio: 0.67,
+    baseSkinHex: "#d9ae8c",
+    defaultHairHex: "#3b2420",
+    hideMeshes: ["attach-back-mesh"],
+    hatScaleMul: 0.9,
+    hatZOffset: 0,
+    glassesScale: 0.43,
+    glassesZOffset: 0.146,
+    glassesYOffset: 0.074,
+    poseClips: {
+      IDLE: ["Idle"],
+      STUDYING: ["Idle"],
+      BREAK: ["Walk", "Idle"],
+      RUN: ["Run", "Walk", "Idle"],
+      WALK: ["Walk", "Idle"],
+      JUMP: ["Run", "Walk", "Idle"],
+      CHEER: ["Walk", "Idle"],
+    },
+  },
+  POLYFORK_MALE: {
+    modelUrl: "/characters/custom/polyfork_male.glb",
+    targetHeight: 1.74,
+    yawOffset: 0,
+    headFocusRatio: 0.85,
+    bustFocusRatio: 0.68,
+    baseSkinHex: "#d6b293",
+    defaultHairHex: "#27232f",
+    hideMeshes: ["attach-lefthand-mesh", "attach-righthand-mesh"],
+    hatScaleMul: 0.9,
+    hatZOffset: 0,
+    glassesScale: 0.43,
+    glassesZOffset: 0.146,
+    glassesYOffset: 0.074,
+    poseClips: {
+      IDLE: ["Idle"],
+      STUDYING: ["Idle"],
+      BREAK: ["Walk", "Idle"],
+      RUN: ["Run", "Walk", "Idle"],
+      WALK: ["Walk", "Idle"],
+      JUMP: ["Run", "Walk", "Idle"],
+      CHEER: ["Walk", "Idle"],
+    },
+  },
+  QUATERNIUS_FEMALE: {
+    modelUrl: "/characters/custom/quaternius_female.glb",
+    targetHeight: 1.66,
+    yawOffset: 0,
+    headFocusRatio: 0.88,
+    bustFocusRatio: 0.7,
+    baseSkinHex: "#d8b498",
+    defaultHairHex: "#3e2b26",
+    hideMeshes: [],
+    hatScaleMul: 0.69,
+    hatZOffset: 0.016,
+    glassesScale: 0.36,
+    glassesZOffset: 0.156,
+    glassesYOffset: 0.076,
+    poseClips: {
+      IDLE: ["Female_Idle", "Female_Standing"],
+      STUDYING: ["Female_Idle", "Female_Standing"],
+      BREAK: ["Female_Walk", "Female_Standing", "Female_Idle"],
+      RUN: ["Female_Run", "Female_Walk", "Female_Idle"],
+      WALK: ["Female_Walk", "Female_Idle"],
+      JUMP: ["Female_RunningJump", "Female_Jump", "Female_Run", "Female_Idle"],
+      CHEER: ["Female_Jump", "Female_Clapping", "Female_Idle"],
+    },
+  },
+  QUATERNIUS_MALE: {
+    modelUrl: "/characters/custom/quaternius_male.glb",
+    targetHeight: 1.75,
+    yawOffset: 0,
+    headFocusRatio: 0.89,
+    bustFocusRatio: 0.71,
+    baseSkinHex: "#c89b78",
+    defaultHairHex: "#2a2320",
+    hideMeshes: [],
+    hatScaleMul: 0.69,
+    hatZOffset: 0.016,
+    glassesScale: 0.36,
+    glassesZOffset: 0.156,
+    glassesYOffset: 0.076,
+    poseClips: {
+      IDLE: ["Man_Idle", "Man_Standing"],
+      STUDYING: ["Man_Idle", "Man_Standing"],
+      BREAK: ["Man_Walk", "Man_Standing", "Man_Idle"],
+      RUN: ["Man_Run", "Man_Walk", "Man_Idle"],
+      WALK: ["Man_Walk", "Man_Idle"],
+      JUMP: ["Man_RunningJump", "Man_Jump", "Man_Run", "Man_Idle"],
+      CHEER: ["Man_Jump", "Man_Clapping", "Man_Idle"],
+    },
+  },
 };
+
+function resolveCustomBaseTemplate(appearance: CharacterAppearance): CustomBaseTemplate {
+  if (appearance.baseStyle === "QUATERNIUS") {
+    return appearance.baseGender === "MALE"
+      ? CUSTOM_BASE_SPECS.QUATERNIUS_MALE
+      : CUSTOM_BASE_SPECS.QUATERNIUS_FEMALE;
+  }
+  return appearance.baseGender === "MALE"
+    ? CUSTOM_BASE_SPECS.POLYFORK_MALE
+    : CUSTOM_BASE_SPECS.POLYFORK_FEMALE;
+}
 
 type HeadgearConfig = {
-  hairUrl: string;
   hairColor: string;
   hatUrl?: string;
   hatScale?: number;
@@ -67,95 +179,82 @@ type HeadgearConfig = {
   hatColor?: string;
 };
 
-function resolveHeadgearConfig(code: string, isMale: boolean): HeadgearConfig {
-  const defaultHair = isMale ? "/characters/custom/Hair_05.glb" : "/characters/custom/Hair_06.glb";
-  const defaultColor = isMale ? "#27232f" : "#3b2a2f";
+function resolveHeadgearConfig(code: string, isMale: boolean, defaultHair: string): HeadgearConfig {
   switch (code) {
     case "h0":
-      return { hairUrl: defaultHair, hairColor: defaultColor };
+      return { hairColor: defaultHair };
     case "h1":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_01.glb" : "/characters/custom/Hair_07.glb",
-        hairColor: defaultColor,
+        hairColor: defaultHair,
         hatUrl: "/characters/accessories/hat_beanie.glb",
-        hatScale: 0.56,
-        hatY: -0.08,
+        hatScale: 0.42,
+        hatY: 0.005,
         hatZ: -0.01,
         hatColor: "#29417d",
       };
     case "h2":
       return {
-        hairUrl: defaultHair,
         hairColor: isMale ? "#222b3d" : "#44303a",
         hatUrl: "/characters/accessories/headphones.glb",
-        hatScale: 0.8,
-        hatY: -0.22,
+        hatScale: 0.45,
+        hatY: -0.118,
         hatZ: 0.0,
       };
     case "h3":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_01.glb" : "/characters/custom/Hair_07.glb",
-        hairColor: defaultColor,
+        hairColor: defaultHair,
         hatUrl: "/characters/accessories/hat_cap.glb",
-        hatScale: 0.58,
-        hatY: -0.07,
-        hatZ: 0.04,
+        hatScale: 0.44,
+        hatY: -0.012,
+        hatZ: 0.03,
         hatColor: "#1f2937",
       };
     case "h4":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_05.glb" : "/characters/custom/Hair_09.glb",
-        hairColor: isMale ? "#352822" : "#5a3428",
+        hairColor: isMale ? "#5b3a29" : "#7c4734",
       };
     case "h5":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_01.glb" : "/characters/custom/Hair_07.glb",
-        hairColor: defaultColor,
+        hairColor: defaultHair,
         hatUrl: "/characters/accessories/hat_straw.glb",
-        hatScale: 0.86,
-        hatY: -0.02,
+        hatScale: 0.64,
+        hatY: 0.0,
         hatZ: 0.0,
       };
     case "h6":
       return {
-        hairUrl: defaultHair,
         hairColor: isMale ? "#3a3228" : "#6b4d2a",
         hatUrl: "/characters/accessories/crown.glb",
-        hatScale: 0.36,
-        hatY: 0.04,
-        hatZ: 0.02,
+        hatScale: 0.28,
+        hatY: 0.05,
+        hatZ: 0.0,
       };
     case "h7":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_03.glb" : "/characters/custom/Hair_08.glb",
         hairColor: "#2e204f",
         hatUrl: "/characters/accessories/wizard_hat.glb",
-        hatScale: 0.9,
-        hatY: 0.17,
-        hatZ: -0.02,
+        hatScale: 0.66,
+        hatY: 0.195,
+        hatZ: -0.01,
       };
     case "h8":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_08.glb" : "/characters/custom/Hair_06.glb",
-        hairColor: isMale ? "#293245" : "#40262b",
+        hairColor: isMale ? "#3c4a63" : "#6b3e46",
       };
     case "h9":
       return {
-        hairUrl: "/characters/custom/Hair_02.glb",
-        hairColor: isMale ? "#1e2433" : "#4a2c2a",
+        hairColor: isMale ? "#181d29" : "#c89b6e",
       };
     case "h10":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_05.glb" : "/characters/custom/Hair_08.glb",
         hairColor: "#2846a8",
       };
     case "h11":
       return {
-        hairUrl: isMale ? "/characters/custom/Hair_05.glb" : "/characters/custom/Hair_09.glb",
         hairColor: "#ec7da8",
       };
     default:
-      return { hairUrl: defaultHair, hairColor: defaultColor };
+      return { hairColor: defaultHair };
   }
 }
 
@@ -170,17 +269,8 @@ const ACCESSORY_URLS: Record<string, string> = {
 
 export type LoadedCustomAssets = {
   mode: "CUSTOM";
-  armature: GLTF;
-  poses: GLTF;
-  body: GLTF;
-  head: GLTF;
-  eyes: GLTF;
-  eyebrow: GLTF;
-  nose: GLTF;
-  hair: GLTF;
-  top: GLTF;
-  bottom: GLTF;
-  shoes: GLTF;
+  template: CustomBaseTemplate;
+  sceneGltf: GLTF;
   hat: GLTF | null;
   hatConfig: HeadgearConfig;
   accessory: GLTF | null;
@@ -196,75 +286,180 @@ export async function loadCharacter(appearance: CharacterAppearance): Promise<Lo
   }
 
   const isMale = appearance.baseGender === "MALE";
-  const outfitCfg = CUSTOM_OUTFIT_MESHES[appearance.outfitCode] ?? CUSTOM_OUTFIT_MESHES.o0;
-  const hatConfig = resolveHeadgearConfig(appearance.headgearCode, isMale);
+  const template = resolveCustomBaseTemplate(appearance);
+  const hatConfig = resolveHeadgearConfig(appearance.headgearCode, isMale, template.defaultHairHex);
   const accUrl = ACCESSORY_URLS[appearance.accessoryCode];
 
-  const [
-    armature,
-    poses,
-    body,
-    head,
-    eyes,
-    eyebrow,
-    nose,
-    hair,
-    top,
-    bottom,
-    shoes,
-    hat,
-    accessory,
-  ] = await Promise.all([
-    loadGltf("/characters/custom/Armature.glb"),
-    loadGltf("/characters/custom/Poses.glb"),
-    loadGltf("/characters/custom/NakedFullBody.glb"),
-    loadGltf(isMale ? "/characters/custom/Head_Male.glb" : "/characters/custom/Head_Female.glb"),
-    loadGltf(isMale ? "/characters/custom/Eyes_Male.glb" : "/characters/custom/Eyes_Female.glb"),
-    loadGltf(isMale ? "/characters/custom/Eyebrow_Male.glb" : "/characters/custom/Eyebrow_Female.glb"),
-    loadGltf(isMale ? "/characters/custom/Nose_Male.glb" : "/characters/custom/Nose_Female.glb"),
-    loadGltf(hatConfig.hairUrl),
-    loadGltf(outfitCfg.topUrl),
-    loadGltf(outfitCfg.bottomUrl),
-    loadGltf(outfitCfg.shoesUrl),
+  const [sceneGltf, hat, accessory] = await Promise.all([
+    loadGltf(template.modelUrl),
     hatConfig.hatUrl ? loadGltf(hatConfig.hatUrl).catch(() => null) : Promise.resolve(null),
     accUrl ? loadGltf(accUrl).catch(() => null) : Promise.resolve(null),
   ]);
 
   return {
     mode: "CUSTOM",
-    armature,
-    poses,
-    body,
-    head,
-    eyes,
-    eyebrow,
-    nose,
-    hair,
-    top,
-    bottom,
-    shoes,
+    template,
+    sceneGltf,
     hat,
     hatConfig,
     accessory,
   };
 }
 
-function findBoneBySuffix(root: THREE.Object3D, suffix: string): THREE.Object3D | null {
-  const lower = suffix.toLowerCase();
-  let found: THREE.Object3D | null = null;
-  root.traverse((obj) => {
-    if (found) return;
-    const name = (obj.name || "").toLowerCase();
-    if (
-      name === `mixamorig${lower}` ||
-      name === `mixamorig:${lower}` ||
-      name === lower ||
-      name.endsWith(`:${lower}`)
-    ) {
-      found = obj;
+function findBoneByNames(root: THREE.Object3D, candidates: string[]): THREE.Object3D | null {
+  for (const suffix of candidates) {
+    const lower = suffix.toLowerCase();
+    let found: THREE.Object3D | null = null;
+    root.traverse((obj) => {
+      if (found) return;
+      const name = (obj.name || "").toLowerCase();
+      if (
+        name === `mixamorig${lower}` ||
+        name === `mixamorig:${lower}` ||
+        name === lower ||
+        name.endsWith(`:${lower}`)
+      ) {
+        found = obj;
+      }
+    });
+    if (found) return found;
+  }
+  return null;
+}
+
+function rgbDist(a: THREE.Color, b: THREE.Color): number {
+  const dr = a.r - b.r;
+  const dg = a.g - b.g;
+  const db = a.b - b.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+function recolorVertexColors(
+  mesh: THREE.Mesh,
+  ownedGeometries: THREE.BufferGeometry[],
+  mapper: (src: THREE.Color) => THREE.Color | null,
+) {
+  const attr = mesh.geometry.getAttribute("color");
+  if (!attr) return;
+  const geom = mesh.geometry.clone();
+  ownedGeometries.push(geom);
+  const colorAttr = geom.getAttribute("color") as THREE.BufferAttribute;
+  const c = new THREE.Color();
+  for (let i = 0; i < colorAttr.count; i++) {
+    c.fromBufferAttribute(colorAttr, i);
+    const next = mapper(c);
+    if (next) {
+      colorAttr.setXYZ(i, next.r, next.g, next.b);
     }
-  });
-  return found;
+  }
+  colorAttr.needsUpdate = true;
+  mesh.geometry = geom;
+}
+
+function tintPreservingShade(
+  src: THREE.Color,
+  baseLum: number,
+  target: THREE.Color,
+  minRatio = 0.78,
+  maxRatio = 1.15,
+): THREE.Color {
+  const srcLum = 0.2126 * src.r + 0.7152 * src.g + 0.0722 * src.b;
+  const ratio = baseLum > 0.005 ? THREE.MathUtils.clamp(srcLum / baseLum, minRatio, maxRatio) : 1;
+  return new THREE.Color(
+    THREE.MathUtils.clamp(target.r * ratio, 0, 1),
+    THREE.MathUtils.clamp(target.g * ratio, 0, 1),
+    THREE.MathUtils.clamp(target.b * ratio, 0, 1),
+  );
+}
+
+function computeAvgLuminance(
+  mesh: THREE.Mesh,
+  predicate: (c: THREE.Color) => boolean,
+): number {
+  const attr = mesh.geometry.getAttribute("color");
+  if (!attr) return 0.5;
+  const c = new THREE.Color();
+  let sum = 0;
+  let count = 0;
+  for (let i = 0; i < attr.count; i++) {
+    c.fromBufferAttribute(attr, i);
+    if (predicate(c)) {
+      sum += 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      count += 1;
+    }
+  }
+  return count > 0 ? sum / count : 0.5;
+}
+
+function recolorPolyforkMesh(
+  mesh: THREE.Mesh,
+  name: string,
+  baseSkinColor: THREE.Color,
+  toneSkin: THREE.Color,
+  hairColor: THREE.Color,
+  outfitMain: THREE.Color,
+  outfitSecondary: THREE.Color,
+  outfitPants: THREE.Color,
+  outfitShoe: THREE.Color,
+  ownedGeometries: THREE.BufferGeometry[],
+) {
+  const lower = name.toLowerCase();
+  if (lower === "body") {
+    const baseLum = 0.2126 * baseSkinColor.r + 0.7152 * baseSkinColor.g + 0.0722 * baseSkinColor.b;
+    recolorVertexColors(mesh, ownedGeometries, (src) => {
+      // Preserve dark eyes/eyebrows, reddish mouth, and bright off-white sclera pixels.
+      if (rgbDist(src, baseSkinColor) < 0.19) {
+        return tintPreservingShade(src, baseLum, toneSkin, 0.72, 1.18);
+      }
+      return null;
+    });
+    return;
+  }
+
+  if (lower.includes("hair")) {
+    recolorVertexColors(mesh, ownedGeometries, () => hairColor);
+    return;
+  }
+
+  if (lower.includes("coat") || lower.includes("top")) {
+    const isSecondary = (src: THREE.Color) => {
+      const lum = 0.2126 * src.r + 0.7152 * src.g + 0.0722 * src.b;
+      const sat = Math.max(src.r, src.g, src.b) - Math.min(src.r, src.g, src.b);
+      return (lum > 0.58 && sat < 0.12) || (src.r > 0.45 && src.g > 0.28 && src.b < 0.12);
+    };
+    const avgLum = computeAvgLuminance(mesh, (src) => !isSecondary(src));
+    recolorVertexColors(mesh, ownedGeometries, (src) => {
+      if (isSecondary(src)) return outfitSecondary;
+      return tintPreservingShade(src, avgLum, outfitMain);
+    });
+    return;
+  }
+
+  if (lower.includes("neck")) {
+    recolorVertexColors(mesh, ownedGeometries, () => outfitSecondary);
+    return;
+  }
+
+  if (lower.includes("bottom")) {
+    const avgLum = computeAvgLuminance(mesh, () => true);
+    recolorVertexColors(mesh, ownedGeometries, (src) => {
+      return tintPreservingShade(src, avgLum, outfitPants);
+    });
+    return;
+  }
+
+  if (lower.includes("feet")) {
+    const isSock = (src: THREE.Color) => {
+      const lum = 0.2126 * src.r + 0.7152 * src.g + 0.0722 * src.b;
+      const sat = Math.max(src.r, src.g, src.b) - Math.min(src.r, src.g, src.b);
+      return lum > 0.55 && sat < 0.14;
+    };
+    const avgLum = computeAvgLuminance(mesh, (src) => !isSock(src));
+    recolorVertexColors(mesh, ownedGeometries, (src) => {
+      if (isSock(src)) return null;
+      return tintPreservingShade(src, avgLum, outfitShoe);
+    });
+  }
 }
 
 function cloneAndNormalizeProp(source: THREE.Object3D, targetMaxSize: number, tintColor?: string): THREE.Group {
@@ -321,7 +516,11 @@ function createGlassesProp(): THREE.Group {
     rim.position.set(side * 0.115, 0, 0);
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.082, 24), lensMat);
     lens.position.set(side * 0.115, 0, 0);
-    g.add(rim, lens);
+    lensMat.depthWrite = false;
+    const temple = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.018, 0.32), rimMat);
+    temple.position.set(side * 0.224, 0, -0.155);
+    temple.rotation.y = -side * 0.14;
+    g.add(rim, lens, temple);
   }
   const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.06, 8), rimMat);
   bridge.rotation.z = Math.PI / 2;
@@ -429,6 +628,17 @@ function normalizeModelToGround(model: THREE.Object3D, targetHeight: number, yaw
   model.position.y -= scaledBox.min.y;
 }
 
+export type BoardCharacterClip =
+  | "Idle"
+  | "Run"
+  | "Walk"
+  | "Jump"
+  | "Cheer"
+  | "Break"
+  | "Sit_Floor_Idle";
+
+type PoseKey = keyof PresetCharacterSpec["poseClips"];
+
 export type CharacterRig = {
   mode: CharacterMode;
   root: THREE.Group;
@@ -436,6 +646,8 @@ export type CharacterRig = {
   mixer: THREE.AnimationMixer | null;
   clips: Map<string, THREE.AnimationAction>;
   activeAction: THREE.AnimationAction | null;
+  activePoseKey: PoseKey | null;
+  lastElapsed: number | null;
   particles: THREE.Mesh[];
   auraRing: THREE.Mesh | null;
   appearance: CharacterAppearance;
@@ -443,13 +655,56 @@ export type CharacterRig = {
   headFocusY: number;
   bustFocusY: number;
   isProceduralOnly: boolean;
+  hasDedicatedStudyClip: boolean;
+  hasDedicatedBreakClip: boolean;
+  hasDedicatedRunClip: boolean;
+  hasDedicatedJumpClip: boolean;
+  hasDedicatedCheerClip: boolean;
   poseClips: PresetCharacterSpec["poseClips"] | null;
+  headBone: THREE.Object3D | null;
+  spineBone: THREE.Object3D | null;
+  restRotations: Map<THREE.Object3D, THREE.Euler>;
   baseModelY: number;
   baseModelYaw: number;
   ownedMaterials: THREE.Material[];
   ownedGeometries: THREE.BufferGeometry[];
   disposeSkeletons: THREE.Skeleton[];
 };
+
+function computeRigPoseCapabilities(
+  clips: Map<string, THREE.AnimationAction>,
+  poseClips: PresetCharacterSpec["poseClips"],
+) {
+  const find = (key: PoseKey) => {
+    for (const name of poseClips[key]) {
+      const hit = clips.get(name.toLowerCase());
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const idle = find("IDLE");
+  const study = find("STUDYING");
+  const brk = find("BREAK");
+  const run = find("RUN");
+  const jump = find("JUMP");
+  const cheer = find("CHEER");
+  return {
+    hasDedicatedStudyClip: Boolean(study && study !== idle),
+    hasDedicatedBreakClip: Boolean(brk && brk !== idle),
+    hasDedicatedRunClip: Boolean(run && run !== idle),
+    hasDedicatedJumpClip: Boolean(jump && jump !== idle),
+    hasDedicatedCheerClip: Boolean(cheer && cheer !== idle),
+  };
+}
+
+function captureBoneRest(model: THREE.Object3D) {
+  const headBone = findBoneByNames(model, ["Head"]);
+  const spineBone = findBoneByNames(model, ["Spine2", "UpperChest", "Torso", "Chest", "Spine1", "Spine"]);
+  const restRotations = new Map<THREE.Object3D, THREE.Euler>();
+  if (headBone) restRotations.set(headBone, headBone.rotation.clone());
+  if (spineBone) restRotations.set(spineBone, spineBone.rotation.clone());
+  return { headBone, spineBone, restRotations };
+}
 
 function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAssets): CharacterRig {
   const { spec, sceneGltf } = assets;
@@ -492,6 +747,8 @@ function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAss
       clips.set(clip.name.toLowerCase(), mixer.clipAction(clip));
     }
   }
+  const caps = computeRigPoseCapabilities(clips, spec.poseClips);
+  const { headBone, spineBone, restRotations } = captureBoneRest(model);
 
   return {
     mode: "PRESET",
@@ -500,6 +757,8 @@ function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAss
     mixer,
     clips,
     activeAction: null,
+    activePoseKey: null,
+    lastElapsed: null,
     particles: [],
     auraRing: null,
     appearance,
@@ -507,7 +766,11 @@ function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAss
     headFocusY: spec.targetHeight * spec.headFocusRatio,
     bustFocusY: spec.targetHeight * spec.bustFocusRatio,
     isProceduralOnly: sceneGltf.animations.length === 0,
+    ...caps,
     poseClips: spec.poseClips,
+    headBone,
+    spineBone,
+    restRotations,
     baseModelY: model.position.y,
     baseModelYaw: model.rotation.y,
     ownedMaterials,
@@ -517,246 +780,230 @@ function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAss
 }
 
 function buildCustomRig(appearance: CharacterAppearance, assets: LoadedCustomAssets): CharacterRig {
-  const isMale = appearance.baseGender === "MALE";
+  const { template, sceneGltf, hatConfig } = assets;
+  const isPolyfork = appearance.baseStyle === "POLYFORK";
   const tone = BODY_TONE_PALETTES[appearance.bodyToneCode] ?? BODY_TONE_PALETTES.p0;
   const outfit = OUTFIT_PALETTES[appearance.outfitCode] ?? OUTFIT_PALETTES.o0;
   const ownedMaterials: THREE.Material[] = [];
   const ownedGeometries: THREE.BufferGeometry[] = [];
   const disposeSkeletons: THREE.Skeleton[] = [];
 
+  const baseSkinColor = new THREE.Color(template.baseSkinHex);
+  const toneSkinColor = new THREE.Color(tone.skin);
+  const hairColor = new THREE.Color(hatConfig.hairColor);
+  const outfitMain = new THREE.Color(outfit.main);
+  const outfitSecondary = new THREE.Color(outfit.secondary);
+  const outfitPants = new THREE.Color(outfit.pants);
+  const outfitShoe = new THREE.Color(outfit.shoe);
+
   const root = new THREE.Group();
-  const rigHolder = new THREE.Group();
-  root.add(rigHolder);
+  const model = clone(sceneGltf.scene);
+  const hideSet = new Set(template.hideMeshes.map((n) => n.toLowerCase()));
 
-  const armScene = clone(assets.armature.scene);
-  let masterSkeleton: THREE.Skeleton | null = null;
-  let masterBindMatrix: THREE.Matrix4 | null = null;
-
-  armScene.traverse((obj) => {
-    if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
-      const sk = obj as THREE.SkinnedMesh;
-      if (!masterSkeleton && sk.skeleton) {
-        masterSkeleton = sk.skeleton;
-        masterBindMatrix = sk.bindMatrix.clone();
-        disposeSkeletons.push(sk.skeleton);
-      }
-      sk.visible = false;
+  model.traverse((node) => {
+    if (!(node as THREE.Mesh).isMesh) return;
+    const mesh = node as THREE.Mesh;
+    const lowerName = (mesh.name || "").toLowerCase();
+    if (hideSet.has(lowerName)) {
+      mesh.visible = false;
+      return;
     }
-  });
 
-  // Gentle silhouette tuning between Male and Female templates
-  rigHolder.scale.set(isMale ? 1.04 : 0.96, isMale ? 1.02 : 0.98, isMale ? 1.02 : 0.96);
-  rigHolder.add(armScene);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
 
-  // Materials
-  const skinMat = new THREE.MeshStandardMaterial({
-    color: tone.skin,
-    roughness: 0.62,
-    metalness: 0.02,
-  });
-  const hairMat = new THREE.MeshStandardMaterial({
-    color: assets.hatConfig.hairColor,
-    roughness: 0.56,
-    metalness: 0.04,
-  });
-  const topMat = new THREE.MeshStandardMaterial({
-    color: outfit.main,
-    roughness: 0.72,
-    metalness: 0.04,
-  });
-  const bottomMat = new THREE.MeshStandardMaterial({
-    color: outfit.pants,
-    roughness: 0.78,
-    metalness: 0.03,
-  });
-  const shoeMat = new THREE.MeshStandardMaterial({
-    color: outfit.shoe,
-    roughness: 0.55,
-    metalness: 0.08,
-  });
-  const eyeMat = new THREE.MeshStandardMaterial({
-    color: "#151926",
-    roughness: 0.14,
-    metalness: 0.12,
-  });
-  const whiteMat = new THREE.MeshStandardMaterial({
-    color: "#f8fafc",
-    roughness: 0.45,
-    metalness: 0.02,
-  });
-  ownedMaterials.push(skinMat, hairMat, topMat, bottomMat, shoeMat, eyeMat, whiteMat);
-
-  const armatureNode = armScene.getObjectByName("Armature") ?? armScene;
-  const masterBonesByName = new Map<string, THREE.Bone>();
-  armScene.traverse((obj) => {
-    if ((obj as THREE.Bone).isBone && obj.name) {
-      masterBonesByName.set(obj.name, obj as THREE.Bone);
-    }
-  });
-
-  function attachSkinnedPart(gltf: GLTF, colorMaterial: THREE.Material) {
-    gltf.scene.traverse((child) => {
-      if (!(child as THREE.Mesh).isMesh || !masterSkeleton) return;
-      const src = child as THREE.Mesh;
-      const matName = ((src.material as THREE.Material)?.name || "").toLowerCase();
-      let mat: THREE.Material = colorMaterial;
-      if (matName.includes("skin")) mat = skinMat;
-      else if (matName.includes("blackshiny")) mat = eyeMat;
-      else if (matName.includes("white")) mat = whiteMat;
-      else if (matName.includes("insidemouth") || matName.includes("teeth")) {
-        const cloned = (src.material as THREE.Material).clone();
-        ownedMaterials.push(cloned);
-        mat = cloned;
+    if (isPolyfork) {
+      if (mesh.material) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const cloned = mats.map((m) => {
+          const copy = m.clone();
+          if (copy instanceof THREE.MeshStandardMaterial) {
+            copy.roughness = 0.82;
+            copy.metalness = 0.02;
+            copy.envMapIntensity = 0.42;
+          }
+          ownedMaterials.push(copy);
+          return copy;
+        });
+        mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
       }
-
-      const srcSkinned = src as THREE.SkinnedMesh;
-      const hasSkinAttrs = Boolean(src.geometry.getAttribute("skinIndex") && src.geometry.getAttribute("skinWeight"));
-      if (!srcSkinned.isSkinnedMesh || !hasSkinAttrs) return;
-
-      const skinned = new THREE.SkinnedMesh(src.geometry, mat);
-      skinned.castShadow = true;
-      skinned.receiveShadow = true;
-      skinned.frustumCulled = false;
-      if (src.morphTargetDictionary && src.morphTargetInfluences) {
-        skinned.morphTargetDictionary = { ...src.morphTargetDictionary };
-        skinned.morphTargetInfluences = [...src.morphTargetInfluences];
-      }
-
-      // Remap part skeleton bones by name onto master armature bones so bone order differences never warp meshes.
-      const srcBones = srcSkinned.skeleton.bones;
-      const remappedBones = srcBones.map((b) => masterBonesByName.get(b.name) ?? masterSkeleton!.bones[0]);
-      const partSkeleton = new THREE.Skeleton(
-        remappedBones,
-        srcSkinned.skeleton.boneInverses.map((inv) => inv.clone()),
+      recolorPolyforkMesh(
+        mesh,
+        lowerName,
+        baseSkinColor,
+        toneSkinColor,
+        hairColor,
+        outfitMain,
+        outfitSecondary,
+        outfitPants,
+        outfitShoe,
+        ownedGeometries,
       );
-      disposeSkeletons.push(partSkeleton);
-      skinned.bind(partSkeleton, masterBindMatrix ?? srcSkinned.bindMatrix);
-      armatureNode.add(skinned);
-    });
-  }
+      return;
+    }
 
-  attachSkinnedPart(assets.body, skinMat);
-  attachSkinnedPart(assets.head, skinMat);
-  attachSkinnedPart(assets.eyes, eyeMat);
-  attachSkinnedPart(assets.eyebrow, hairMat);
-  attachSkinnedPart(assets.nose, skinMat);
-  attachSkinnedPart(assets.hair, hairMat);
-  attachSkinnedPart(assets.top, topMat);
-  attachSkinnedPart(assets.bottom, bottomMat);
-  attachSkinnedPart(assets.shoes, shoeMat);
+    // Quaternius: clean per-part material slots
+    if (mesh.material) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const cloned = mats.map((m) => {
+        const copy = m.clone();
+        if (copy instanceof THREE.MeshStandardMaterial) {
+          const matName = (copy.name || "").toLowerCase();
+          copy.envMapIntensity = 0.42;
+          if (matName.includes("skin")) {
+            copy.color.copy(toneSkinColor);
+            copy.roughness = 0.76;
+            copy.metalness = 0.02;
+          } else if (matName.includes("hair")) {
+            copy.color.copy(hairColor);
+            copy.roughness = 0.64;
+            copy.metalness = 0.04;
+          } else if (matName.includes("eyebrow")) {
+            copy.color.copy(hairColor);
+          } else if (matName.includes("lightjacket")) {
+            copy.color.copy(outfitSecondary);
+            copy.roughness = 0.74;
+          } else if (matName.includes("shirt") || matName.includes("jacket")) {
+            copy.color.copy(outfitMain);
+            copy.roughness = 0.76;
+          } else if (matName.includes("pants") || matName.includes("dress")) {
+            copy.color.copy(outfitPants);
+            copy.roughness = 0.8;
+          } else if (matName.includes("shoe")) {
+            copy.color.copy(outfitShoe);
+            copy.roughness = 0.6;
+          } else if (matName.includes("sock")) {
+            copy.color.set("#edf2f7");
+            copy.roughness = 0.82;
+          }
+        }
+        ownedMaterials.push(copy);
+        return copy;
+      });
+      mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+    }
+  });
 
-  // Normalize custom avatar to target height FIRST so all world-space prop attachments are millimeter exact.
-  const targetHeight = isMale ? 1.76 : 1.68;
-  normalizeModelToGround(rigHolder, targetHeight, 0);
+  // Normalize first so bone world positions & head bounds are accurate.
+  const targetHeight = template.targetHeight;
+  normalizeModelToGround(model, targetHeight, template.yawOffset);
+  root.add(model);
   root.updateMatrixWorld(true);
 
-  const headBone = findBoneBySuffix(armScene, "Head");
-  const neckBone = findBoneBySuffix(armScene, "Neck");
-  const spineBone = findBoneBySuffix(armScene, "Spine2") ?? findBoneBySuffix(armScene, "Spine1") ?? findBoneBySuffix(armScene, "Spine");
-  const rightHandBone = findBoneBySuffix(armScene, "RightHand");
+  const headBone = findBoneByNames(model, ["Head"]);
+  const neckBone = findBoneByNames(model, ["Neck"]);
+  const spineBone = findBoneByNames(model, ["Spine2", "UpperChest", "Torso", "Chest", "Spine1", "Spine"]);
+  const rightHandBone = findBoneByNames(model, ["RightHand", "MiddleHandR", "PalmR", "Palm.R", "Hand.R", "Wrist.R", "LowerArm.R"]);
 
-  // Compute exact world positions for head/neck/hand anchors from the normalized avatar bounds.
-  const headPos = new THREE.Vector3(0, targetHeight * 0.78, 0);
-  const neckPos = new THREE.Vector3(0, targetHeight * 0.54, 0);
-  const spinePos = new THREE.Vector3(0, targetHeight * 0.44, 0);
-  const handPos = new THREE.Vector3(-0.42, targetHeight * 0.42, 0.05);
+  const headPos = new THREE.Vector3(0, targetHeight * 0.82, 0);
+  const neckPos = new THREE.Vector3(0, targetHeight * 0.72, 0);
+  const spinePos = new THREE.Vector3(0, targetHeight * 0.56, 0);
+  const handPos = new THREE.Vector3(-0.32, targetHeight * 0.45, 0.08);
   if (headBone) headBone.getWorldPosition(headPos);
   if (neckBone) neckBone.getWorldPosition(neckPos);
   if (spineBone) spineBone.getWorldPosition(spinePos);
   if (rightHandBone) rightHandBone.getWorldPosition(handPos);
 
-  // Measure actual front/top of head using the avatar's bounding box height.
-  const headTopY = targetHeight * 0.96;
-  const eyeLineY = headPos.y + (headTopY - headPos.y) * 0.48;
-  const faceFrontZ = isMale ? 0.31 : 0.30;
+  // Eye centres measured relative to Head in the normalized bind pose.
+  const eyeLineY = headPos.y + template.glassesYOffset;
+  const faceFrontZ = template.glassesZOffset;
+  const headTopY = targetHeight;
 
-  // Rigid 3D hats anchored exactly at head crown / ear level
+  // Hats & headphones
   if (assets.hat && headBone) {
-    const hatProp = cloneAndNormalizeProp(assets.hat.scene, assets.hatConfig.hatScale ?? 0.62, assets.hatConfig.hatColor);
-    if (assets.hatConfig.hatRotX) hatProp.rotation.x = assets.hatConfig.hatRotX;
-    if (assets.hatConfig.hatRotY) hatProp.rotation.y = assets.hatConfig.hatRotY;
+    const hatScale = (hatConfig.hatScale ?? 0.48) * template.hatScaleMul;
+    const hatProp = cloneAndNormalizeProp(assets.hat.scene, hatScale, hatConfig.hatColor);
+    if (hatConfig.hatRotX) hatProp.rotation.x = hatConfig.hatRotX;
+    if (hatConfig.hatRotY) hatProp.rotation.y = hatConfig.hatRotY;
     attachPropAtWorldPos(
       root,
       headBone,
       hatProp,
-      new THREE.Vector3(headPos.x, headTopY + (assets.hatConfig.hatY ?? 0), headPos.z + (assets.hatConfig.hatZ ?? 0)),
+      new THREE.Vector3(
+        headPos.x,
+        headTopY + (hatConfig.hatY ?? 0) * template.hatScaleMul,
+        headPos.z + (hatConfig.hatZ ?? 0) + template.hatZOffset,
+      ),
     );
   }
 
-  // Accessories anchored cleanly via bone.attach from exact world coordinates
+  // Accessories anchored cleanly via bone.attach from normalized world coordinates
   if (appearance.accessoryCode === "a1" && headBone) {
-    attachPropAtWorldPos(root, headBone, createGlassesProp(), new THREE.Vector3(headPos.x, eyeLineY, headPos.z + faceFrontZ));
+    const glasses = createGlassesProp();
+    glasses.scale.setScalar(template.glassesScale);
+    attachPropAtWorldPos(root, headBone, glasses, new THREE.Vector3(headPos.x, eyeLineY, headPos.z + faceFrontZ));
   } else if (appearance.accessoryCode === "a2" && neckBone) {
-    attachPropAtWorldPos(root, neckBone, createScarfProp(), new THREE.Vector3(neckPos.x, neckPos.y + 0.03, neckPos.z + 0.02));
+    const scarf = createScarfProp();
+    scarf.scale.set(isPolyfork ? 0.61 : 0.49, 0.57, isPolyfork ? 0.69 : 0.58);
+    attachPropAtWorldPos(root, neckBone, scarf, new THREE.Vector3(neckPos.x, neckPos.y - 0.015, neckPos.z + 0.015));
   } else if (appearance.accessoryCode === "a5" && spineBone) {
-    attachPropAtWorldPos(root, spineBone, createCrystalWingsProp(), new THREE.Vector3(spinePos.x, spinePos.y + 0.1, spinePos.z - 0.18));
+    const wings = createCrystalWingsProp();
+    wings.scale.setScalar(0.82);
+    attachPropAtWorldPos(root, spineBone, wings, new THREE.Vector3(spinePos.x, spinePos.y + 0.14, spinePos.z - 0.14));
   } else if (assets.accessory) {
     if (appearance.accessoryCode === "a3" && spineBone) {
-      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.48);
+      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.38);
       prop.rotation.y = Math.PI;
-      attachPropAtWorldPos(root, spineBone, prop, new THREE.Vector3(spinePos.x, spinePos.y + 0.02, spinePos.z - 0.24));
+      attachPropAtWorldPos(root, spineBone, prop, new THREE.Vector3(spinePos.x, spinePos.y + 0.06, spinePos.z - 0.18));
     } else if (appearance.accessoryCode === "a4" && rightHandBone) {
-      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.2);
-      attachPropAtWorldPos(root, rightHandBone, prop, new THREE.Vector3(handPos.x - 0.04, handPos.y - 0.02, handPos.z + 0.08));
+      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.16);
+      attachPropAtWorldPos(root, rightHandBone, prop, new THREE.Vector3(handPos.x, handPos.y - 0.02, handPos.z + 0.06));
     } else if (appearance.accessoryCode === "a6" && rightHandBone) {
-      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.28);
+      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.24);
       prop.rotation.x = -0.35;
-      attachPropAtWorldPos(root, rightHandBone, prop, new THREE.Vector3(handPos.x - 0.03, handPos.y - 0.01, handPos.z + 0.08));
+      attachPropAtWorldPos(root, rightHandBone, prop, new THREE.Vector3(handPos.x, handPos.y - 0.01, handPos.z + 0.07));
     } else if (appearance.accessoryCode === "a7" && neckBone) {
-      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.36);
+      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.28);
       prop.rotation.x = Math.PI * 0.42;
-      attachPropAtWorldPos(root, neckBone, prop, new THREE.Vector3(neckPos.x, neckPos.y + 0.03, neckPos.z + 0.04));
+      attachPropAtWorldPos(root, neckBone, prop, new THREE.Vector3(neckPos.x, neckPos.y + 0.02, neckPos.z + 0.03));
     } else if (appearance.accessoryCode === "a8" && spineBone) {
-      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.88);
+      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.78);
       prop.rotation.z = 0.52;
       prop.rotation.y = Math.PI;
-      attachPropAtWorldPos(root, spineBone, prop, new THREE.Vector3(spinePos.x + 0.04, spinePos.y + 0.06, spinePos.z - 0.2));
+      attachPropAtWorldPos(root, spineBone, prop, new THREE.Vector3(spinePos.x + 0.03, spinePos.y + 0.08, spinePos.z - 0.16));
     } else if (appearance.accessoryCode === "a9" && rightHandBone) {
-      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.48);
+      const prop = cloneAndNormalizeProp(assets.accessory.scene, 0.42);
       prop.rotation.x = 0.25;
-      attachPropAtWorldPos(root, rightHandBone, prop, new THREE.Vector3(handPos.x - 0.04, handPos.y + 0.08, handPos.z + 0.08));
+      attachPropAtWorldPos(root, rightHandBone, prop, new THREE.Vector3(handPos.x, handPos.y + 0.08, handPos.z + 0.06));
     }
   }
 
-  // Mixer on Armature root using Poses.glb clips (filtered to valid bones to avoid _end_end warnings)
-  const mixer = assets.poses.animations.length > 0 ? new THREE.AnimationMixer(armScene) : null;
+  const mixer = sceneGltf.animations.length > 0 ? new THREE.AnimationMixer(model) : null;
   const clips = new Map<string, THREE.AnimationAction>();
   if (mixer) {
-    for (const clip of assets.poses.animations) {
-      const validTracks = clip.tracks.filter((track) => {
-        const nodeName = track.name.split(".")[0];
-        return !nodeName.endsWith("_end_end") && Boolean(armScene.getObjectByName(nodeName));
-      });
-      if (validTracks.length === 0) continue;
-      const filtered = new THREE.AnimationClip(clip.name, clip.duration, validTracks);
-      clips.set(clip.name.toLowerCase(), mixer.clipAction(filtered));
+    for (const clip of sceneGltf.animations) {
+      clips.set(clip.name.toLowerCase(), mixer.clipAction(clip));
     }
   }
 
   const { particles, ring } = createAura(root, appearance.auraCode);
+  const caps = computeRigPoseCapabilities(clips, template.poseClips);
+  const customRest = captureBoneRest(model);
 
   return {
     mode: "CUSTOM",
     root,
-    model: rigHolder,
+    model,
     mixer,
     clips,
     activeAction: null,
+    activePoseKey: null,
+    lastElapsed: null,
     particles,
     auraRing: ring,
     appearance,
     boundsHeight: targetHeight,
-    headFocusY: targetHeight * 0.86,
-    bustFocusY: targetHeight * 0.72,
-    isProceduralOnly: false,
-    poseClips: {
-      IDLE: ["idle", "chill"],
-      STUDYING: ["busy", "idle"],
-      BREAK: ["cool", "king", "idle"],
-      CHEER: ["king", "cool", "idle"],
-    },
-    baseModelY: rigHolder.position.y,
-    baseModelYaw: rigHolder.rotation.y,
+    headFocusY: targetHeight * template.headFocusRatio,
+    bustFocusY: targetHeight * template.bustFocusRatio,
+    isProceduralOnly: sceneGltf.animations.length === 0,
+    ...caps,
+    poseClips: template.poseClips,
+    headBone: customRest.headBone,
+    spineBone: customRest.spineBone,
+    restRotations: customRest.restRotations,
+    baseModelY: model.position.y,
+    baseModelYaw: model.rotation.y,
     ownedMaterials,
     ownedGeometries,
     disposeSkeletons,
@@ -770,14 +1017,14 @@ export function buildCharacterRig(appearance: CharacterAppearance, assets: Loade
   return buildCustomRig(appearance, assets);
 }
 
-function selectPoseAction(rig: CharacterRig, poseKey: "IDLE" | "STUDYING" | "BREAK" | "CHEER"): THREE.AnimationAction | null {
+function selectPoseAction(rig: CharacterRig, poseKey: PoseKey): THREE.AnimationAction | null {
   if (!rig.mixer || rig.clips.size === 0 || !rig.poseClips) return null;
   const preferred = rig.poseClips[poseKey];
   for (const name of preferred) {
     const found = rig.clips.get(name.toLowerCase());
     if (found) return found;
   }
-  return rig.clips.values().next().value ?? null;
+  return null;
 }
 
 function updateAuraParticles(rig: CharacterRig, t: number) {
@@ -796,72 +1043,190 @@ function updateAuraParticles(rig: CharacterRig, t: number) {
   }
 }
 
-export function applyCharacterPose(rig: CharacterRig, pose: CharacterPose, elapsed: number, reduced = false) {
-  const t = reduced ? 0.35 : elapsed;
-  const action = selectPoseAction(rig, pose);
-  if (rig.mixer && action) {
+function advanceMixerSmoothly(
+  rig: CharacterRig,
+  poseKey: PoseKey,
+  speed: number,
+  elapsed: number,
+  reduced: boolean,
+) {
+  const action = selectPoseAction(rig, poseKey);
+  if (!rig.mixer || !action) {
+    // No clip for this pose (e.g., Pikachu STUDYING or static models) — fade out active clip cleanly.
+    if (rig.activeAction && !reduced) {
+      rig.activeAction.fadeOut(0.2);
+      rig.activeAction = null;
+    }
+    rig.lastElapsed = elapsed;
+    rig.activePoseKey = poseKey;
+    return;
+  }
+
+  if (reduced) {
     if (rig.activeAction !== action) {
       rig.mixer.stopAllAction();
-      action.reset().play();
+      action.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
       rig.activeAction = action;
     }
-    rig.mixer.setTime(t * (pose === "STUDYING" ? 0.55 : 0.72));
+    const freezeTime = poseKey === "STUDYING" ? 0.45 : poseKey === "BREAK" || poseKey === "CHEER" ? 0.65 : poseKey === "RUN" ? 0.22 : 0.28;
+    rig.mixer.setTime(freezeTime);
+    rig.lastElapsed = elapsed;
+    rig.activePoseKey = poseKey;
+    return;
   }
 
-  // Subtle lively secondary motion for static/low-anim presets (e.g. Chiikawa Usagi)
-  if (!reduced) {
-    if (rig.isProceduralOnly) {
-      if (pose === "BREAK") {
-        rig.model.position.y = rig.baseModelY + Math.abs(Math.sin(t * 4.2)) * 0.09;
-        rig.model.rotation.z = Math.sin(t * 4.2) * 0.06;
-      } else if (pose === "STUDYING") {
-        rig.model.position.y = rig.baseModelY + Math.sin(t * 2.1) * 0.015;
-        rig.model.rotation.x = 0.06 + Math.sin(t * 2.1) * 0.02;
-        rig.model.rotation.z = 0;
-      } else {
-        rig.model.position.y = rig.baseModelY + Math.sin(t * 2.2) * 0.025;
-        rig.model.rotation.x = 0;
-        rig.model.rotation.z = Math.sin(t * 1.4) * 0.022;
-      }
-    } else if (rig.mode === "PRESET" && pose === "BREAK") {
-      rig.model.position.y = rig.baseModelY + Math.abs(Math.sin(t * 3.4)) * 0.035;
+  const dt =
+    rig.lastElapsed === null || elapsed < rig.lastElapsed
+      ? 0.016
+      : THREE.MathUtils.clamp(elapsed - rig.lastElapsed, 0, 0.08);
+  rig.lastElapsed = elapsed;
+
+  if (rig.activeAction !== action) {
+    const prev = rig.activeAction;
+    action.reset().setEffectiveWeight(1).setEffectiveTimeScale(speed).play();
+    if (prev) {
+      prev.crossFadeTo(action, 0.22, false);
     } else {
-      rig.model.position.y = rig.baseModelY;
-      rig.model.rotation.x = 0;
-      rig.model.rotation.z = 0;
+      action.fadeIn(0.18);
     }
+    rig.activeAction = action;
   } else {
-    rig.model.position.y = rig.baseModelY;
-    rig.model.rotation.x = 0;
-    rig.model.rotation.z = 0;
+    action.setEffectiveTimeScale(speed);
+  }
+  rig.activePoseKey = poseKey;
+  rig.mixer.update(dt);
+}
+
+function restoreBone(rig: CharacterRig, bone: THREE.Object3D | null) {
+  if (!bone) return;
+  const rest = rig.restRotations.get(bone);
+  if (rest) bone.rotation.copy(rest);
+}
+
+function applyProceduralOverlay(
+  rig: CharacterRig,
+  poseKey: PoseKey,
+  t: number,
+  reduced: boolean,
+) {
+  const { model, baseModelY } = rig;
+  model.position.y = baseModelY;
+  model.rotation.x = 0;
+  model.rotation.z = 0;
+  restoreBone(rig, rig.headBone);
+  restoreBone(rig, rig.spineBone);
+
+  if (poseKey === "STUDYING") {
+    if (!rig.hasDedicatedStudyClip) {
+      const nod = reduced ? 0.14 : 0.14 + Math.sin(t * 2.4) * 0.045;
+      const lean = 0.08;
+      if (rig.spineBone && rig.headBone) {
+        rig.spineBone.rotation.x += lean;
+        rig.headBone.rotation.x += nod;
+      } else {
+        model.rotation.x = lean;
+      }
+      if (!reduced) {
+        model.position.y = baseModelY + Math.sin(t * 2.2) * 0.012;
+      }
+    }
+    return;
   }
 
+  if (poseKey === "BREAK") {
+    if (!reduced) {
+      const intensity = rig.hasDedicatedBreakClip ? 0.4 : 1.0;
+      model.position.y = baseModelY + Math.abs(Math.sin(t * 3.8)) * 0.055 * intensity;
+      model.rotation.z = Math.sin(t * 2.4) * 0.065 * intensity;
+      if (rig.headBone && !rig.hasDedicatedBreakClip) {
+        rig.headBone.rotation.z += Math.sin(t * 2.4) * 0.08;
+        rig.headBone.rotation.x += Math.sin(t * 3.8) * 0.05;
+      }
+    } else if (!rig.hasDedicatedBreakClip) {
+      model.rotation.z = 0.08;
+      model.position.y = baseModelY + 0.035;
+    }
+    return;
+  }
+
+  if (poseKey === "RUN" || poseKey === "WALK") {
+    if (!reduced) {
+      const isRun = poseKey === "RUN";
+      const freq = isRun ? 10.5 : 6.2;
+      const hasClip = isRun ? rig.hasDedicatedRunClip : rig.hasDedicatedBreakClip;
+      model.rotation.x = isRun ? 0.13 : 0.05;
+      if (!hasClip) {
+        model.position.y = baseModelY + Math.abs(Math.sin(t * freq)) * (isRun ? 0.08 : 0.045);
+        model.rotation.z = Math.sin(t * (freq * 0.5)) * (isRun ? 0.075 : 0.045);
+      }
+    }
+    return;
+  }
+
+  if (poseKey === "JUMP") {
+    if (!reduced) {
+      model.rotation.x = -0.06;
+      if (!rig.hasDedicatedJumpClip) {
+        model.rotation.z = Math.sin(t * 6.5) * 0.06;
+      }
+    }
+    return;
+  }
+
+  if (poseKey === "CHEER") {
+    if (!reduced) {
+      const amp = rig.hasDedicatedCheerClip ? 0.045 : 0.1;
+      model.position.y = baseModelY + Math.abs(Math.sin(t * 4.8)) * amp;
+      model.rotation.z = Math.sin(t * 3.2) * (rig.hasDedicatedCheerClip ? 0.035 : 0.08);
+    } else if (!rig.hasDedicatedCheerClip) {
+      model.position.y = baseModelY + 0.05;
+      model.rotation.z = 0.06;
+    }
+    return;
+  }
+
+  // IDLE: subtle calm breathing motion
+  if (!reduced) {
+    model.position.y = baseModelY + Math.sin(t * 2.1) * (rig.isProceduralOnly ? 0.025 : 0.01);
+    if (rig.isProceduralOnly) {
+      model.rotation.z = Math.sin(t * 1.4) * 0.022;
+    }
+  }
+}
+
+export function applyCharacterPose(rig: CharacterRig, pose: CharacterPose, elapsed: number, reduced = false) {
+  const t = reduced ? 0.35 : elapsed;
+  const speed = pose === "STUDYING" ? 0.8 : pose === "BREAK" ? 1.0 : 0.92;
+  advanceMixerSmoothly(rig, pose, speed, t, reduced);
+  applyProceduralOverlay(rig, pose, t, reduced);
   updateAuraParticles(rig, t);
 }
 
 export function applyBoardCharacterPose(
   rig: CharacterRig,
-  clipName: "Idle" | "Cheer" | "Sit_Floor_Idle",
+  clipName: BoardCharacterClip,
   elapsed: number,
   reduced = false,
 ) {
-  const poseKey: "IDLE" | "STUDYING" | "BREAK" | "CHEER" =
-    clipName === "Cheer" ? "CHEER" : clipName === "Sit_Floor_Idle" ? "STUDYING" : "IDLE";
+  const poseKey: PoseKey =
+    clipName === "Run"
+      ? "RUN"
+      : clipName === "Walk"
+        ? "WALK"
+        : clipName === "Jump"
+          ? "JUMP"
+          : clipName === "Cheer"
+            ? "CHEER"
+            : clipName === "Break"
+              ? "BREAK"
+              : clipName === "Sit_Floor_Idle"
+                ? "STUDYING"
+                : "IDLE";
   const t = reduced ? 0.35 : elapsed;
-  const action = selectPoseAction(rig, poseKey);
-  if (rig.mixer && action) {
-    if (rig.activeAction !== action) {
-      rig.mixer.stopAllAction();
-      action.reset().play();
-      rig.activeAction = action;
-    }
-    rig.mixer.setTime(t * 0.72);
-  }
-  if (!reduced && rig.isProceduralOnly) {
-    rig.model.position.y =
-      rig.baseModelY +
-      (poseKey === "CHEER" ? Math.abs(Math.sin(t * 5.0)) * 0.1 : Math.sin(t * 2.1) * 0.02);
-  }
+  const speed =
+    poseKey === "RUN" ? 1.25 : poseKey === "JUMP" ? 1.1 : poseKey === "CHEER" ? 1.05 : poseKey === "WALK" ? 1.0 : 0.85;
+  advanceMixerSmoothly(rig, poseKey, speed, t, reduced);
+  applyProceduralOverlay(rig, poseKey, t, reduced);
   updateAuraParticles(rig, t);
 }
 

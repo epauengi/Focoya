@@ -17,6 +17,7 @@ import com.lofi.studyroombackend.entity.UserCharacterLoadoutEntity;
 import com.lofi.studyroombackend.entity.UserCharacterPresetEntity;
 import com.lofi.studyroombackend.entity.UserEntity;
 import com.lofi.studyroombackend.entity.UserQuestClaimEntity;
+import com.lofi.studyroombackend.entity.enums.CharacterBaseStyle;
 import com.lofi.studyroombackend.entity.enums.CharacterGender;
 import com.lofi.studyroombackend.entity.enums.CharacterItemCategory;
 import com.lofi.studyroombackend.entity.enums.CharacterMode;
@@ -41,7 +42,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.DateTimeException;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalAdjusters;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -75,6 +81,7 @@ public class CharacterServiceImpl implements CharacterService {
     private static final String DEFAULT_PRESET_CODE = "skin_student";
     private static final String DEFAULT_PRESET_SHORT = "s0";
     private static final CharacterGender DEFAULT_GENDER = CharacterGender.FEMALE;
+    private static final CharacterBaseStyle DEFAULT_BASE_STYLE = CharacterBaseStyle.POLYFORK;
     private static final String DEFAULT_TONE = "p0";
     private static final String DEFAULT_HAT = "h0";
     private static final String DEFAULT_OUTFIT = "o0";
@@ -147,8 +154,19 @@ public class CharacterServiceImpl implements CharacterService {
                                                  String outfit,
                                                  String accessory,
                                                  String aura) {
+        return encodeCustomAvatarKey(gender, DEFAULT_BASE_STYLE, bodyTone, headgear, outfit, accessory, aura);
+    }
+
+    public static String encodeCustomAvatarKey(CharacterGender gender,
+                                                 CharacterBaseStyle baseStyle,
+                                                 String bodyTone,
+                                                 String headgear,
+                                                 String outfit,
+                                                 String accessory,
+                                                 String aura) {
         String g = (gender == CharacterGender.MALE) ? "m" : "f";
-        String encoded = "char:v2:c:" + g + ":" + bodyTone + ":" + headgear + ":" + outfit + ":" + accessory + ":" + aura;
+        String suffix = (baseStyle == CharacterBaseStyle.QUATERNIUS) ? "q" : "";
+        String encoded = "char:v2:c:" + g + suffix + ":" + bodyTone + ":" + headgear + ":" + outfit + ":" + accessory + ":" + aura;
         if (encoded.length() > 50) {
             throw new IllegalStateException("Encoded custom avatarKey exceeds 50 chars: " + encoded.length());
         }
@@ -249,9 +267,13 @@ public class CharacterServiceImpl implements CharacterService {
             CharacterGender gender = request.getBaseGender() != null
                     ? request.getBaseGender()
                     : (loadout.getBaseGender() != null ? loadout.getBaseGender() : DEFAULT_GENDER);
+            CharacterBaseStyle baseStyle = request.getBaseStyle() != null
+                    ? request.getBaseStyle()
+                    : (loadout.getBaseStyle() != null ? loadout.getBaseStyle() : DEFAULT_BASE_STYLE);
 
             loadout.setMode(CharacterMode.CUSTOM);
             loadout.setBaseGender(gender);
+            loadout.setBaseStyle(baseStyle);
             loadout.setBodyToneCode(tone);
             loadout.setHeadgearCode(hat);
             loadout.setOutfitCode(outfit);
@@ -347,6 +369,9 @@ public class CharacterServiceImpl implements CharacterService {
         CharacterGender gender = request.getBaseGender() != null
                 ? request.getBaseGender()
                 : (current.getBaseGender() != null ? current.getBaseGender() : DEFAULT_GENDER);
+        CharacterBaseStyle baseStyle = request.getBaseStyle() != null
+                ? request.getBaseStyle()
+                : (current.getBaseStyle() != null ? current.getBaseStyle() : DEFAULT_BASE_STYLE);
         String tone = request.getBodyToneCode() != null ? request.getBodyToneCode() : current.getBodyToneCode();
         String hat = request.getHeadgearCode() != null ? request.getHeadgearCode() : current.getHeadgearCode();
         String outfit = request.getOutfitCode() != null ? request.getOutfitCode() : current.getOutfitCode();
@@ -365,6 +390,7 @@ public class CharacterServiceImpl implements CharacterService {
         preset.setUser(user);
         preset.setName(request.getName().trim());
         preset.setBaseGender(gender);
+        preset.setBaseStyle(baseStyle);
         preset.setBodyToneCode(tone);
         preset.setHeadgearCode(hat);
         preset.setOutfitCode(outfit);
@@ -391,8 +417,10 @@ public class CharacterServiceImpl implements CharacterService {
                 });
 
         CharacterGender gender = preset.getBaseGender() != null ? preset.getBaseGender() : DEFAULT_GENDER;
+        CharacterBaseStyle baseStyle = preset.getBaseStyle() != null ? preset.getBaseStyle() : DEFAULT_BASE_STYLE;
         loadout.setMode(CharacterMode.CUSTOM);
         loadout.setBaseGender(gender);
+        loadout.setBaseStyle(baseStyle);
         loadout.setBodyToneCode(preset.getBodyToneCode());
         loadout.setHeadgearCode(preset.getHeadgearCode());
         loadout.setOutfitCode(preset.getOutfitCode());
@@ -508,10 +536,29 @@ public class CharacterServiceImpl implements CharacterService {
         Instant todayStart = today.atStartOfDay(zoneId).toInstant();
         Instant tomorrowStart = today.plusDays(1).atStartOfDay(zoneId).toInstant();
 
+        LocalDate weekStartDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Instant weekStart = weekStartDate.atStartOfDay(zoneId).toInstant();
+        Instant nextWeekStart = weekStartDate.plusWeeks(1).atStartOfDay(zoneId).toInstant();
+        String weekKey = String.format(
+                "%d-W%02d",
+                today.get(IsoFields.WEEK_BASED_YEAR),
+                today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+
         long todayMinutes = studySessionRepository.sumDurationMinutesInRange(
                 userId, StudySessionStatus.COMPLETED, todayStart, tomorrowStart);
+        long todaySessions = studySessionRepository.countByUserIdAndStatusInRange(
+                userId, StudySessionStatus.COMPLETED, todayStart, tomorrowStart);
+        long weekMinutes = studySessionRepository.sumDurationMinutesInRange(
+                userId, StudySessionStatus.COMPLETED, weekStart, nextWeekStart);
+        long weekSessions = studySessionRepository.countByUserIdAndStatusInRange(
+                userId, StudySessionStatus.COMPLETED, weekStart, nextWeekStart);
+        long weekDistinctRooms = studySessionRepository.countDistinctRoomsInRange(
+                userId, StudySessionStatus.COMPLETED, weekStart, nextWeekStart);
+        long totalMinutes = studySessionRepository.sumDurationMinutes(
+                userId, StudySessionStatus.COMPLETED);
         long completedSessions = studySessionRepository.countByUserIdAndStatus(
                 userId, StudySessionStatus.COMPLETED);
+        long unlockedItemsCount = userCharacterItemRepository.countByUserId(userId);
 
         Set<String> claimedKeys = new HashSet<>();
         for (UserQuestClaimEntity claim : userQuestClaimRepository.findByUserId(userId)) {
@@ -520,25 +567,67 @@ public class CharacterServiceImpl implements CharacterService {
 
         int safeGoal = Math.max(dailyGoalMinutes, 15);
         return List.of(
-                buildQuest("WELCOME_WARDROBE", "Chào mừng đến Tủ đồ Focoya",
-                        "Nhận ngay 300 Xu Tập Trung khởi đầu để tùy biến nhân vật.",
-                        "ONCE", 1, 1, 300, claimedKeys),
-                buildQuest("FIRST_SESSION", "Phiên học đầu tiên",
-                        "Hoàn thành 1 phiên Pomodoro trong phòng học.",
-                        "ONCE", completedSessions, 1, 150, claimedKeys),
-                buildQuest("DAILY_FOCUS_25", "Tập trung 25 phút hôm nay",
+                // DAILY (6)
+                buildQuest("DAILY_CHECKIN", "DAILY", "Điểm danh hằng ngày",
+                        "Ghé thăm Focoya hôm nay để nhận quà điểm danh.",
+                        todayKey, 1, 1, 100, claimedKeys),
+                buildQuest("DAILY_SESSION_1", "DAILY", "Khởi động phiên đầu ngày",
+                        "Hoàn thành ít nhất 1 phiên Pomodoro hôm nay.",
+                        todayKey, todaySessions, 1, 150, claimedKeys),
+                buildQuest("DAILY_FOCUS_25", "DAILY", "Tập trung 25 phút hôm nay",
                         "Tích lũy ít nhất 25 phút học trong ngày hôm nay.",
-                        todayKey, todayMinutes, 25, 100, claimedKeys),
-                buildQuest("DAILY_GOAL", "Đạt mục tiêu ngày",
+                        todayKey, todayMinutes, 25, 250, claimedKeys),
+                buildQuest("DAILY_GOAL", "DAILY", "Đạt mục tiêu ngày",
                         "Hoàn thành mục tiêu " + safeGoal + " phút học của bạn hôm nay.",
-                        todayKey, todayMinutes, safeGoal, 200, claimedKeys),
-                buildQuest("STREAK_3", "Chuỗi bền bỉ 3 ngày",
+                        todayKey, todayMinutes, safeGoal, 400, claimedKeys),
+                buildQuest("DAILY_SESSIONS_3", "DAILY", "Bền bỉ 3 phiên trong ngày",
+                        "Hoàn thành 3 phiên Pomodoro trong cùng hôm nay.",
+                        todayKey, todaySessions, 3, 450, claimedKeys),
+                buildQuest("DAILY_FOCUS_90", "DAILY", "Siêu tập trung 90 phút",
+                        "Tích lũy tổng cộng 90 phút tập trung trong hôm nay.",
+                        todayKey, todayMinutes, 90, 600, claimedKeys),
+
+                // WEEKLY (4)
+                buildQuest("WEEKLY_SESSIONS_5", "WEEKLY", "5 phiên học trong tuần",
+                        "Hoàn thành 5 phiên Pomodoro trong tuần này.",
+                        weekKey, weekSessions, 5, 600, claimedKeys),
+                buildQuest("WEEKLY_FOCUS_180", "WEEKLY", "3 giờ tập trung tuần này",
+                        "Tích lũy 180 phút học tập trong tuần này.",
+                        weekKey, weekMinutes, 180, 900, claimedKeys),
+                buildQuest("WEEKLY_FOCUS_420", "WEEKLY", "7 giờ tập trung tuần này",
+                        "Tích lũy 420 phút học tập trong tuần này.",
+                        weekKey, weekMinutes, 420, 1500, claimedKeys),
+                buildQuest("WEEKLY_ROOMS_3", "WEEKLY", "Khám phá 3 phòng học",
+                        "Hoàn thành phiên học tại ít nhất 3 phòng khác nhau trong tuần.",
+                        weekKey, weekDistinctRooms, 3, 700, claimedKeys),
+
+                // MILESTONE (7)
+                buildQuest("WELCOME_WARDROBE", "MILESTONE", "Chào mừng đến Tủ đồ Focoya",
+                        "Nhận thưởng làm quen Tủ đồ để bắt đầu phối nhân vật.",
+                        "ONCE", 1, 1, 500, claimedKeys),
+                buildQuest("FIRST_SESSION", "MILESTONE", "Phiên học đầu tiên",
+                        "Hoàn thành phiên Pomodoro đầu tiên của bạn.",
+                        "ONCE", completedSessions, 1, 300, claimedKeys),
+                buildQuest("STREAK_3", "MILESTONE", "Chuỗi bền bỉ 3 ngày",
                         "Duy trì chuỗi học tập liên tiếp từ 3 ngày trở lên.",
-                        "ONCE", longestStreak, 3, 300, claimedKeys)
+                        "ONCE", longestStreak, 3, 600, claimedKeys),
+                buildQuest("STREAK_7", "MILESTONE", "Chuỗi thép 7 ngày",
+                        "Duy trì chuỗi học tập liên tiếp từ 7 ngày trở lên.",
+                        "ONCE", longestStreak, 7, 1500, claimedKeys),
+                buildQuest("TOTAL_FOCUS_300", "MILESTONE", "Tích lũy 5 giờ tập trung",
+                        "Đạt tổng 300 phút học tập đã hoàn thành.",
+                        "ONCE", totalMinutes, 300, 1200, claimedKeys),
+                buildQuest("TOTAL_FOCUS_1200", "MILESTONE", "Chinh phục 20 giờ tập trung",
+                        "Đạt tổng 1.200 phút học tập đã hoàn thành.",
+                        "ONCE", totalMinutes, 1200, 2500, claimedKeys),
+                buildQuest("COLLECTOR_3", "MILESTONE", "Nhà sưu tầm khởi đầu",
+                        "Mở khóa ít nhất 3 nhân vật hoặc vật phẩm trong Tủ đồ.",
+                        "ONCE", unlockedItemsCount, 3, 800, claimedKeys)
         );
     }
 
     private CharacterQuestResponse buildQuest(String code,
+                                              String category,
                                               String title,
                                               String description,
                                               String periodKey,
@@ -550,7 +639,7 @@ public class CharacterServiceImpl implements CharacterService {
         boolean completed = current >= target;
         boolean claimed = claimedKeys.contains(code + "::" + periodKey);
         return new CharacterQuestResponse(
-                code, title, description, periodKey, clampedCurrent, target, rewardCoins, completed, claimed);
+                code, category, title, description, periodKey, clampedCurrent, target, rewardCoins, completed, claimed);
     }
 
     private Set<String> loadOwnedCodes(UUID userId, List<CharacterItemEntity> catalog) {
@@ -604,6 +693,7 @@ public class CharacterServiceImpl implements CharacterService {
         loadout.setMode(CharacterMode.CUSTOM);
         loadout.setActivePresetCode(DEFAULT_PRESET_CODE);
         loadout.setBaseGender(DEFAULT_GENDER);
+        loadout.setBaseStyle(DEFAULT_BASE_STYLE);
         loadout.setBodyToneCode(DEFAULT_TONE);
         loadout.setHeadgearCode(DEFAULT_HAT);
         loadout.setOutfitCode(DEFAULT_OUTFIT);
@@ -617,6 +707,7 @@ public class CharacterServiceImpl implements CharacterService {
                                                        List<CharacterItemEntity> catalog) {
         CharacterMode mode = loadout.getMode() != null ? loadout.getMode() : CharacterMode.CUSTOM;
         CharacterGender gender = loadout.getBaseGender() != null ? loadout.getBaseGender() : DEFAULT_GENDER;
+        CharacterBaseStyle baseStyle = loadout.getBaseStyle() != null ? loadout.getBaseStyle() : DEFAULT_BASE_STYLE;
         String activePresetCode = loadout.getActivePresetCode();
         String avatarKey;
 
@@ -634,6 +725,7 @@ public class CharacterServiceImpl implements CharacterService {
         } else {
             avatarKey = encodeCustomAvatarKey(
                     gender,
+                    baseStyle,
                     loadout.getBodyToneCode(),
                     loadout.getHeadgearCode(),
                     loadout.getOutfitCode(),
@@ -646,6 +738,7 @@ public class CharacterServiceImpl implements CharacterService {
                 mode,
                 activePresetCode,
                 gender,
+                baseStyle,
                 loadout.getBodyToneCode(),
                 loadout.getHeadgearCode(),
                 loadout.getOutfitCode(),
@@ -658,8 +751,10 @@ public class CharacterServiceImpl implements CharacterService {
 
     private CharacterPresetResponse toPresetResponse(UserCharacterPresetEntity preset) {
         CharacterGender gender = preset.getBaseGender() != null ? preset.getBaseGender() : DEFAULT_GENDER;
+        CharacterBaseStyle baseStyle = preset.getBaseStyle() != null ? preset.getBaseStyle() : DEFAULT_BASE_STYLE;
         String avatarKey = encodeCustomAvatarKey(
                 gender,
+                baseStyle,
                 preset.getBodyToneCode(),
                 preset.getHeadgearCode(),
                 preset.getOutfitCode(),
@@ -670,6 +765,7 @@ public class CharacterServiceImpl implements CharacterService {
                 preset.getId(),
                 preset.getName(),
                 gender,
+                baseStyle,
                 preset.getBodyToneCode(),
                 preset.getHeadgearCode(),
                 preset.getOutfitCode(),

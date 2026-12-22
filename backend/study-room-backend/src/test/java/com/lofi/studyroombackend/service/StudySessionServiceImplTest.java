@@ -283,6 +283,7 @@ class StudySessionServiceImplTest {
 
         doAnswer(invocation -> {
             StudySessionCompletedEvent event = invocation.getArgument(0);
+            event.setCoinsEarned(300);
             event.addNewlyUnlockedBadges(List.of(badge));
             return null;
         }).when(eventPublisher).publishEvent(any(StudySessionCompletedEvent.class));
@@ -290,6 +291,7 @@ class StudySessionServiceImplTest {
         StudySessionResponse response = service.finish(user.getId());
 
         assertEquals("COMPLETED", response.getStatus());
+        assertEquals(300, response.getCoinsEarned());
         assertEquals(1, response.getNewlyUnlockedBadges().size());
         assertEquals("FIRST_STEP", response.getNewlyUnlockedBadges().get(0).getCode());
         assertEquals("First Step", response.getNewlyUnlockedBadges().get(0).getName());

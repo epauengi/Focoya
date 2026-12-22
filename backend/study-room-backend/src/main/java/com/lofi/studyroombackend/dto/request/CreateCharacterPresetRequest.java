@@ -1,5 +1,6 @@
 package com.lofi.studyroombackend.dto.request;
 
+import com.lofi.studyroombackend.entity.enums.CharacterBaseStyle;
 import com.lofi.studyroombackend.entity.enums.CharacterGender;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -18,6 +19,8 @@ public class CreateCharacterPresetRequest {
     private String name;
 
     private CharacterGender baseGender;
+
+    private CharacterBaseStyle baseStyle;
 
     @Pattern(regexp = "^p[0-9]{1,2}$", message = "Mã tông màu không hợp lệ")
     private String bodyToneCode;

@@ -2,6 +2,7 @@ package com.lofi.studyroombackend.dto.response;
 
 public record CharacterQuestResponse(
         String code,
+        String category,
         String title,
         String description,
         String periodKey,

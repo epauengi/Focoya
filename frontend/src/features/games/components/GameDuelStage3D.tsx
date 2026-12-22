@@ -430,8 +430,16 @@ export function GameDuelStage3D({
         f.rigHolder.rotation.z += (tiltZ - f.rigHolder.rotation.z) * 0.14;
 
         if (f.rig) {
-          const clip: 'Idle' | 'Cheer' | 'Sit_Floor_Idle' =
-            pose === 'cheer' ? 'Cheer' : pose === 'wave' ? 'Cheer' : 'Idle';
+          const clip =
+            now < f.reactUntil && f.reactKind === 'lunge'
+              ? 'Jump'
+              : now < f.reactUntil && f.reactKind === 'stumble'
+                ? 'Sit_Floor_Idle'
+                : pose === 'cheer'
+                  ? 'Cheer'
+                  : pose === 'wave'
+                    ? 'Break'
+                    : 'Idle';
           applyBoardCharacterPose(f.rig, clip, t + (slot === 'P1' ? 0 : 0.9), false);
         }
       }

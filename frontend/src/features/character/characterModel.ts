@@ -4,6 +4,13 @@ export type CharacterMode = "CUSTOM" | "PRESET";
 
 export type CharacterGender = "MALE" | "FEMALE";
 
+export type CharacterBaseStyle = "POLYFORK" | "QUATERNIUS";
+
+export const BASE_STYLE_LABELS: Record<CharacterBaseStyle, string> = {
+  POLYFORK: "Chibi mịn",
+  QUATERNIUS: "Low-Poly",
+};
+
 export type CharacterItemCategory =
   | "SKIN"
   | "HEADGEAR"
@@ -18,6 +25,7 @@ export type CharacterAppearance = {
   mode: CharacterMode;
   activePresetCode: string | null;
   baseGender: CharacterGender;
+  baseStyle: CharacterBaseStyle;
   bodyToneCode: string;
   headgearCode: string;
   outfitCode: string;
@@ -49,6 +57,7 @@ export type CharacterPreset = {
   id: string;
   name: string;
   baseGender: CharacterGender;
+  baseStyle: CharacterBaseStyle;
   bodyToneCode: string;
   headgearCode: string;
   outfitCode: string;
@@ -58,8 +67,11 @@ export type CharacterPreset = {
   updatedAt: string | null;
 };
 
+export type CharacterQuestCategory = "DAILY" | "WEEKLY" | "MILESTONE";
+
 export type CharacterQuest = {
   code: string;
+  category: CharacterQuestCategory;
   title: string;
   description: string;
   periodKey: string;
@@ -114,9 +126,42 @@ export type PresetCharacterSpec = {
     IDLE: string[];
     STUDYING: string[];
     BREAK: string[];
+    RUN: string[];
+    WALK: string[];
+    JUMP: string[];
     CHEER: string[];
   };
   tintOverrides?: Record<string, string>;
+};
+
+const POLYFORK_CLIPS = {
+  IDLE: ["Idle"],
+  STUDYING: ["Idle"],
+  BREAK: ["Walk", "Idle"],
+  RUN: ["Run", "Walk", "Idle"],
+  WALK: ["Walk", "Idle"],
+  JUMP: ["Run", "Walk", "Idle"],
+  CHEER: ["Walk", "Idle"],
+};
+
+const DORA_CLIPS = {
+  IDLE: ["idle"],
+  STUDYING: ["think", "nod", "sit", "idle"],
+  BREAK: ["dance", "clap", "laugh", "swing-dancing", "idle"],
+  RUN: ["run", "walk", "idle"],
+  WALK: ["walk", "idle"],
+  JUMP: ["jump", "cheer", "idle"],
+  CHEER: ["victory", "cheer", "jump", "stand-cheerful", "stand-happy", "idle"],
+};
+
+const STATIC_CLIPS = {
+  IDLE: [],
+  STUDYING: [],
+  BREAK: [],
+  RUN: [],
+  WALK: [],
+  JUMP: [],
+  CHEER: [],
 };
 
 export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
@@ -132,7 +177,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.84,
     bustFocusRatio: 0.68,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
   {
     code: "skin_doraemon",
@@ -146,12 +191,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.72,
     bustFocusRatio: 0.56,
-    poseClips: {
-      IDLE: ["idle"],
-      STUDYING: ["nod", "sit", "idle"],
-      BREAK: ["clap", "laugh", "dance", "idle"],
-      CHEER: ["cheer", "jump", "stand-cheerful", "idle"],
-    },
+    poseClips: { ...DORA_CLIPS, BREAK: ["clap", "laugh", "dance", "idle"], CHEER: ["cheer", "jump", "stand-cheerful", "idle"] },
   },
   {
     code: "skin_chiikawa",
@@ -165,7 +205,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.68,
     bustFocusRatio: 0.54,
-    poseClips: { IDLE: [], STUDYING: [], BREAK: [], CHEER: [] },
+    poseClips: STATIC_CLIPS,
   },
   {
     code: "skin_santa",
@@ -179,7 +219,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.8,
     bustFocusRatio: 0.64,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
   {
     code: "skin_shizuka",
@@ -193,12 +233,183 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.8,
     bustFocusRatio: 0.64,
+    poseClips: { ...DORA_CLIPS, BREAK: ["clap", "stand-happy", "swing-dancing", "idle"] },
+  },
+  {
+    code: "skin_gian",
+    shortCode: "s12",
+    name: "Chaien",
+    modelUrl: "/characters/presets/gian.glb",
+    accentColor: "#fb923c",
+    fallbackMain: "#f59e0b",
+    fallbackSub: "#a855f7",
+    targetHeight: 1.72,
+    yawOffset: 0,
+    headFocusRatio: 0.82,
+    bustFocusRatio: 0.66,
+    poseClips: DORA_CLIPS,
+  },
+  {
+    code: "skin_suneo",
+    shortCode: "s13",
+    name: "Xêkô",
+    modelUrl: "/characters/presets/suneo.glb",
+    accentColor: "#38bdf8",
+    fallbackMain: "#0284c7",
+    fallbackSub: "#15803d",
+    targetHeight: 1.56,
+    yawOffset: 0,
+    headFocusRatio: 0.8,
+    bustFocusRatio: 0.64,
+    poseClips: DORA_CLIPS,
+  },
+  {
+    code: "skin_dekisugi",
+    shortCode: "s14",
+    name: "Dekisugi",
+    modelUrl: "/characters/presets/dekisugi.glb",
+    accentColor: "#86efac",
+    fallbackMain: "#65a30d",
+    fallbackSub: "#1e293b",
+    targetHeight: 1.66,
+    yawOffset: 0,
+    headFocusRatio: 0.82,
+    bustFocusRatio: 0.66,
+    poseClips: DORA_CLIPS,
+  },
+  {
+    code: "skin_pikachu",
+    shortCode: "s15",
+    name: "Pikachu",
+    modelUrl: "/characters/presets/pikachu.glb",
+    accentColor: "#facc15",
+    fallbackMain: "#eab308",
+    fallbackSub: "#ef4444",
+    targetHeight: 1.28,
+    yawOffset: 0,
+    headFocusRatio: 0.68,
+    bustFocusRatio: 0.52,
     poseClips: {
-      IDLE: ["idle"],
-      STUDYING: ["think", "sit", "idle"],
-      BREAK: ["clap", "stand-happy", "swing-dancing", "idle"],
-      CHEER: ["victory", "cheer", "jump", "idle"],
+      IDLE: ["Impactrueno"],
+      STUDYING: ["Impactrueno"],
+      BREAK: ["Impactrueno"],
+      RUN: ["Impactrueno"],
+      WALK: ["Impactrueno"],
+      JUMP: ["Impactrueno"],
+      CHEER: ["Impactrueno"],
     },
+  },
+  {
+    code: "skin_kirby",
+    shortCode: "s16",
+    name: "Kirby",
+    modelUrl: "/characters/presets/kirby.glb",
+    accentColor: "#f9a8d4",
+    fallbackMain: "#f472b6",
+    fallbackSub: "#fde047",
+    targetHeight: 1.22,
+    yawOffset: 0,
+    headFocusRatio: 0.55,
+    bustFocusRatio: 0.48,
+    poseClips: STATIC_CLIPS,
+  },
+  {
+    code: "skin_mario",
+    shortCode: "s17",
+    name: "Mario",
+    modelUrl: "/characters/presets/mario.glb",
+    accentColor: "#ef4444",
+    fallbackMain: "#dc2626",
+    fallbackSub: "#2563eb",
+    targetHeight: 1.56,
+    yawOffset: 0,
+    headFocusRatio: 0.78,
+    bustFocusRatio: 0.62,
+    poseClips: POLYFORK_CLIPS,
+  },
+  {
+    code: "skin_toad",
+    shortCode: "s18",
+    name: "Toad",
+    modelUrl: "/characters/presets/toad.glb",
+    accentColor: "#f87171",
+    fallbackMain: "#ffffff",
+    fallbackSub: "#dc2626",
+    targetHeight: 1.38,
+    yawOffset: 0,
+    headFocusRatio: 0.74,
+    bustFocusRatio: 0.56,
+    poseClips: POLYFORK_CLIPS,
+  },
+  {
+    code: "skin_jigglypuff",
+    shortCode: "s19",
+    name: "Jigglypuff",
+    modelUrl: "/characters/presets/jigglypuff.glb",
+    accentColor: "#f9a8d4",
+    fallbackMain: "#fbcfe8",
+    fallbackSub: "#0ea5e9",
+    targetHeight: 1.18,
+    yawOffset: 0,
+    headFocusRatio: 0.55,
+    bustFocusRatio: 0.48,
+    poseClips: STATIC_CLIPS,
+  },
+  {
+    code: "skin_gengar",
+    shortCode: "s20",
+    name: "Gengar",
+    modelUrl: "/characters/presets/gengar.glb",
+    accentColor: "#a78bfa",
+    fallbackMain: "#6d28d9",
+    fallbackSub: "#f87171",
+    targetHeight: 1.38,
+    yawOffset: 0,
+    headFocusRatio: 0.62,
+    bustFocusRatio: 0.52,
+    poseClips: STATIC_CLIPS,
+  },
+  {
+    code: "skin_psyduck",
+    shortCode: "s21",
+    name: "Psyduck",
+    modelUrl: "/characters/presets/psyduck.glb",
+    accentColor: "#fde047",
+    fallbackMain: "#facc15",
+    fallbackSub: "#fef3c7",
+    targetHeight: 1.32,
+    yawOffset: 0,
+    headFocusRatio: 0.68,
+    bustFocusRatio: 0.54,
+    poseClips: STATIC_CLIPS,
+  },
+  {
+    code: "skin_squirtle",
+    shortCode: "s22",
+    name: "Squirtle",
+    modelUrl: "/characters/presets/squirtle.glb",
+    accentColor: "#38bdf8",
+    fallbackMain: "#38bdf8",
+    fallbackSub: "#a16207",
+    targetHeight: 1.26,
+    yawOffset: 0,
+    headFocusRatio: 0.72,
+    bustFocusRatio: 0.56,
+    poseClips: STATIC_CLIPS,
+  },
+  {
+    code: "skin_snorlax",
+    shortCode: "s23",
+    name: "Snorlax",
+    modelUrl: "/characters/presets/snorlax.glb",
+    accentColor: "#2dd4bf",
+    fallbackMain: "#115e59",
+    fallbackSub: "#fef3c7",
+    targetHeight: 1.54,
+    yawOffset: 0,
+    headFocusRatio: 0.78,
+    bustFocusRatio: 0.6,
+    poseClips: STATIC_CLIPS,
   },
   {
     code: "skin_sakura",
@@ -210,9 +421,9 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     fallbackSub: "#eff6ff",
     targetHeight: 1.62,
     yawOffset: 0,
-    headFocusRatio: 0.78,
+    headFocusRatio: 0.59,
     bustFocusRatio: 0.62,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
   {
     code: "skin_witch",
@@ -226,7 +437,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.78,
     bustFocusRatio: 0.62,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
   {
     code: "skin_cat",
@@ -240,7 +451,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.78,
     bustFocusRatio: 0.62,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
   {
     code: "skin_astro",
@@ -254,7 +465,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.82,
     bustFocusRatio: 0.66,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
   {
     code: "skin_librarian",
@@ -268,12 +479,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.8,
     bustFocusRatio: 0.64,
-    poseClips: {
-      IDLE: ["idle"],
-      STUDYING: ["think", "sit", "idle"],
-      BREAK: ["clap", "laugh", "swing-dancing", "idle"],
-      CHEER: ["cheer", "victory", "jump", "idle"],
-    },
+    poseClips: DORA_CLIPS,
   },
   {
     code: "skin_barista",
@@ -287,7 +493,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.83,
     bustFocusRatio: 0.67,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
   {
     code: "skin_bear",
@@ -301,7 +507,7 @@ export const PRESET_CHARACTER_LIST: readonly PresetCharacterSpec[] = [
     yawOffset: 0,
     headFocusRatio: 0.78,
     bustFocusRatio: 0.62,
-    poseClips: { IDLE: ["Idle"], STUDYING: ["Idle"], BREAK: ["Walk", "Idle"], CHEER: ["Walk", "Idle"] },
+    poseClips: POLYFORK_CLIPS,
   },
 ];
 
@@ -327,6 +533,7 @@ export const DEFAULT_CHARACTER_APPEARANCE: CharacterAppearance = {
   mode: "CUSTOM",
   activePresetCode: DEFAULT_PRESET_CODE,
   baseGender: "FEMALE",
+  baseStyle: "POLYFORK",
   bodyToneCode: "p0",
   headgearCode: "h0",
   outfitCode: "o0",
@@ -380,7 +587,7 @@ export const CATEGORY_LABELS: Record<Exclude<CharacterItemCategory, "SKIN">, str
 };
 
 const V2_PRESET_REGEX = /^char:v2:p:(s\d{1,2})$/;
-const V2_CUSTOM_REGEX = /^char:v2:c:([mf]):(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
+const V2_CUSTOM_REGEX = /^char:v2:c:(mq|fq|m|f):(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
 const V1_CUSTOM_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
 
 export function isCharacterAvatarKey(value: string | null | undefined): boolean {
@@ -397,7 +604,8 @@ export function encodeCharacterAvatarKey(appearance: CharacterAppearance): strin
     return key;
   }
   const g = appearance.baseGender === "MALE" ? "m" : "f";
-  const key = `char:v2:c:${g}:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}`;
+  const suffix = appearance.baseStyle === "QUATERNIUS" ? "q" : "";
+  const key = `char:v2:c:${g}${suffix}:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}`;
   if (key.length > 50) throw new Error("Mã ngoại hình vượt quá 50 ký tự.");
   return key;
 }
@@ -418,10 +626,12 @@ export function decodeCharacterAvatarKey(value: string | null | undefined): Char
 
   const customMatch = trimmed.match(V2_CUSTOM_REGEX);
   if (customMatch) {
+    const token = customMatch[1];
     return {
       mode: "CUSTOM",
       activePresetCode: null,
-      baseGender: customMatch[1] === "m" ? "MALE" : "FEMALE",
+      baseGender: token.startsWith("m") ? "MALE" : "FEMALE",
+      baseStyle: token.endsWith("q") ? "QUATERNIUS" : "POLYFORK",
       bodyToneCode: customMatch[2],
       headgearCode: customMatch[3],
       outfitCode: customMatch[4],
@@ -437,6 +647,7 @@ export function decodeCharacterAvatarKey(value: string | null | undefined): Char
       mode: "CUSTOM",
       activePresetCode: null,
       baseGender: "FEMALE",
+      baseStyle: "POLYFORK",
       bodyToneCode: legacyMatch[1],
       headgearCode: legacyMatch[2],
       outfitCode: legacyMatch[3],
@@ -455,6 +666,7 @@ export function sameAppearance(a: CharacterAppearance, b: CharacterAppearance): 
   }
   return (
     a.baseGender === b.baseGender &&
+    a.baseStyle === b.baseStyle &&
     a.bodyToneCode === b.bodyToneCode &&
     a.headgearCode === b.headgearCode &&
     a.outfitCode === b.outfitCode &&
@@ -520,6 +732,7 @@ export function presetToAppearance(preset: CharacterPreset): CharacterAppearance
     mode: "CUSTOM",
     activePresetCode: null,
     baseGender: preset.baseGender,
+    baseStyle: preset.baseStyle,
     bodyToneCode: preset.bodyToneCode,
     headgearCode: preset.headgearCode,
     outfitCode: preset.outfitCode,
@@ -597,6 +810,7 @@ export function parseCharacterLoadout(raw: unknown): CharacterLoadout {
   }
   const mode: CharacterMode = d.mode === "PRESET" ? "PRESET" : "CUSTOM";
   const baseGender: CharacterGender = d.baseGender === "MALE" ? "MALE" : "FEMALE";
+  const baseStyle: CharacterBaseStyle = d.baseStyle === "QUATERNIUS" ? "QUATERNIUS" : "POLYFORK";
   const activePresetCode =
     typeof d.activePresetCode === "string" && d.activePresetCode.length > 0
       ? d.activePresetCode
@@ -606,6 +820,7 @@ export function parseCharacterLoadout(raw: unknown): CharacterLoadout {
     mode,
     activePresetCode,
     baseGender,
+    baseStyle,
     bodyToneCode: d.bodyToneCode,
     headgearCode: d.headgearCode,
     outfitCode: d.outfitCode,
@@ -634,10 +849,12 @@ export function parseCharacterPreset(raw: unknown): CharacterPreset {
     throw new Error("Dữ liệu bộ ngoại hình không hợp lệ.");
   }
   const baseGender: CharacterGender = d.baseGender === "MALE" ? "MALE" : "FEMALE";
+  const baseStyle: CharacterBaseStyle = d.baseStyle === "QUATERNIUS" ? "QUATERNIUS" : "POLYFORK";
   return {
     id: d.id,
     name: d.name,
     baseGender,
+    baseStyle,
     bodyToneCode: d.bodyToneCode,
     headgearCode: d.headgearCode,
     outfitCode: d.outfitCode,
@@ -664,8 +881,13 @@ export function parseCharacterQuest(raw: unknown): CharacterQuest {
   ) {
     throw new Error("Dữ liệu nhiệm vụ không hợp lệ.");
   }
+  const category: CharacterQuestCategory =
+    d.category === "DAILY" || d.category === "WEEKLY" || d.category === "MILESTONE"
+      ? d.category
+      : "MILESTONE";
   return {
     code: d.code,
+    category,
     title: d.title,
     description: d.description,
     periodKey: d.periodKey,
@@ -724,6 +946,7 @@ export function renderCharacterSvgFallback(
   const tone = BODY_TONE_PALETTES[appearance.bodyToneCode] ?? BODY_TONE_PALETTES.p0;
   const outfit = OUTFIT_PALETTES[appearance.outfitCode] ?? OUTFIT_PALETTES.o0;
   const isMale = appearance.baseGender === "MALE";
+  const isLowPoly = appearance.baseStyle === "QUATERNIUS";
   const hairColor =
     appearance.headgearCode === "h10"
       ? "#1e3a8a"
@@ -733,13 +956,14 @@ export function renderCharacterSvgFallback(
           ? "#26232f"
           : "#3d2b2e";
 
+  const rx = isLowPoly ? 6 : 14;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">
-    <rect x="30" y="54" width="40" height="36" rx="14" fill="${outfit.main}"/>
-    <rect x="35" y="86" width="12" height="18" rx="6" fill="${outfit.pants}"/>
-    <rect x="53" y="86" width="12" height="18" rx="6" fill="${outfit.pants}"/>
+    <rect x="30" y="54" width="40" height="36" rx="${rx}" fill="${outfit.main}"/>
+    <rect x="35" y="86" width="12" height="18" rx="${isLowPoly ? 3 : 6}" fill="${outfit.pants}"/>
+    <rect x="53" y="86" width="12" height="18" rx="${isLowPoly ? 3 : 6}" fill="${outfit.pants}"/>
     <circle cx="50" cy="36" r="21" fill="${tone.skin}"/>
     <path d="M29 33c0-13 9-21 21-21s21 8 21 21c-5-6-37-6-42 0z" fill="${hairColor}"/>
-    ${!isMale ? '<rect x="27" y="30" width="8" height="20" rx="4" fill="' + hairColor + '"/><rect x="65" y="30" width="8" height="20" rx="4" fill="' + hairColor + '"/>' : ""}
+    ${!isMale ? `<rect x="27" y="30" width="8" height="${isLowPoly ? 16 : 22}" rx="4" fill="${hairColor}"/><rect x="65" y="30" width="8" height="${isLowPoly ? 16 : 22}" rx="4" fill="${hairColor}"/>` : ""}
     <ellipse cx="42" cy="40" rx="3" ry="4.2" fill="#182033"/>
     <ellipse cx="58" cy="40" rx="3" ry="4.2" fill="#182033"/>
     <circle cx="43" cy="38.2" r="1.2" fill="#fff"/>

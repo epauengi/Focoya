@@ -50,7 +50,6 @@ type PawnRuntime = {
   slot: MonopolySlot;
   group: THREE.Group;
   rigHolder: THREE.Group;
-  pedestal: THREE.Mesh;
   turnHalo: THREE.Mesh;
   rig: CharacterRig | null;
   appearance: CharacterAppearance | null;
@@ -58,6 +57,7 @@ type PawnRuntime = {
   tileIndex: number;
   inJail: boolean;
   hopActive: boolean;
+  moveClip: 'Run' | 'Jump' | null;
   cheerUntil: number;
   timeline: gsap.core.Timeline | null;
 };
@@ -82,6 +82,7 @@ const FALLBACK_APPEARANCES: Record<MonopolySlot, CharacterAppearance> = {
     mode: 'CUSTOM',
     activePresetCode: null,
     baseGender: 'FEMALE',
+    baseStyle: 'POLYFORK',
     bodyToneCode: 'p1',
     headgearCode: 'h2',
     outfitCode: 'o4',
@@ -93,6 +94,7 @@ const FALLBACK_APPEARANCES: Record<MonopolySlot, CharacterAppearance> = {
     mode: 'CUSTOM',
     activePresetCode: null,
     baseGender: 'MALE',
+    baseStyle: 'QUATERNIUS',
     bodyToneCode: 'p2',
     headgearCode: 'h3',
     outfitCode: 'o0',
@@ -101,9 +103,15 @@ const FALLBACK_APPEARANCES: Record<MonopolySlot, CharacterAppearance> = {
   },
 };
 
-const PAWN_SCALE = 0.62;
-const PAWN_FOOT_OFFSET = 0.08;
+const PAWN_SCALE = 0.66;
+const PAWN_FOOT_OFFSET = 0.004;
 const TILE_SURFACE_Y = BOARD_TOP_Y + 0.038;
+
+function shortestAngleTo(current: number, target: number): number {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff;
+}
 
 export class MonopolySceneController {
   private container: HTMLElement;
@@ -460,31 +468,19 @@ export class MonopolySceneController {
     }
   }
 
-  private createPawn(slot: MonopolySlot, colorHex: string): PawnRuntime {
+  private createPawn(slot: MonopolySlot, _colorHex: string): PawnRuntime {
     const group = new THREE.Group();
-    const pedGeo = new THREE.CylinderGeometry(0.36, 0.42, 0.1, 24);
-    const pedMat = new THREE.MeshStandardMaterial({
-      color: colorHex,
-      roughness: 0.3,
-      metalness: 0.45,
-    });
-    const pedestal = new THREE.Mesh(pedGeo, pedMat);
-    pedestal.position.y = 0.05;
-    pedestal.castShadow = true;
-    pedestal.receiveShadow = true;
-    group.add(pedestal);
-    this.disposables.push(pedGeo, pedMat);
 
-    const haloGeo = new THREE.RingGeometry(0.46, 0.57, 32);
+    const haloGeo = new THREE.RingGeometry(0.38, 0.48, 32);
     haloGeo.rotateX(-Math.PI / 2);
     const haloMat = new THREE.MeshBasicMaterial({
       color: PLAYER_HALO_COLORS[slot],
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
       side: THREE.DoubleSide,
     });
     const turnHalo = new THREE.Mesh(haloGeo, haloMat);
-    turnHalo.position.y = 0.032;
+    turnHalo.position.y = 0.012;
     turnHalo.visible = false;
     group.add(turnHalo);
     this.disposables.push(haloGeo, haloMat);
@@ -497,7 +493,6 @@ export class MonopolySceneController {
       slot,
       group,
       rigHolder,
-      pedestal,
       turnHalo,
       rig: null,
       appearance: null,
@@ -505,6 +500,7 @@ export class MonopolySceneController {
       tileIndex: 0,
       inJail: false,
       hopActive: false,
+      moveClip: null,
       cheerUntil: 0,
       timeline: null,
     };
@@ -550,7 +546,7 @@ export class MonopolySceneController {
         pawn.rig = rig;
       })
       .catch(() => {
-        // Keep colored pedestal visible if GLB load fails
+        // Skip mesh render cleanly if GLB load fails
       });
   }
 
@@ -884,6 +880,7 @@ export class MonopolySceneController {
       pawn.timeline = null;
     }
     pawn.hopActive = false;
+    pawn.moveClip = null;
     pawn.tileIndex = tileIndex;
     pawn.inJail = inJail;
     const pos = getPawnTargetPosition(tileIndex, pawn.slot, occupants, inJail);
@@ -910,34 +907,53 @@ export class MonopolySceneController {
       delay: startDelay,
       onComplete: () => {
         pawn.hopActive = false;
+        pawn.moveClip = null;
         pawn.timeline = null;
         this.placePawnAtTile(pawn, endTile, occupantsAtEnd, inJailAtEnd);
         this.spawnLandingRing(endTile, PLAYER_HALO_COLORS[pawn.slot]);
+        pawn.cheerUntil = Math.max(pawn.cheerUntil, performance.now() + 550);
       },
     });
     pawn.timeline = tl;
     pawn.hopActive = true;
 
     const baseY = TILE_SURFACE_Y + 0.004;
-    const stepDur = count > 8 ? 0.145 : 0.19;
+    const stepDur = count > 8 ? 0.16 : 0.21;
+    let prevX = pawn.group.position.x;
+    let prevZ = pawn.group.position.z;
+    let currentYaw = pawn.rigHolder.rotation.y;
 
     for (let s = 1; s <= count; s++) {
       const targetTile = ((from + s * dir) % 40 + 40) % 40;
       const isLast = s === count;
       const dest = getPawnTargetPosition(targetTile, pawn.slot, isLast ? occupantsAtEnd : [pawn.slot], isLast ? inJailAtEnd : false);
-      const yaw = getPawnTravelYaw(targetTile);
+      const dx = dest.x - prevX;
+      const dz = dest.z - prevZ;
+      const travelYaw = Math.hypot(dx, dz) > 0.01 ? Math.atan2(dx, dz) : getPawnTravelYaw(targetTile);
+      const smoothYaw = shortestAngleTo(currentYaw, travelYaw);
+      currentYaw = smoothYaw;
+      prevX = dest.x;
+      prevZ = dest.z;
+
+      const isJumpStep = count <= 2 || isLast || s % 4 === 0;
+      const arcHeight = isJumpStep ? 0.68 : 0.3;
       const t0 = (s - 1) * stepDur;
 
+      tl.call(() => {
+        pawn.moveClip = isJumpStep ? 'Jump' : 'Run';
+      }, undefined, t0);
       tl.call(() => this.callbacks.onHopStep?.(s), undefined, t0 + stepDur * 0.92);
-      tl.to(pawn.rigHolder.rotation, { y: yaw, duration: 0.07, ease: 'power1.out' }, t0);
-      tl.to(pawn.group.position, { x: dest.x, z: dest.z, duration: stepDur, ease: 'power1.inOut' }, t0);
-      tl.to(pawn.group.position, { y: baseY + 0.66, duration: stepDur * 0.48, ease: 'power2.out' }, t0);
-      tl.to(pawn.group.position, { y: baseY, duration: stepDur * 0.52, ease: 'power2.in' }, t0 + stepDur * 0.48);
+      tl.to(pawn.rigHolder.rotation, { y: smoothYaw, duration: 0.09, ease: 'power1.out' }, t0);
+      tl.to(pawn.group.position, { x: dest.x, z: dest.z, duration: stepDur, ease: isJumpStep ? 'power1.inOut' : 'none' }, t0);
+      tl.to(pawn.group.position, { y: baseY + arcHeight, duration: stepDur * 0.46, ease: 'power2.out' }, t0);
+      tl.to(pawn.group.position, { y: baseY, duration: stepDur * 0.54, ease: 'power2.in' }, t0 + stepDur * 0.46);
 
-      // Subtle squash-and-stretch on takeoff & touchdown
-      tl.to(pawn.rigHolder.scale, { x: 0.93, y: 1.12, z: 0.93, duration: stepDur * 0.3, ease: 'power1.out' }, t0);
-      tl.to(pawn.rigHolder.scale, { x: 1.07, y: 0.9, z: 1.07, duration: stepDur * 0.22, ease: 'power1.in' }, t0 + stepDur * 0.72);
-      tl.to(pawn.rigHolder.scale, { x: 1, y: 1, z: 1, duration: 0.08, ease: 'power1.out' }, t0 + stepDur * 0.94);
+      // Subtle squash-and-stretch on jump takeoff & touchdown
+      if (isJumpStep) {
+        tl.to(pawn.rigHolder.scale, { x: 0.94, y: 1.1, z: 0.94, duration: stepDur * 0.3, ease: 'power1.out' }, t0);
+        tl.to(pawn.rigHolder.scale, { x: 1.07, y: 0.9, z: 1.07, duration: stepDur * 0.22, ease: 'power1.in' }, t0 + stepDur * 0.72);
+        tl.to(pawn.rigHolder.scale, { x: 1, y: 1, z: 1, duration: 0.09, ease: 'power1.out' }, t0 + stepDur * 0.94);
+      }
     }
     pawn.tileIndex = endTile;
   }
@@ -1030,11 +1046,13 @@ export class MonopolySceneController {
         pawn.turnHalo.scale.set(s, s, 1);
       }
       if (pawn.rig && pawn.group.visible) {
-        const clip = now < pawn.cheerUntil
-          ? 'Cheer'
-          : pawn.inJail
-            ? 'Sit_Floor_Idle'
-            : 'Idle';
+        const clip = pawn.hopActive && pawn.moveClip
+          ? pawn.moveClip
+          : now < pawn.cheerUntil
+            ? 'Cheer'
+            : pawn.inJail
+              ? 'Sit_Floor_Idle'
+              : 'Idle';
         applyBoardCharacterPose(pawn.rig, clip, elapsed + idx * 0.35, this.reducedMotion);
       }
     });

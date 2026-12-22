@@ -232,29 +232,40 @@
   gap: 12px;
 }
 
-.char-gender-toggle {
+.char-base-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.char-gender-toggle,
+.char-style-toggle {
   display: inline-grid;
-  grid-template-columns: repeat(2, minmax(112px, 1fr));
+  grid-template-columns: repeat(2, minmax(104px, 1fr));
   padding: 4px;
   border-radius: 12px;
   background: rgba(15, 21, 37, 0.8);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.char-gender-btn {
+.char-gender-btn,
+.char-style-btn {
   min-height: 40px;
-  padding: 0 16px;
+  padding: 0 14px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: rgba(226, 232, 240, 0.76);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.char-gender-btn[aria-pressed="true"] {
+.char-gender-btn[aria-pressed="true"],
+.char-style-btn[aria-pressed="true"] {
   background: #2563eb;
   color: #ffffff;
 }
@@ -679,7 +690,7 @@
 /* Native dark <dialog> modals */
 .char-dialog {
   margin: auto;
-  width: min(520px, calc(100vw - 32px));
+  width: min(580px, calc(100vw - 32px));
   max-height: min(82svh, 680px);
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -732,6 +743,63 @@
 }
 
 /* Quest rows */
+.char-quest-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.25);
+  background: rgba(251, 191, 36, 0.08);
+  color: rgba(254, 243, 199, 0.92);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.char-quest-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.char-quest-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.char-quest-tab[aria-selected="true"] {
+  background: rgba(99, 102, 241, 0.28);
+  color: #f8fafc;
+}
+
+.char-quest-tab__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .char-quest-card {
   display: grid;
   gap: 8px;
@@ -943,6 +1011,17 @@
   .char-mode-switcher {
     grid-template-columns: minmax(0, 1fr);
   }
+  .char-base-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .char-gender-toggle,
+  .char-style-toggle {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .char-preset-form {
     flex-direction: column;
   }
@@ -962,6 +1041,7 @@
   .char-mode-btn,
   .char-tab,
   .char-gender-btn,
+  .char-style-btn,
   .char-util-btn,
   .char-pose-btn,
   .char-primary-btn,
