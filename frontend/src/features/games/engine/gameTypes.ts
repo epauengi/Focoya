@@ -15,20 +15,39 @@ export const GAME_TYPES = [
   'hex',
   'word-duel',
   'monopoly',
+  'ludo',
+  'werewolf',
 ] as const;
 
 export type GameType = (typeof GAME_TYPES)[number];
 export type GameMode = 'TURN_BASED' | 'SIMULTANEOUS';
 export type GameVisibility = 'PUBLIC' | 'PRIVATE';
 export type GameRoomStatus = 'WAITING' | 'PLAYING' | 'FINISHED';
-export const ALL_PLAYER_SLOTS = ['P1', 'P2', 'P3', 'P4'] as const;
+export const ALL_PLAYER_SLOTS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'] as const;
 export type PlayerSlot = (typeof ALL_PLAYER_SLOTS)[number];
+export const MONOPOLY_SLOTS = ['P1', 'P2', 'P3', 'P4'] as const;
+export type MonopolySlot = (typeof MONOPOLY_SLOTS)[number];
 export type GameSeatChoice = PlayerSlot | 'SPECTATOR';
+
+export const GAME_EMOTE_CODES = ['WAVE', 'GG', 'THINK', 'SHOCK', 'FIRE', 'LAUGH'] as const;
+export type GameEmoteCode = (typeof GAME_EMOTE_CODES)[number];
+
+export type GameEmoteEvent = {
+  type: 'GAME_EMOTE';
+  roomId: string;
+  senderId: string;
+  senderSlot: PlayerSlot | null;
+  displayName: string;
+  emoteCode: GameEmoteCode;
+  sentAt: string;
+};
 
 export function slotsForMaxPlayers(maxPlayers: number): PlayerSlot[] {
   if (maxPlayers <= 2) return ['P1', 'P2'];
   if (maxPlayers === 3) return ['P1', 'P2', 'P3'];
-  return ['P1', 'P2', 'P3', 'P4'];
+  if (maxPlayers === 4) return ['P1', 'P2', 'P3', 'P4'];
+  if (maxPlayers === 5) return ['P1', 'P2', 'P3', 'P4', 'P5'];
+  return ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
 }
 export type GameWinReason =
   | 'NORMAL'
@@ -162,6 +181,7 @@ export type GameErrorEvent = {
 export type GameServerEvent =
   | GameStateEvent
   | GameErrorEvent
+  | GameEmoteEvent
   | { type: 'GAME_CHAT_MESSAGE'; roomId: string; message: GameChatMessage }
   | { type: 'GAME_CHAT_HISTORY'; roomId: string; messages: GameChatMessage[] };
 
@@ -305,7 +325,7 @@ export function parseGameCatalogEntry(value: unknown): GameCatalogEntry {
 }
 
 function parseSeatsMap(raw: unknown, p1: GameSeatInfo | null, p2: GameSeatInfo | null): Record<PlayerSlot, GameSeatInfo | null> {
-  const result: Record<PlayerSlot, GameSeatInfo | null> = { P1: p1, P2: p2, P3: null, P4: null };
+  const result: Record<PlayerSlot, GameSeatInfo | null> = { P1: p1, P2: p2, P3: null, P4: null, P5: null, P6: null };
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     const rec = raw as Record<string, unknown>;
     for (const slot of ALL_PLAYER_SLOTS) {
@@ -318,7 +338,7 @@ function parseSeatsMap(raw: unknown, p1: GameSeatInfo | null, p2: GameSeatInfo |
 }
 
 function parseScoresMap(raw: unknown, s1: number, s2: number): Record<PlayerSlot, number> {
-  const result: Record<PlayerSlot, number> = { P1: s1, P2: s2, P3: 0, P4: 0 };
+  const result: Record<PlayerSlot, number> = { P1: s1, P2: s2, P3: 0, P4: 0, P5: 0, P6: 0 };
   if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
     const rec = raw as Record<string, unknown>;
     for (const slot of ALL_PLAYER_SLOTS) {
@@ -353,7 +373,7 @@ export function parseGameRoomSummary(value: unknown): GameRoomSummary {
   const p1 = parseSeat(obj.player1);
   const p2 = parseSeat(obj.player2);
   const maxPlayers = typeof obj.maxPlayers === 'number' && Number.isInteger(obj.maxPlayers) && obj.maxPlayers >= 2
-    ? Math.min(4, obj.maxPlayers)
+    ? Math.min(6, obj.maxPlayers)
     : 2;
   return {
     id: obj.id,
@@ -414,7 +434,7 @@ export function parseGameStateEvent(value: unknown): GameStateEvent {
   const p1 = parseSeat(obj.player1);
   const p2 = parseSeat(obj.player2);
   const maxPlayers = typeof obj.maxPlayers === 'number' && Number.isInteger(obj.maxPlayers) && obj.maxPlayers >= 2
-    ? Math.min(4, obj.maxPlayers)
+    ? Math.min(6, obj.maxPlayers)
     : 2;
 
   return {
@@ -491,6 +511,28 @@ export function parseGameServerEvent(rawBody: string): GameServerEvent {
       type: 'GAME_CHAT_HISTORY',
       roomId: obj.roomId,
       messages: obj.messages.map(parseChatMessage),
+    };
+  }
+  if (obj.type === 'GAME_EMOTE') {
+    if (typeof obj.roomId !== 'string' || !UUID_REGEX.test(obj.roomId)
+        || typeof obj.senderId !== 'string' || !UUID_REGEX.test(obj.senderId)
+        || typeof obj.displayName !== 'string'
+        || typeof obj.emoteCode !== 'string'
+        || !GAME_EMOTE_CODES.includes(obj.emoteCode as GameEmoteCode)
+        || typeof obj.sentAt !== 'string') {
+      throw new Error('Biểu cảm không hợp lệ.');
+    }
+    const senderSlot = typeof obj.senderSlot === 'string' && ALL_PLAYER_SLOTS.includes(obj.senderSlot as PlayerSlot)
+      ? (obj.senderSlot as PlayerSlot)
+      : null;
+    return {
+      type: 'GAME_EMOTE',
+      roomId: obj.roomId,
+      senderId: obj.senderId,
+      senderSlot,
+      displayName: obj.displayName,
+      emoteCode: obj.emoteCode as GameEmoteCode,
+      sentAt: obj.sentAt,
     };
   }
   throw new Error('Sự kiện bàn chơi không xác định.');

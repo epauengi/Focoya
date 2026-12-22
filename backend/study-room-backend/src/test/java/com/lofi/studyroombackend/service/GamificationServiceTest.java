@@ -135,13 +135,14 @@ class GamificationServiceTest {
                 eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(Instant.class), any(Instant.class)))
                 .thenReturn(25L);
 
-        service.recordCompletedSession(user.getId(), 25, 25);
+        int earnedCoins = service.recordCompletedSession(user.getId(), 25, 25);
 
         ArgumentCaptor<GamificationProfileEntity> captor = ArgumentCaptor.forClass(GamificationProfileEntity.class);
         verify(gamificationProfileRepository).save(captor.capture());
         GamificationProfileEntity saved = captor.getValue();
         assertEquals(25, saved.getTotalXp());
-        assertEquals(50, saved.getFocusCoins());
+        assertEquals(300, earnedCoins); // 25*10 + 50 pomodoro bonus
+        assertEquals(300, saved.getFocusCoins());
         assertEquals(1, saved.getCurrentStreak());
         assertEquals(1, saved.getLongestStreak());
         assertEquals(LocalDate.of(2026, 10, 26), saved.getLastStudyDate());
@@ -163,9 +164,10 @@ class GamificationServiceTest {
                 eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(Instant.class), any(Instant.class)))
                 .thenReturn(35L);
 
-        service.recordCompletedSession(user.getId(), 35, 35);
+        int coins1 = service.recordCompletedSession(user.getId(), 35, 35);
         assertEquals(135, profile.getTotalXp());
-        assertEquals(70, profile.getFocusCoins());
+        assertEquals(470, coins1); // 35*10 + 20% streak (70) + 50 pomodoro bonus
+        assertEquals(470, profile.getFocusCoins());
         assertEquals(4, profile.getCurrentStreak());
         assertEquals(4, profile.getLongestStreak());
         assertEquals(LocalDate.of(2026, 10, 26), profile.getLastStudyDate());
@@ -175,9 +177,10 @@ class GamificationServiceTest {
                 eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(Instant.class), any(Instant.class)))
                 .thenReturn(65L);
 
-        service.recordCompletedSession(user.getId(), 30, 30);
+        int coins2 = service.recordCompletedSession(user.getId(), 30, 30);
         assertEquals(185, profile.getTotalXp());
-        assertEquals(170, profile.getFocusCoins()); // 70 + 30*2 + 40 daily goal bonus
+        assertEquals(610, coins2); // 30*10 + 20% streak (60) + 50 pomodoro + 200 daily goal bonus
+        assertEquals(1080, profile.getFocusCoins());
         assertEquals(4, profile.getCurrentStreak());
 
         // Phiên 3 cùng ngày: +25p -> tổng 90p (trước đó đã >= 60p -> KHÔNG thưởng bonus lần 2)
@@ -185,10 +188,35 @@ class GamificationServiceTest {
                 eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(Instant.class), any(Instant.class)))
                 .thenReturn(90L);
 
-        service.recordCompletedSession(user.getId(), 25, 25);
+        int coins3 = service.recordCompletedSession(user.getId(), 25, 25);
         assertEquals(210, profile.getTotalXp());
-        assertEquals(220, profile.getFocusCoins()); // 170 + 25*2
+        assertEquals(350, coins3); // 25*10 + 20% streak (50) + 50 pomodoro
+        assertEquals(1430, profile.getFocusCoins());
         assertEquals(4, profile.getCurrentStreak());
+    }
+
+    @Test
+    void recordCompletedSession_deepFocusWithSevenDayStreakAwardsMaxBonuses() {
+        GamificationProfileEntity profile = new GamificationProfileEntity();
+        profile.setUser(user);
+        profile.setTotalXp(500);
+        profile.setFocusCoins(1000);
+        profile.setCurrentStreak(6);
+        profile.setLongestStreak(6);
+        profile.setLastStudyDate(LocalDate.of(2026, 10, 25)); // Hôm qua -> tăng lên streak 7
+        profile.setDailyGoalMinutes(60);
+
+        when(gamificationProfileRepository.findByUserId(user.getId())).thenReturn(Optional.of(profile));
+        when(studySessionRepository.sumDurationMinutesInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(Instant.class), any(Instant.class)))
+                .thenReturn(50L);
+
+        int earnedCoins = service.recordCompletedSession(user.getId(), 50, 50);
+
+        assertEquals(7, profile.getCurrentStreak());
+        assertEquals(7, profile.getLongestStreak());
+        assertEquals(850, earnedCoins); // 50*10 + 40% streak (200) + 150 deep focus bonus
+        assertEquals(1850, profile.getFocusCoins());
     }
 
     @Test

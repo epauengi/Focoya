@@ -21,7 +21,9 @@ public enum GameType {
     CHECKERS("checkers"),
     HEX("hex"),
     WORD_DUEL("word-duel"),
-    MONOPOLY("monopoly");
+    MONOPOLY("monopoly"),
+    LUDO("ludo"),
+    WEREWOLF("werewolf");
 
     private final String slug;
 

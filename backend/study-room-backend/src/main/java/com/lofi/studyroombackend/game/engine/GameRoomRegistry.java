@@ -43,6 +43,7 @@ public class GameRoomRegistry implements GameSessionMembership {
     public static final int MAX_CHAT_HISTORY = 50;
     public static final int CHAT_RATE_LIMIT_MAX = 5;
     public static final Duration CHAT_RATE_LIMIT_WINDOW = Duration.ofSeconds(10);
+    public static final Duration EMOTE_COOLDOWN = Duration.ofMillis(1200);
 
     private static final String INVITE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int INVITE_LENGTH = 6;
@@ -183,6 +184,7 @@ public class GameRoomRegistry implements GameSessionMembership {
         private final Deque<GameChatMessage> chatHistory = new ArrayDeque<>(MAX_CHAT_HISTORY);
         private final Map<ChatDedupKey, GameChatMessage> chatDedup = new HashMap<>();
         private final Map<UUID, Deque<Instant>> chatRateLimits = new HashMap<>();
+        private final Map<UUID, Instant> emoteLastSent = new HashMap<>();
 
         public GameRoom(UUID id, GameType gameType, GameMode mode, String name, String visibility,
                         String inviteCode, int turnSeconds, Map<String, Object> config,
@@ -206,7 +208,7 @@ public class GameRoomRegistry implements GameSessionMembership {
             this.hostDisplayName = hostDisplayName;
             this.createdAt = createdAt;
             this.emptySince = createdAt;
-            this.maxPlayers = Math.max(2, Math.min(4, maxPlayers));
+            this.maxPlayers = Math.max(2, Math.min(6, maxPlayers));
             for (PlayerSlot slot : PlayerSlot.slotsForCount(this.maxPlayers)) {
                 this.scores.put(slot, 0);
             }
@@ -441,6 +443,7 @@ public class GameRoomRegistry implements GameSessionMembership {
         public Deque<GameChatMessage> chatHistory() { return chatHistory; }
         public Map<ChatDedupKey, GameChatMessage> chatDedup() { return chatDedup; }
         public Map<UUID, Deque<Instant>> chatRateLimits() { return chatRateLimits; }
+        public Map<UUID, Instant> emoteLastSent() { return emoteLastSent; }
         public long nextChatSequence() { return nextChatSeq++; }
 
         public GameRoomSummaryResponse toSummary(boolean includeInviteCode) {

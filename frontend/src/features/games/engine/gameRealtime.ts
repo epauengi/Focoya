@@ -3,8 +3,11 @@ import {
   parseGameServerEvent,
   type BotDifficulty,
   type GameChatMessage,
+  type GameEmoteCode,
+  type GameEmoteEvent,
   type GameSeatChoice,
   type GameStateEvent,
+  type PlayerSlot,
 } from './gameTypes';
 
 export type GameConnectionStatus = 'disconnected' | 'connecting' | 'reconnecting' | 'connected' | 'error';
@@ -13,6 +16,7 @@ export type GameClientSnapshot = {
   connection: GameConnectionStatus;
   state: GameStateEvent | null;
   chatMessages: GameChatMessage[];
+  emotesBySlot: Partial<Record<PlayerSlot, { code: GameEmoteCode; seq: number; displayName: string; at: number }>>;
   error: string;
   errorCode: string | null;
 };
@@ -62,9 +66,11 @@ export function createGameClient(options: {
     connection: 'disconnected',
     state: null,
     chatMessages: [],
+    emotesBySlot: {},
     error: '',
     errorCode: null,
   };
+  let nextEmoteSeq = 1;
 
   let started = false;
   let stopped = false;
@@ -150,6 +156,20 @@ export function createGameClient(options: {
     emit({ chatMessages: next });
   }
 
+  function handleEmoteEvent(event: GameEmoteEvent) {
+    if (!event.senderSlot) return;
+    const next = {
+      ...snapshot.emotesBySlot,
+      [event.senderSlot]: {
+        code: event.emoteCode,
+        seq: nextEmoteSeq++,
+        displayName: event.displayName,
+        at: Date.now(),
+      },
+    };
+    emit({ emotesBySlot: next });
+  }
+
   function handleFrame(frame: IMessage) {
     if (stopped) return;
     let event;
@@ -177,6 +197,12 @@ export function createGameClient(options: {
     if (event.type === 'GAME_CHAT_MESSAGE') {
       if (event.roomId.toLowerCase() !== roomId) return;
       handleChatMessage(event.message);
+      return;
+    }
+
+    if (event.type === 'GAME_EMOTE') {
+      if (event.roomId.toLowerCase() !== roomId) return;
+      handleEmoteEvent(event);
       return;
     }
 
@@ -331,10 +357,13 @@ export function createGameClient(options: {
     sendChat(content: string) {
       return sendCommand('chat', { clientMessageId: createActionId(), content });
     },
-    addBot(slot: 'P1' | 'P2' | 'P3' | 'P4' | null, difficulty: BotDifficulty) {
+    sendEmote(emoteCode: GameEmoteCode) {
+      return sendCommand('emote', { emoteCode });
+    },
+    addBot(slot: PlayerSlot | null, difficulty: BotDifficulty) {
       return sendCommand('bot/add', { slot: slot ?? undefined, difficulty });
     },
-    removeBot(slot: 'P1' | 'P2' | 'P3' | 'P4') {
+    removeBot(slot: PlayerSlot) {
       return sendCommand('bot/remove', { slot });
     },
   };

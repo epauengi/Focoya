@@ -4,6 +4,9 @@ import com.lofi.studyroombackend.config.SecurityConfig;
 import com.lofi.studyroombackend.dto.response.CharacterHubResponse;
 import com.lofi.studyroombackend.dto.response.CharacterLoadoutResponse;
 import com.lofi.studyroombackend.entity.UserEntity;
+import com.lofi.studyroombackend.entity.enums.CharacterBaseStyle;
+import com.lofi.studyroombackend.entity.enums.CharacterGender;
+import com.lofi.studyroombackend.entity.enums.CharacterMode;
 import com.lofi.studyroombackend.exception.GlobalExceptionHandler;
 import com.lofi.studyroombackend.security.JwtTokenProvider;
 import com.lofi.studyroombackend.service.CharacterService;
@@ -63,7 +66,8 @@ class CharacterControllerSecurityTest {
         String accessToken = tokens.generateAccessToken(user);
 
         CharacterLoadoutResponse loadout = new CharacterLoadoutResponse(
-                "p0", "h1", "o0", "a0", "u0", "f0", "/room-assets/midnight.png", "char:v1:p0:h1:o0:a0:u0");
+                CharacterMode.CUSTOM, "skin_student", CharacterGender.FEMALE, CharacterBaseStyle.POLYFORK,
+                "p0", "h0", "o0", "a0", "u0", "f0", "/room-assets/midnight.png", "char:v2:c:f:p0:h0:o0:a0:u0");
         when(characterService.getCharacterHub(eq(user.getId()), any()))
                 .thenReturn(new CharacterHubResponse(450, 400, 5, loadout, List.of(), List.of(), List.of()));
 
@@ -72,6 +76,9 @@ class CharacterControllerSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.focusCoins").value(450))
                 .andExpect(jsonPath("$.mysteryBoxPrice").value(400))
-                .andExpect(jsonPath("$.loadout.avatarKey").value("char:v1:p0:h1:o0:a0:u0"));
+                .andExpect(jsonPath("$.loadout.mode").value("CUSTOM"))
+                .andExpect(jsonPath("$.loadout.baseGender").value("FEMALE"))
+                .andExpect(jsonPath("$.loadout.baseStyle").value("POLYFORK"))
+                .andExpect(jsonPath("$.loadout.avatarKey").value("char:v2:c:f:p0:h0:o0:a0:u0"));
     }
 }

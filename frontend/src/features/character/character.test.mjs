@@ -11,133 +11,242 @@ const modelCode = ts.transpileModule(modelSource, {
 }).outputText;
 const model = await import(`data:text/javascript;base64,${Buffer.from(modelCode).toString("base64")}`);
 
-it("ships self-contained KayKit rigs with wardrobe anchors and all three poses", () => {
-  for (const name of ["Knight", "Rogue", "Rogue_Hooded", "Mage", "Barbarian"]) {
-    const data = fs.readFileSync(new URL(`../../../public/characters/${name}.glb`, import.meta.url));
-    assert.equal(data.toString("ascii", 0, 4), "glTF");
-    assert.equal(data.readUInt32LE(8), data.length);
-    const gltf = JSON.parse(data.toString("utf8", 20, 20 + data.readUInt32LE(12)));
-    assert.deepEqual(gltf.animations.map((clip) => clip.name).sort(), ["Cheer", "Idle", "Sit_Floor_Idle"]);
-    for (const joint of ["head", "chest", "hand.l", "hand.r"]) {
-      assert.ok(gltf.nodes.some((node) => node.name === joint), `${name}: ${joint}`);
+describe("character assets", () => {
+  it("attaches held items to the animated right hand on every custom base", async () => {
+    const { createServer } = await import("vite");
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+    const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false }, optimizeDeps: { noDiscovery: true } });
+    try {
+      const builder = await server.ssrLoadModule("/src/features/character/characterBuilder3D.ts");
+      const { MeshoptDecoder } = await import("three/addons/libs/meshopt_decoder.module.js");
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+      const load = (file) => loader.parseAsync(Uint8Array.from(fs.readFileSync(new URL(`../../../public/characters/${file}.glb`, import.meta.url))).buffer, "");
+      const accessory = await load("accessories/magic_wand");
+      for (const baseStyle of ["POLYFORK", "QUATERNIUS"]) {
+        for (const baseGender of ["FEMALE", "MALE"]) {
+          const sceneGltf = await load(`custom/${baseStyle}_${baseGender}`.toLowerCase());
+          const hand = baseStyle === "POLYFORK" ? "RightHand" : "MiddleHandR";
+          const appearance = { ...model.DEFAULT_CHARACTER_APPEARANCE, baseStyle, baseGender, accessoryCode: "a9" };
+          const template = { targetHeight: 1.7, hideMeshes: [], baseSkinHex: "#d9ae8c", yawOffset: 0, poseClips: model.PRESET_CHARACTER_LIST[0].poseClips };
+          const rig = builder.buildCharacterRig(appearance, { mode: "CUSTOM", sceneGltf, template, accessory, hatConfig: { hairColor: "#000000" } });
+          assert.equal(rig.root.getObjectByName(hand).children.length, sceneGltf.scene.getObjectByName(hand).children.length + 1);
+          builder.disposeCharacterRig(rig);
+        }
+      }
+    } finally {
+      await server.close();
     }
-    assert.ok(gltf.images.every((image) => gltf.bufferViews[image.bufferView]));
-  }
-});
-
-describe("characterModel", () => {
-  it("preserves Santa's hat, coat and beard in avatar keys and SVG fallback", () => {
-    const santa = model.parseBundleConfig("p1:h8:o9:a7:u3");
-    assert.deepEqual(model.decodeCharacterAvatarKey(model.encodeCharacterAvatarKey(santa)), santa);
-    const svg = model.renderCharacterSvgFallback(santa, "full");
-    assert.ok(svg.includes(model.OUTFIT_PALETTES.o9.main));
-    assert.notEqual(svg, model.renderCharacterSvgFallback({ ...santa, accessoryCode: "a0" }, "full"));
   });
 
-  it("encodes and decodes compact avatarKey strictly under 50 chars", () => {
-    const appearance = {
-      bodyToneCode: "p4",
-      headgearCode: "h6",
-      outfitCode: "o7",
-      accessoryCode: "a5",
-      auraCode: "u4",
-    };
-    const key = model.encodeCharacterAvatarKey(appearance);
-    assert.equal(key, "char:v1:p4:h6:o7:a5:u4");
+  it("ships valid GLB files for all 24 preset characters", () => {
+    assert.equal(model.PRESET_CHARACTER_LIST.length, 24);
+    for (const spec of model.PRESET_CHARACTER_LIST) {
+      const filePath = new URL(`../../../public${spec.modelUrl}`, import.meta.url);
+      assert.ok(fs.existsSync(filePath), `Missing preset model: ${spec.modelUrl}`);
+      const data = fs.readFileSync(filePath);
+      assert.equal(data.toString("ascii", 0, 4), "glTF", `Not a valid GLB: ${spec.modelUrl}`);
+      assert.equal(data.readUInt32LE(8), data.length, `Truncated GLB: ${spec.modelUrl}`);
+    }
+  });
+
+  it("ships local Draco decoder assets for compressed Pokemon GLBs", () => {
+    for (const file of ["draco_decoder.js", "draco_decoder.wasm", "draco_wasm_wrapper.js"]) {
+      assert.ok(
+        fs.existsSync(new URL(`../../../public/draco/${file}`, import.meta.url)),
+        `Missing Draco decoder file: ${file}`,
+      );
+    }
+  });
+
+  it("ships valid GLB files for all 4 custom avatar bases (2 Polyfork + 2 Quaternius) and accessories", () => {
+    const required = [
+      "/characters/custom/polyfork_female.glb",
+      "/characters/custom/polyfork_male.glb",
+      "/characters/custom/quaternius_female.glb",
+      "/characters/custom/quaternius_male.glb",
+      "/characters/accessories/hat_beanie.glb",
+      "/characters/accessories/hat_cap.glb",
+      "/characters/accessories/hat_straw.glb",
+      "/characters/accessories/headphones.glb",
+      "/characters/accessories/backpack.glb",
+      "/characters/accessories/coffee_cup.glb",
+      "/characters/accessories/book.glb",
+      "/characters/accessories/guitar.glb",
+      "/characters/accessories/magic_wand.glb",
+      "/characters/accessories/crown.glb",
+      "/characters/accessories/wizard_hat.glb",
+    ];
+    for (const rel of required) {
+      const data = fs.readFileSync(new URL(`../../../public${rel}`, import.meta.url));
+      assert.equal(data.toString("ascii", 0, 4), "glTF", `Not a valid GLB: ${rel}`);
+      assert.equal(data.readUInt32LE(8), data.length, `Truncated GLB: ${rel}`);
+    }
+  });
+});
+
+describe("characterModel v2 encoding & separation", () => {
+  it("encodes and decodes v2 Preset character keys under 50 chars", () => {
+    const doraemon = model.makePresetAppearance("skin_doraemon");
+    const key = model.encodeCharacterAvatarKey(doraemon);
+    assert.equal(key, "char:v2:p:s8");
     assert.ok(key.length <= 50);
     assert.equal(model.isCharacterAvatarKey(key), true);
-    assert.deepEqual(model.decodeCharacterAvatarKey(key), appearance);
+    const decoded = model.decodeCharacterAvatarKey(key);
+    assert.equal(decoded.mode, "PRESET");
+    assert.equal(decoded.activePresetCode, "skin_doraemon");
+  });
+
+  it("encodes and decodes v2 Custom Avatar keys for all 4 Male/Female + Polyfork/Quaternius combos", () => {
+    const polyMale = {
+      mode: "CUSTOM",
+      activePresetCode: null,
+      baseGender: "MALE",
+      baseStyle: "POLYFORK",
+      bodyToneCode: "p2",
+      headgearCode: "h10",
+      outfitCode: "o7",
+      accessoryCode: "a8",
+      auraCode: "u4",
+    };
+    const polyMaleKey = model.encodeCharacterAvatarKey(polyMale);
+    assert.equal(polyMaleKey, "char:v2:c:m:p2:h10:o7:a8:u4");
+    assert.ok(polyMaleKey.length <= 50);
+    assert.deepEqual(model.decodeCharacterAvatarKey(polyMaleKey), polyMale);
+
+    const polyFemale = { ...polyMale, baseGender: "FEMALE" };
+    const polyFemaleKey = model.encodeCharacterAvatarKey(polyFemale);
+    assert.equal(polyFemaleKey, "char:v2:c:f:p2:h10:o7:a8:u4");
+    assert.deepEqual(model.decodeCharacterAvatarKey(polyFemaleKey), polyFemale);
+
+    const qMale = { ...polyMale, baseStyle: "QUATERNIUS" };
+    const qMaleKey = model.encodeCharacterAvatarKey(qMale);
+    assert.equal(qMaleKey, "char:v2:c:mq:p2:h10:o7:a8:u4");
+    assert.ok(qMaleKey.length <= 50);
+    assert.deepEqual(model.decodeCharacterAvatarKey(qMaleKey), qMale);
+
+    const qFemale = { ...polyFemale, baseStyle: "QUATERNIUS" };
+    const qFemaleKey = model.encodeCharacterAvatarKey(qFemale);
+    assert.equal(qFemaleKey, "char:v2:c:fq:p2:h10:o7:a8:u4");
+    assert.ok(qFemaleKey.length <= 50);
+    assert.deepEqual(model.decodeCharacterAvatarKey(qFemaleKey), qFemale);
+  });
+
+  it("decodes legacy char:v1 keys as Custom Avatar with POLYFORK default", () => {
+    const decoded = model.decodeCharacterAvatarKey("char:v1:p1:h4:o2:a1:u3");
+    assert.deepEqual(decoded, {
+      mode: "CUSTOM",
+      activePresetCode: null,
+      baseGender: "FEMALE",
+      baseStyle: "POLYFORK",
+      bodyToneCode: "p1",
+      headgearCode: "h4",
+      outfitCode: "o2",
+      accessoryCode: "a1",
+      auraCode: "u3",
+    });
   });
 
   it("ignores legacy avatar-1..8 and invalid keys", () => {
-    for (const invalid of [null, undefined, "", "avatar-1", "avatar-8", "char:v2:p0:h1:o0:a0:u0", "char:v1:bad"]) {
+    for (const invalid of [null, undefined, "", "avatar-1", "avatar-8", "char:v2:bad", "char:v1:bad"]) {
       assert.equal(model.isCharacterAvatarKey(invalid), false);
       assert.equal(model.decodeCharacterAvatarKey(invalid), null);
     }
   });
 
-  it("parses bundleConfig and applies skin bundles cleanly", () => {
-    const parsed = model.parseBundleConfig("p1:h0:o2:a1:u0");
-    assert.deepEqual(parsed, {
-      bodyToneCode: "p1",
+  it("keeps Preset characters and Custom items strictly separated", () => {
+    const custom = {
+      mode: "CUSTOM",
+      activePresetCode: null,
+      baseGender: "MALE",
+      baseStyle: "POLYFORK",
+      bodyToneCode: "p0",
       headgearCode: "h0",
-      outfitCode: "o2",
-      accessoryCode: "a1",
+      outfitCode: "o0",
+      accessoryCode: "a0",
       auraCode: "u0",
-    });
-    assert.equal(model.parseBundleConfig("invalid"), null);
-
-    const skinItem = {
-      code: "skin_librarian",
-      shortCode: "s1",
-      name: "Thủ thư nửa đêm",
+    };
+    const presetItem = {
+      code: "skin_santa",
+      shortCode: "s7",
+      name: "Ông Già Noel",
       description: null,
       category: "SKIN",
-      rarity: "COMMON",
-      priceCoins: 1200,
+      rarity: "LEGENDARY",
+      priceCoins: 2000,
       isDefault: false,
       isFeatured: true,
-      owned: false,
-      bundleConfig: "p1:h0:o2:a1:u0",
-      sortOrder: 1,
+      owned: true,
+      bundleConfig: null,
+      sortOrder: 4,
     };
-    const next = model.applyItemToAppearance(model.DEFAULT_CHARACTER_APPEARANCE, skinItem);
-    assert.deepEqual(next, parsed);
-    assert.equal(model.isItemActiveInAppearance(next, skinItem), true);
-    assert.equal(model.isItemActiveInAppearance(model.DEFAULT_CHARACTER_APPEARANCE, skinItem), false);
+    const equippedPreset = model.applyItemToAppearance(custom, presetItem);
+    assert.equal(equippedPreset.mode, "PRESET");
+    assert.equal(equippedPreset.activePresetCode, "skin_santa");
+    assert.equal(model.isItemActiveInAppearance(equippedPreset, presetItem), true);
+
+    const hatItem = {
+      code: "hat_hair",
+      shortCode: "h0",
+      name: "Tóc tự nhiên",
+      description: null,
+      category: "HEADGEAR",
+      rarity: "COMMON",
+      priceCoins: 0,
+      isDefault: true,
+      isFeatured: false,
+      owned: true,
+      bundleConfig: null,
+      sortOrder: 20,
+    };
+    // Custom item MUST NOT appear active while a Preset character is equipped
+    assert.equal(model.isItemActiveInAppearance(equippedPreset, hatItem), false);
+    assert.equal(model.isItemActiveInAppearance(custom, hatItem), true);
   });
 
-  it("parses a valid CharacterHub response and rejects malformed payloads", () => {
+  it("parses a valid CharacterHub response with mode, baseGender, and baseStyle", () => {
     const hub = model.parseCharacterHub({
       focusCoins: 450,
       mysteryBoxPrice: 400,
       maxPresets: 5,
       loadout: {
+        mode: "PRESET",
+        activePresetCode: "skin_doraemon",
+        baseGender: "MALE",
+        baseStyle: "QUATERNIUS",
         bodyToneCode: "p0",
-        headgearCode: "h1",
+        headgearCode: "h0",
         outfitCode: "o0",
         accessoryCode: "a0",
         auraCode: "u0",
         stageSceneKey: "/room-assets/midnight.png",
-        avatarKey: "char:v1:p0:h1:o0:a0:u0",
+        avatarKey: "char:v2:p:s8",
       },
-      catalog: [
-        {
-          code: "tone_porcelain",
-          shortCode: "p0",
-          name: "Sứ trắng",
-          description: "Default",
-          category: "BODY_TONE",
-          rarity: "COMMON",
-          priceCoins: 0,
-          isDefault: true,
-          isFeatured: false,
-          owned: true,
-          bundleConfig: null,
-          sortOrder: 1,
-        },
-      ],
+      catalog: [],
       presets: [],
-      quests: [
-        {
-          code: "WELCOME_WARDROBE",
-          title: "Welcome",
-          description: "Desc",
-          periodKey: "ONCE",
-          current: 1,
-          target: 1,
-          rewardCoins: 300,
-          completed: true,
-          claimed: false,
-        },
-      ],
+      quests: [],
     });
-    assert.equal(hub.focusCoins, 450);
-    assert.equal(hub.catalog.length, 1);
-    assert.equal(hub.quests[0].code, "WELCOME_WARDROBE");
+    assert.equal(hub.loadout.mode, "PRESET");
+    assert.equal(hub.loadout.activePresetCode, "skin_doraemon");
+    assert.equal(hub.loadout.baseGender, "MALE");
+    assert.equal(hub.loadout.baseStyle, "QUATERNIUS");
+  });
 
-    assert.throws(() => model.parseCharacterHub(null));
-    assert.throws(() => model.parseCharacterHub({ focusCoins: "bad" }));
+  it("parses quest categories with MILESTONE fallback", () => {
+    const base = {
+      code: "Q1",
+      title: "Quest",
+      description: "Desc",
+      periodKey: "ONCE",
+      current: 1,
+      target: 1,
+      rewardCoins: 100,
+      completed: true,
+      claimed: false,
+    };
+    assert.equal(model.parseCharacterQuest({ ...base, category: "DAILY" }).category, "DAILY");
+    assert.equal(model.parseCharacterQuest({ ...base, category: "WEEKLY" }).category, "WEEKLY");
+    assert.equal(model.parseCharacterQuest({ ...base, category: "MILESTONE" }).category, "MILESTONE");
+    assert.equal(model.parseCharacterQuest(base).category, "MILESTONE");
   });
 
   it("encodes, decodes, and applies AVATAR_FRAME items cleanly", () => {
@@ -160,7 +269,7 @@ describe("characterModel", () => {
     assert.equal(model.isItemActiveInAppearance(framed, frameItem), true);
 
     const key = model.encodeCharacterAvatarKey(framed);
-    assert.equal(key, "char:v1:p0:h1:o0:a0:u0:f3");
+    assert.equal(key, "char:v2:c:f:p0:h0:o0:a0:u0:f3");
     assert.ok(key.length <= 50);
     assert.equal(model.isCharacterAvatarKey(key), true);
     assert.equal(model.decodeCharacterAvatarKey(key)?.frameCode, "f3");

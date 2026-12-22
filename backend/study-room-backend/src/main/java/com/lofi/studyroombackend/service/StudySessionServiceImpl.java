@@ -107,7 +107,7 @@ public class StudySessionServiceImpl implements StudySessionService {
         session.setStartedAt(now);
 
         session = studySessionRepository.save(session);
-        return new StudySessionResponse(session, newlyUnlockedBadges);
+        return new StudySessionResponse(session, newlyUnlockedBadges, 0);
     }
 
     @Override
@@ -125,7 +125,7 @@ public class StudySessionServiceImpl implements StudySessionService {
         }
 
         ClosedSession closed = closeSession(running.get(), Instant.now());
-        return new StudySessionResponse(closed.session(), closed.newlyUnlockedBadges());
+        return new StudySessionResponse(closed.session(), closed.newlyUnlockedBadges(), closed.coinsEarned());
     }
 
     // Chốt một phiên đang chạy. Dùng chung cho finish() và cho start() khi còn phiên cũ.
@@ -144,7 +144,7 @@ public class StudySessionServiceImpl implements StudySessionService {
         if (minutes < MIN_SESSION_MINUTES) {
             session.setStatus(StudySessionStatus.CANCELLED);
             session.setXpEarned(0);
-            return new ClosedSession(studySessionRepository.saveAndFlush(session), List.of());
+            return new ClosedSession(studySessionRepository.saveAndFlush(session), List.of(), 0);
         }
 
         session.setStatus(StudySessionStatus.COMPLETED);
@@ -161,10 +161,13 @@ public class StudySessionServiceImpl implements StudySessionService {
                 session.getId(), session.getUser().getId(), session.getDurationMinutes(), session.getXpEarned());
         eventPublisher.publishEvent(completedEvent);
 
-        return new ClosedSession(session, completedEvent.getNewlyUnlockedBadges());
+        return new ClosedSession(
+                session, completedEvent.getNewlyUnlockedBadges(), completedEvent.getCoinsEarned());
     }
 
-    private record ClosedSession(StudySessionEntity session, List<BadgeEntity> newlyUnlockedBadges) {
+    private record ClosedSession(StudySessionEntity session,
+                                 List<BadgeEntity> newlyUnlockedBadges,
+                                 int coinsEarned) {
     }
 
     private Optional<StudySessionEntity> findRunningSession(UUID userId) {

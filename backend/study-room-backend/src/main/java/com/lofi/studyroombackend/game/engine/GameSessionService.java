@@ -16,6 +16,7 @@ import com.lofi.studyroombackend.game.engine.GameRoomRegistry.SessionBinding;
 import com.lofi.studyroombackend.game.engine.dto.CreateGameRoomRequest;
 import com.lofi.studyroombackend.game.engine.dto.GameChatEvent;
 import com.lofi.studyroombackend.game.engine.dto.GameChatMessage;
+import com.lofi.studyroombackend.game.engine.dto.GameEmoteEvent;
 import com.lofi.studyroombackend.game.engine.dto.GameErrorEvent;
 import com.lofi.studyroombackend.game.engine.dto.GameRoomSummaryResponse;
 import com.lofi.studyroombackend.game.engine.dto.GameStateEvent;
@@ -45,6 +46,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
@@ -56,6 +58,7 @@ public class GameSessionService {
     public static final Duration PRUNE_INTERVAL = Duration.ofSeconds(60);
     public static final int MAX_CHAT_CODEPOINTS = 200;
     public static final int MAX_RAW_PAYLOAD_BYTES = 8192;
+    public static final Set<String> ALLOWED_EMOTES = Set.of("WAVE", "GG", "THINK", "SHOCK", "FIRE", "LAUGH");
 
     private static final String USER_GAME_QUEUE = "/queue/game";
     private static final Pattern INVITE_CODE_PATTERN = Pattern.compile("^[A-Za-z0-9]{6}$");
@@ -548,6 +551,8 @@ public class GameSessionService {
             case "P2", "O" -> PlayerSlot.P2;
             case "P3" -> PlayerSlot.P3;
             case "P4" -> PlayerSlot.P4;
+            case "P5" -> PlayerSlot.P5;
+            case "P6" -> PlayerSlot.P6;
             case "SPECTATOR" -> null;
             default -> {
                 sendError(userId, sessionId, roomId, null, "INVALID_SEAT", "Vị trí ghế không hợp lệ.");
@@ -778,6 +783,8 @@ public class GameSessionService {
             case "P2", "O" -> PlayerSlot.P2;
             case "P3" -> PlayerSlot.P3;
             case "P4" -> PlayerSlot.P4;
+            case "P5" -> PlayerSlot.P5;
+            case "P6" -> PlayerSlot.P6;
             default -> null;
         };
     }
@@ -924,7 +931,7 @@ public class GameSessionService {
             boolean allRematch = occupied.size() >= engine.catalogEntry().minPlayers() && room.hasConnectedHuman();
             for (PlayerSlot s : occupied) {
                 SeatState st = room.seatFor(s);
-                if (st == null || !st.connected() || !st.rematchRequested()) {
+                if (st == null || !st.connected() || (!st.bot() && !st.rematchRequested())) {
                     allRematch = false;
                     break;
                 }
@@ -1060,6 +1067,51 @@ public class GameSessionService {
         }
     }
 
+    public void sendEmote(String sessionId, UUID userId, UUID roomId, String rawEmoteCode) {
+        GameRoom room = requireJoinedRoom(sessionId, userId, roomId);
+        if (room == null) return;
+
+        String emoteCode = rawEmoteCode == null ? "" : rawEmoteCode.trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_EMOTES.contains(emoteCode)) {
+            sendError(userId, sessionId, roomId, null, "INVALID_EMOTE", "Biểu cảm không hợp lệ.");
+            return;
+        }
+
+        GameEmoteEvent event;
+        room.lock().lock();
+        try {
+            if (room.isClosed()) {
+                return;
+            }
+            Participant participant = room.participants().get(userId);
+            if (participant == null) {
+                sendError(userId, sessionId, roomId, null, "NOT_JOINED", "Bạn chưa vào bàn chơi.");
+                return;
+            }
+            Instant now = registry.clock().instant();
+            Instant last = room.emoteLastSent().get(userId);
+            if (last != null && last.plus(GameRoomRegistry.EMOTE_COOLDOWN).isAfter(now)) {
+                sendError(userId, sessionId, roomId, null, "EMOTE_RATE_LIMITED", "Bạn thả biểu cảm quá nhanh.");
+                return;
+            }
+            room.emoteLastSent().put(userId, now);
+            PlayerSlot slot = room.slotOf(userId);
+            event = GameEmoteEvent.of(
+                    roomId,
+                    userId,
+                    slot == null ? null : slot.name(),
+                    participant.displayName(),
+                    emoteCode,
+                    now
+            );
+        } finally {
+            room.lock().unlock();
+        }
+
+        messaging.convertAndSend(chatTopic(roomId), event);
+        sendToUserSession(userId, sessionId, event);
+    }
+
     public void emitControllerError(UUID userId, String sessionId, UUID roomId, String code, String message) {
         if (userId != null && sessionId != null) {
             sendError(userId, sessionId, roomId, null, code, message);
@@ -1086,7 +1138,7 @@ public class GameSessionService {
             SeatState seat = room.seatFor(slot);
             if (seat != null) {
                 seat.setReady(true);
-                seat.setRematchRequested(false);
+                seat.setRematchRequested(seat.bot());
             }
         }
         syncTimersAfterTransitionLocked(room, engine, true, engine.initialTick(initial));
@@ -1486,7 +1538,13 @@ public class GameSessionService {
     private static void resetReadyFlags(GameRoom room) {
         for (PlayerSlot slot : room.allowedSlots()) {
             SeatState seat = room.seatFor(slot);
-            if (seat != null && !seat.bot()) {
+            if (seat == null) {
+                continue;
+            }
+            if (seat.bot()) {
+                seat.setReady(true);
+                seat.setRematchRequested(true);
+            } else {
                 seat.setReady(false);
                 seat.setRematchRequested(false);
             }

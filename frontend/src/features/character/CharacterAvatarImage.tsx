@@ -29,29 +29,13 @@ export function CharacterAvatarImage({
   alt = "",
 }: CharacterAvatarImageProps) {
   const px = size ?? (variant === "full" ? 240 : variant === "bust" ? 160 : 112);
-  const stableKey = useMemo(
-    () => `${encodeCharacterAvatarKey(appearance)}|${variant}|${pose}|${px}`,
-    [
-      appearance.bodyToneCode,
-      appearance.headgearCode,
-      appearance.outfitCode,
-      appearance.accessoryCode,
-      appearance.auraCode,
-      variant,
-      pose,
-      px,
-    ],
-  );
+  const avatarKey = encodeCharacterAvatarKey(appearance);
+  const stableKey = `${avatarKey}|${variant}|${pose}|${px}`;
+
   const fallback = useMemo(
     () => getCharacterFallbackDataUrl(appearance, variant),
-    [
-      appearance.bodyToneCode,
-      appearance.headgearCode,
-      appearance.outfitCode,
-      appearance.accessoryCode,
-      appearance.auraCode,
-      variant,
-    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [avatarKey, variant],
   );
   const [resolved, setResolved] = useState<{ key: string; url: string } | null>(() => {
     const cached = getCachedCharacterSnapshot(appearance, variant, pose, px);
@@ -73,7 +57,8 @@ export function CharacterAvatarImage({
     return () => {
       active = false;
     };
-  }, [appearance, stableKey, variant, pose, px]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stableKey]);
 
   const src = resolved?.key === stableKey ? resolved.url : fallback;
   return (

@@ -25,11 +25,12 @@ public class GamificationEventListener {
     // Chạy trong cùng transaction với nơi phát event (finish/start) để XP, streak và badge luôn đồng bộ.
     @EventListener
     public void onStudySessionCompleted(StudySessionCompletedEvent event) {
-        gamificationService.recordCompletedSession(
+        int coinsEarned = gamificationService.recordCompletedSession(
                 event.getUserId(),
                 event.getDurationMinutes(),
                 event.getXpEarned()
         );
+        event.setCoinsEarned(coinsEarned);
         List<BadgeEntity> newlyUnlocked = achievementService.evaluateAndUnlockBadges(event.getUserId());
         event.addNewlyUnlockedBadges(newlyUnlocked);
     }

@@ -17,7 +17,10 @@ import com.lofi.studyroombackend.entity.UserCharacterLoadoutEntity;
 import com.lofi.studyroombackend.entity.UserCharacterPresetEntity;
 import com.lofi.studyroombackend.entity.UserEntity;
 import com.lofi.studyroombackend.entity.UserQuestClaimEntity;
+import com.lofi.studyroombackend.entity.enums.CharacterBaseStyle;
+import com.lofi.studyroombackend.entity.enums.CharacterGender;
 import com.lofi.studyroombackend.entity.enums.CharacterItemCategory;
+import com.lofi.studyroombackend.entity.enums.CharacterMode;
 import com.lofi.studyroombackend.entity.enums.ItemRarity;
 import com.lofi.studyroombackend.entity.enums.ItemUnlockSource;
 import com.lofi.studyroombackend.entity.enums.StudySessionStatus;
@@ -39,7 +42,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.DateTimeException;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalAdjusters;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -70,8 +78,12 @@ public class CharacterServiceImpl implements CharacterService {
             "/room-assets/sunset.jpg"
     );
 
+    private static final String DEFAULT_PRESET_CODE = "skin_student";
+    private static final String DEFAULT_PRESET_SHORT = "s0";
+    private static final CharacterGender DEFAULT_GENDER = CharacterGender.FEMALE;
+    private static final CharacterBaseStyle DEFAULT_BASE_STYLE = CharacterBaseStyle.POLYFORK;
     private static final String DEFAULT_TONE = "p0";
-    private static final String DEFAULT_HAT = "h1";
+    private static final String DEFAULT_HAT = "h0";
     private static final String DEFAULT_OUTFIT = "o0";
     private static final String DEFAULT_ACC = "a0";
     private static final String DEFAULT_AURA = "u0";
@@ -129,18 +141,60 @@ public class CharacterServiceImpl implements CharacterService {
         this.random = random;
     }
 
-    public static String encodeAvatarKey(String bodyTone, String headgear, String outfit, String accessory, String aura) {
-        return encodeAvatarKey(bodyTone, headgear, outfit, accessory, aura, DEFAULT_FRAME);
+    public static String encodePresetAvatarKey(String presetShortCode) {
+        return encodePresetAvatarKey(presetShortCode, DEFAULT_FRAME);
     }
 
-    public static String encodeAvatarKey(String bodyTone, String headgear, String outfit, String accessory, String aura, String frame) {
+    public static String encodePresetAvatarKey(String presetShortCode, String frame) {
         String safeFrame = normalizeFrame(frame);
-        String encoded = "char:v1:" + bodyTone + ":" + headgear + ":" + outfit + ":" + accessory + ":" + aura
+        String encoded = "char:v2:p:" + presetShortCode
                 + (DEFAULT_FRAME.equals(safeFrame) ? "" : ":" + safeFrame);
         if (encoded.length() > 50) {
-            throw new IllegalStateException("Encoded avatarKey exceeds 50 chars: " + encoded.length());
+            throw new IllegalStateException("Encoded preset avatarKey exceeds 50 chars: " + encoded.length());
         }
         return encoded;
+    }
+
+    public static String encodeCustomAvatarKey(CharacterGender gender,
+                                                 String bodyTone,
+                                                 String headgear,
+                                                 String outfit,
+                                                 String accessory,
+                                                 String aura) {
+        return encodeCustomAvatarKey(gender, DEFAULT_BASE_STYLE, bodyTone, headgear, outfit, accessory, aura, DEFAULT_FRAME);
+    }
+
+    public static String encodeCustomAvatarKey(CharacterGender gender,
+                                                 CharacterBaseStyle baseStyle,
+                                                 String bodyTone,
+                                                 String headgear,
+                                                 String outfit,
+                                                 String accessory,
+                                                 String aura) {
+        return encodeCustomAvatarKey(gender, baseStyle, bodyTone, headgear, outfit, accessory, aura, DEFAULT_FRAME);
+    }
+
+    public static String encodeCustomAvatarKey(CharacterGender gender,
+                                                 CharacterBaseStyle baseStyle,
+                                                 String bodyTone,
+                                                 String headgear,
+                                                 String outfit,
+                                                 String accessory,
+                                                 String aura,
+                                                 String frame) {
+        String g = (gender == CharacterGender.MALE) ? "m" : "f";
+        String suffix = (baseStyle == CharacterBaseStyle.QUATERNIUS) ? "q" : "";
+        String safeFrame = normalizeFrame(frame);
+        String encoded = "char:v2:c:" + g + suffix + ":" + bodyTone + ":" + headgear + ":" + outfit + ":" + accessory + ":" + aura
+                + (DEFAULT_FRAME.equals(safeFrame) ? "" : ":" + safeFrame);
+        if (encoded.length() > 50) {
+            throw new IllegalStateException("Encoded custom avatarKey exceeds 50 chars: " + encoded.length());
+        }
+        return encoded;
+    }
+
+    public static String encodeAvatarKey(String bodyTone, String headgear, String outfit, String accessory, String aura) {
+        return encodeCustomAvatarKey(DEFAULT_GENDER, DEFAULT_BASE_STYLE, bodyTone, headgear, outfit, accessory, aura, DEFAULT_FRAME);
     }
 
     private static String normalizeFrame(String frameCode) {
@@ -167,7 +221,7 @@ public class CharacterServiceImpl implements CharacterService {
 
         UserCharacterLoadoutEntity loadout = userCharacterLoadoutRepository.findByUserId(userId)
                 .orElseGet(this::defaultLoadout);
-        CharacterLoadoutResponse loadoutResponse = toLoadoutResponse(loadout);
+        CharacterLoadoutResponse loadoutResponse = toLoadoutResponse(loadout, catalog);
 
         List<CharacterPresetResponse> presets = userCharacterPresetRepository
                 .findByUserIdOrderByCreatedAtAsc(userId).stream()
@@ -194,14 +248,13 @@ public class CharacterServiceImpl implements CharacterService {
         List<CharacterItemEntity> catalog = characterItemRepository.findAllByOrderBySortOrderAsc();
         Set<String> ownedCodes = loadOwnedCodes(userId, catalog);
 
-        String frameCode = normalizeFrame(request.getFrameCode());
-        validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.BODY_TONE, request.getBodyToneCode());
-        validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.HEADGEAR, request.getHeadgearCode());
-        validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.OUTFIT, request.getOutfitCode());
-        validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.ACCESSORY, request.getAccessoryCode());
-        validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.AURA, request.getAuraCode());
-        validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.AVATAR_FRAME, frameCode);
-
+        CharacterMode mode = request.getMode() != null ? request.getMode() : CharacterMode.CUSTOM;
+        String frameCode = request.getFrameCode() != null && !request.getFrameCode().isBlank()
+                ? normalizeFrame(request.getFrameCode())
+                : null;
+        if (frameCode != null) {
+            validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.AVATAR_FRAME, frameCode);
+        }
         String sceneKey = resolveScene(request.getStageSceneKey());
 
         UserCharacterLoadoutEntity loadout = userCharacterLoadoutRepository.findByUserId(userId)
@@ -211,30 +264,70 @@ public class CharacterServiceImpl implements CharacterService {
                     return created;
                 });
 
-        loadout.setBodyToneCode(request.getBodyToneCode());
-        loadout.setHeadgearCode(request.getHeadgearCode());
-        loadout.setOutfitCode(request.getOutfitCode());
-        loadout.setAccessoryCode(request.getAccessoryCode());
-        loadout.setAuraCode(request.getAuraCode());
-        loadout.setFrameCode(frameCode);
+        if (mode == CharacterMode.PRESET) {
+            String presetCode = request.getActivePresetCode();
+            if (presetCode == null || presetCode.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vui lòng chọn nhân vật có sẵn");
+            }
+            CharacterItemEntity preset = catalog.stream()
+                    .filter(item -> item.getCategory() == CharacterItemCategory.SKIN && item.getCode().equals(presetCode))
+                    .findFirst()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Nhân vật '" + presetCode + "' không tồn tại"));
+            if (!ownedCodes.contains(preset.getCode())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Bạn chưa mở khóa nhân vật '" + preset.getName() + "'");
+            }
+            // Strict separation: never overwrite custom slots when equipping a preset character.
+            loadout.setMode(CharacterMode.PRESET);
+            loadout.setActivePresetCode(preset.getCode());
+        } else {
+            String tone = requireSlotCode(request.getBodyToneCode(), "tông màu");
+            String hat = requireSlotCode(request.getHeadgearCode(), "mũ/tóc");
+            String outfit = requireSlotCode(request.getOutfitCode(), "trang phục");
+            String acc = requireSlotCode(request.getAccessoryCode(), "phụ kiện");
+            String aura = requireSlotCode(request.getAuraCode(), "hào quang");
+
+            validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.BODY_TONE, tone);
+            validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.HEADGEAR, hat);
+            validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.OUTFIT, outfit);
+            validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.ACCESSORY, acc);
+            validateSlotOwnership(catalog, ownedCodes, CharacterItemCategory.AURA, aura);
+
+            CharacterGender gender = request.getBaseGender() != null
+                    ? request.getBaseGender()
+                    : (loadout.getBaseGender() != null ? loadout.getBaseGender() : DEFAULT_GENDER);
+            CharacterBaseStyle baseStyle = request.getBaseStyle() != null
+                    ? request.getBaseStyle()
+                    : (loadout.getBaseStyle() != null ? loadout.getBaseStyle() : DEFAULT_BASE_STYLE);
+
+            loadout.setMode(CharacterMode.CUSTOM);
+            loadout.setBaseGender(gender);
+            loadout.setBaseStyle(baseStyle);
+            loadout.setBodyToneCode(tone);
+            loadout.setHeadgearCode(hat);
+            loadout.setOutfitCode(outfit);
+            loadout.setAccessoryCode(acc);
+            loadout.setAuraCode(aura);
+        }
+
+        if (frameCode != null) {
+            loadout.setFrameCode(frameCode);
+        } else if (loadout.getFrameCode() == null || loadout.getFrameCode().isBlank()) {
+            loadout.setFrameCode(DEFAULT_FRAME);
+        }
+
         if (request.getStageSceneKey() != null && !request.getStageSceneKey().isBlank()) {
             loadout.setStageSceneKey(sceneKey);
         }
         loadout = userCharacterLoadoutRepository.save(loadout);
 
-        String avatarKey = encodeAvatarKey(
-                loadout.getBodyToneCode(),
-                loadout.getHeadgearCode(),
-                loadout.getOutfitCode(),
-                loadout.getAccessoryCode(),
-                loadout.getAuraCode(),
-                loadout.getFrameCode()
-        );
-        user.setAvatarKey(avatarKey);
+        CharacterLoadoutResponse response = toLoadoutResponse(loadout, catalog);
+        user.setAvatarKey(response.avatarKey());
         userRepository.save(user);
-        refreshPresenceSafely(userId, avatarKey);
+        refreshPresenceSafely(userId, response.avatarKey());
 
-        return toLoadoutResponse(loadout);
+        return response;
     }
 
     @Override
@@ -272,8 +365,11 @@ public class CharacterServiceImpl implements CharacterService {
         List<CharacterItemEntity> catalog = characterItemRepository.findAllByOrderBySortOrderAsc();
         Set<String> ownedCodes = loadOwnedCodes(userId, catalog);
 
+        // Mystery box only draws unowned non-default Custom Avatar items (never Preset Characters).
         List<CharacterItemEntity> pool = catalog.stream()
-                .filter(item -> !item.isDefault() && !ownedCodes.contains(item.getCode()))
+                .filter(item -> !item.isDefault()
+                        && item.getCategory() != CharacterItemCategory.SKIN
+                        && !ownedCodes.contains(item.getCode()))
                 .toList();
         if (pool.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bạn đã sở hữu toàn bộ vật phẩm trong tủ đồ");
@@ -306,6 +402,12 @@ public class CharacterServiceImpl implements CharacterService {
         UserCharacterLoadoutEntity current = userCharacterLoadoutRepository.findByUserId(userId)
                 .orElseGet(this::defaultLoadout);
 
+        CharacterGender gender = request.getBaseGender() != null
+                ? request.getBaseGender()
+                : (current.getBaseGender() != null ? current.getBaseGender() : DEFAULT_GENDER);
+        CharacterBaseStyle baseStyle = request.getBaseStyle() != null
+                ? request.getBaseStyle()
+                : (current.getBaseStyle() != null ? current.getBaseStyle() : DEFAULT_BASE_STYLE);
         String tone = request.getBodyToneCode() != null ? request.getBodyToneCode() : current.getBodyToneCode();
         String hat = request.getHeadgearCode() != null ? request.getHeadgearCode() : current.getHeadgearCode();
         String outfit = request.getOutfitCode() != null ? request.getOutfitCode() : current.getOutfitCode();
@@ -325,6 +427,8 @@ public class CharacterServiceImpl implements CharacterService {
         UserCharacterPresetEntity preset = new UserCharacterPresetEntity();
         preset.setUser(user);
         preset.setName(request.getName().trim());
+        preset.setBaseGender(gender);
+        preset.setBaseStyle(baseStyle);
         preset.setBodyToneCode(tone);
         preset.setHeadgearCode(hat);
         preset.setOutfitCode(outfit);
@@ -343,6 +447,7 @@ public class CharacterServiceImpl implements CharacterService {
         UserCharacterPresetEntity preset = userCharacterPresetRepository.findByIdAndUserId(presetId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy bộ ngoại hình"));
 
+        List<CharacterItemEntity> catalog = characterItemRepository.findAllByOrderBySortOrderAsc();
         UserCharacterLoadoutEntity loadout = userCharacterLoadoutRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     UserCharacterLoadoutEntity created = new UserCharacterLoadoutEntity();
@@ -350,6 +455,11 @@ public class CharacterServiceImpl implements CharacterService {
                     return created;
                 });
 
+        CharacterGender gender = preset.getBaseGender() != null ? preset.getBaseGender() : DEFAULT_GENDER;
+        CharacterBaseStyle baseStyle = preset.getBaseStyle() != null ? preset.getBaseStyle() : DEFAULT_BASE_STYLE;
+        loadout.setMode(CharacterMode.CUSTOM);
+        loadout.setBaseGender(gender);
+        loadout.setBaseStyle(baseStyle);
         loadout.setBodyToneCode(preset.getBodyToneCode());
         loadout.setHeadgearCode(preset.getHeadgearCode());
         loadout.setOutfitCode(preset.getOutfitCode());
@@ -358,19 +468,12 @@ public class CharacterServiceImpl implements CharacterService {
         loadout.setFrameCode(normalizeFrame(preset.getFrameCode()));
         loadout = userCharacterLoadoutRepository.save(loadout);
 
-        String avatarKey = encodeAvatarKey(
-                loadout.getBodyToneCode(),
-                loadout.getHeadgearCode(),
-                loadout.getOutfitCode(),
-                loadout.getAccessoryCode(),
-                loadout.getAuraCode(),
-                loadout.getFrameCode()
-        );
-        user.setAvatarKey(avatarKey);
+        CharacterLoadoutResponse response = toLoadoutResponse(loadout, catalog);
+        user.setAvatarKey(response.avatarKey());
         userRepository.save(user);
-        refreshPresenceSafely(userId, avatarKey);
+        refreshPresenceSafely(userId, response.avatarKey());
 
-        return toLoadoutResponse(loadout);
+        return response;
     }
 
     @Override
@@ -420,25 +523,8 @@ public class CharacterServiceImpl implements CharacterService {
 
     private List<String> grantItemAndBundle(UserEntity user, CharacterItemEntity item, ItemUnlockSource source) {
         List<String> unlocked = new ArrayList<>();
+        // Strict separation: Preset Characters (SKIN) are standalone fixed characters and do NOT grant custom items.
         saveOwnershipIfMissing(user, item, source, unlocked);
-
-        if (item.getCategory() == CharacterItemCategory.SKIN && item.getBundleConfig() != null) {
-            String[] parts = item.getBundleConfig().split(":");
-            if (parts.length == 5) {
-                Map<CharacterItemCategory, String> bundleSlots = Map.of(
-                        CharacterItemCategory.BODY_TONE, parts[0],
-                        CharacterItemCategory.HEADGEAR, parts[1],
-                        CharacterItemCategory.OUTFIT, parts[2],
-                        CharacterItemCategory.ACCESSORY, parts[3],
-                        CharacterItemCategory.AURA, parts[4]
-                );
-                for (Map.Entry<CharacterItemCategory, String> entry : bundleSlots.entrySet()) {
-                    characterItemRepository.findByCategoryAndShortCode(entry.getKey(), entry.getValue())
-                            .filter(piece -> !piece.isDefault())
-                            .ifPresent(piece -> saveOwnershipIfMissing(user, piece, ItemUnlockSource.BUNDLE, unlocked));
-                }
-            }
-        }
         return unlocked;
     }
 
@@ -490,10 +576,29 @@ public class CharacterServiceImpl implements CharacterService {
         Instant todayStart = today.atStartOfDay(zoneId).toInstant();
         Instant tomorrowStart = today.plusDays(1).atStartOfDay(zoneId).toInstant();
 
+        LocalDate weekStartDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Instant weekStart = weekStartDate.atStartOfDay(zoneId).toInstant();
+        Instant nextWeekStart = weekStartDate.plusWeeks(1).atStartOfDay(zoneId).toInstant();
+        String weekKey = String.format(
+                "%d-W%02d",
+                today.get(IsoFields.WEEK_BASED_YEAR),
+                today.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+
         long todayMinutes = studySessionRepository.sumDurationMinutesInRange(
                 userId, StudySessionStatus.COMPLETED, todayStart, tomorrowStart);
+        long todaySessions = studySessionRepository.countByUserIdAndStatusInRange(
+                userId, StudySessionStatus.COMPLETED, todayStart, tomorrowStart);
+        long weekMinutes = studySessionRepository.sumDurationMinutesInRange(
+                userId, StudySessionStatus.COMPLETED, weekStart, nextWeekStart);
+        long weekSessions = studySessionRepository.countByUserIdAndStatusInRange(
+                userId, StudySessionStatus.COMPLETED, weekStart, nextWeekStart);
+        long weekDistinctRooms = studySessionRepository.countDistinctRoomsInRange(
+                userId, StudySessionStatus.COMPLETED, weekStart, nextWeekStart);
+        long totalMinutes = studySessionRepository.sumDurationMinutes(
+                userId, StudySessionStatus.COMPLETED);
         long completedSessions = studySessionRepository.countByUserIdAndStatus(
                 userId, StudySessionStatus.COMPLETED);
+        long unlockedItemsCount = userCharacterItemRepository.countByUserId(userId);
 
         Set<String> claimedKeys = new HashSet<>();
         for (UserQuestClaimEntity claim : userQuestClaimRepository.findByUserId(userId)) {
@@ -502,25 +607,67 @@ public class CharacterServiceImpl implements CharacterService {
 
         int safeGoal = Math.max(dailyGoalMinutes, 15);
         return List.of(
-                buildQuest("WELCOME_WARDROBE", "Chào mừng đến Tủ đồ Focoya",
-                        "Nhận ngay 300 Xu Tập Trung khởi đầu để tùy biến nhân vật.",
-                        "ONCE", 1, 1, 300, claimedKeys),
-                buildQuest("FIRST_SESSION", "Phiên học đầu tiên",
-                        "Hoàn thành 1 phiên Pomodoro trong phòng học.",
-                        "ONCE", completedSessions, 1, 150, claimedKeys),
-                buildQuest("DAILY_FOCUS_25", "Tập trung 25 phút hôm nay",
+                // DAILY (6)
+                buildQuest("DAILY_CHECKIN", "DAILY", "Điểm danh hằng ngày",
+                        "Ghé thăm Focoya hôm nay để nhận quà điểm danh.",
+                        todayKey, 1, 1, 100, claimedKeys),
+                buildQuest("DAILY_SESSION_1", "DAILY", "Khởi động phiên đầu ngày",
+                        "Hoàn thành ít nhất 1 phiên Pomodoro hôm nay.",
+                        todayKey, todaySessions, 1, 150, claimedKeys),
+                buildQuest("DAILY_FOCUS_25", "DAILY", "Tập trung 25 phút hôm nay",
                         "Tích lũy ít nhất 25 phút học trong ngày hôm nay.",
-                        todayKey, todayMinutes, 25, 100, claimedKeys),
-                buildQuest("DAILY_GOAL", "Đạt mục tiêu ngày",
+                        todayKey, todayMinutes, 25, 250, claimedKeys),
+                buildQuest("DAILY_GOAL", "DAILY", "Đạt mục tiêu ngày",
                         "Hoàn thành mục tiêu " + safeGoal + " phút học của bạn hôm nay.",
-                        todayKey, todayMinutes, safeGoal, 200, claimedKeys),
-                buildQuest("STREAK_3", "Chuỗi bền bỉ 3 ngày",
+                        todayKey, todayMinutes, safeGoal, 400, claimedKeys),
+                buildQuest("DAILY_SESSIONS_3", "DAILY", "Bền bỉ 3 phiên trong ngày",
+                        "Hoàn thành 3 phiên Pomodoro trong cùng hôm nay.",
+                        todayKey, todaySessions, 3, 450, claimedKeys),
+                buildQuest("DAILY_FOCUS_90", "DAILY", "Siêu tập trung 90 phút",
+                        "Tích lũy tổng cộng 90 phút tập trung trong hôm nay.",
+                        todayKey, todayMinutes, 90, 600, claimedKeys),
+
+                // WEEKLY (4)
+                buildQuest("WEEKLY_SESSIONS_5", "WEEKLY", "5 phiên học trong tuần",
+                        "Hoàn thành 5 phiên Pomodoro trong tuần này.",
+                        weekKey, weekSessions, 5, 600, claimedKeys),
+                buildQuest("WEEKLY_FOCUS_180", "WEEKLY", "3 giờ tập trung tuần này",
+                        "Tích lũy 180 phút học tập trong tuần này.",
+                        weekKey, weekMinutes, 180, 900, claimedKeys),
+                buildQuest("WEEKLY_FOCUS_420", "WEEKLY", "7 giờ tập trung tuần này",
+                        "Tích lũy 420 phút học tập trong tuần này.",
+                        weekKey, weekMinutes, 420, 1500, claimedKeys),
+                buildQuest("WEEKLY_ROOMS_3", "WEEKLY", "Khám phá 3 phòng học",
+                        "Hoàn thành phiên học tại ít nhất 3 phòng khác nhau trong tuần.",
+                        weekKey, weekDistinctRooms, 3, 700, claimedKeys),
+
+                // MILESTONE (7)
+                buildQuest("WELCOME_WARDROBE", "MILESTONE", "Chào mừng đến Tủ đồ Focoya",
+                        "Nhận thưởng làm quen Tủ đồ để bắt đầu phối nhân vật.",
+                        "ONCE", 1, 1, 500, claimedKeys),
+                buildQuest("FIRST_SESSION", "MILESTONE", "Phiên học đầu tiên",
+                        "Hoàn thành phiên Pomodoro đầu tiên của bạn.",
+                        "ONCE", completedSessions, 1, 300, claimedKeys),
+                buildQuest("STREAK_3", "MILESTONE", "Chuỗi bền bỉ 3 ngày",
                         "Duy trì chuỗi học tập liên tiếp từ 3 ngày trở lên.",
-                        "ONCE", longestStreak, 3, 300, claimedKeys)
+                        "ONCE", longestStreak, 3, 600, claimedKeys),
+                buildQuest("STREAK_7", "MILESTONE", "Chuỗi thép 7 ngày",
+                        "Duy trì chuỗi học tập liên tiếp từ 7 ngày trở lên.",
+                        "ONCE", longestStreak, 7, 1500, claimedKeys),
+                buildQuest("TOTAL_FOCUS_300", "MILESTONE", "Tích lũy 5 giờ tập trung",
+                        "Đạt tổng 300 phút học tập đã hoàn thành.",
+                        "ONCE", totalMinutes, 300, 1200, claimedKeys),
+                buildQuest("TOTAL_FOCUS_1200", "MILESTONE", "Chinh phục 20 giờ tập trung",
+                        "Đạt tổng 1.200 phút học tập đã hoàn thành.",
+                        "ONCE", totalMinutes, 1200, 2500, claimedKeys),
+                buildQuest("COLLECTOR_3", "MILESTONE", "Nhà sưu tầm khởi đầu",
+                        "Mở khóa ít nhất 3 nhân vật hoặc vật phẩm trong Tủ đồ.",
+                        "ONCE", unlockedItemsCount, 3, 800, claimedKeys)
         );
     }
 
     private CharacterQuestResponse buildQuest(String code,
+                                              String category,
                                               String title,
                                               String description,
                                               String periodKey,
@@ -532,7 +679,7 @@ public class CharacterServiceImpl implements CharacterService {
         boolean completed = current >= target;
         boolean claimed = claimedKeys.contains(code + "::" + periodKey);
         return new CharacterQuestResponse(
-                code, title, description, periodKey, clampedCurrent, target, rewardCoins, completed, claimed);
+                code, category, title, description, periodKey, clampedCurrent, target, rewardCoins, completed, claimed);
     }
 
     private Set<String> loadOwnedCodes(UUID userId, List<CharacterItemEntity> catalog) {
@@ -574,8 +721,19 @@ public class CharacterServiceImpl implements CharacterService {
         return trimmed;
     }
 
+    private String requireSlotCode(String code, String label) {
+        if (code == null || code.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mã " + label + " không được để trống");
+        }
+        return code;
+    }
+
     private UserCharacterLoadoutEntity defaultLoadout() {
         UserCharacterLoadoutEntity loadout = new UserCharacterLoadoutEntity();
+        loadout.setMode(CharacterMode.CUSTOM);
+        loadout.setActivePresetCode(DEFAULT_PRESET_CODE);
+        loadout.setBaseGender(DEFAULT_GENDER);
+        loadout.setBaseStyle(DEFAULT_BASE_STYLE);
         loadout.setBodyToneCode(DEFAULT_TONE);
         loadout.setHeadgearCode(DEFAULT_HAT);
         loadout.setOutfitCode(DEFAULT_OUTFIT);
@@ -586,17 +744,44 @@ public class CharacterServiceImpl implements CharacterService {
         return loadout;
     }
 
-    private CharacterLoadoutResponse toLoadoutResponse(UserCharacterLoadoutEntity loadout) {
+    private CharacterLoadoutResponse toLoadoutResponse(UserCharacterLoadoutEntity loadout,
+                                                       List<CharacterItemEntity> catalog) {
+        CharacterMode mode = loadout.getMode() != null ? loadout.getMode() : CharacterMode.CUSTOM;
+        CharacterGender gender = loadout.getBaseGender() != null ? loadout.getBaseGender() : DEFAULT_GENDER;
+        CharacterBaseStyle baseStyle = loadout.getBaseStyle() != null ? loadout.getBaseStyle() : DEFAULT_BASE_STYLE;
+        String activePresetCode = loadout.getActivePresetCode();
         String frameCode = normalizeFrame(loadout.getFrameCode());
-        String avatarKey = encodeAvatarKey(
-                loadout.getBodyToneCode(),
-                loadout.getHeadgearCode(),
-                loadout.getOutfitCode(),
-                loadout.getAccessoryCode(),
-                loadout.getAuraCode(),
-                frameCode
-        );
+        String avatarKey;
+
+        if (mode == CharacterMode.PRESET) {
+            String resolvedCode = (activePresetCode != null && !activePresetCode.isBlank())
+                    ? activePresetCode
+                    : DEFAULT_PRESET_CODE;
+            String shortCode = catalog.stream()
+                    .filter(item -> item.getCategory() == CharacterItemCategory.SKIN && item.getCode().equals(resolvedCode))
+                    .map(CharacterItemEntity::getShortCode)
+                    .findFirst()
+                    .orElse(DEFAULT_PRESET_SHORT);
+            activePresetCode = resolvedCode;
+            avatarKey = encodePresetAvatarKey(shortCode, frameCode);
+        } else {
+            avatarKey = encodeCustomAvatarKey(
+                    gender,
+                    baseStyle,
+                    loadout.getBodyToneCode(),
+                    loadout.getHeadgearCode(),
+                    loadout.getOutfitCode(),
+                    loadout.getAccessoryCode(),
+                    loadout.getAuraCode(),
+                    frameCode
+            );
+        }
+
         return new CharacterLoadoutResponse(
+                mode,
+                activePresetCode,
+                gender,
+                baseStyle,
                 loadout.getBodyToneCode(),
                 loadout.getHeadgearCode(),
                 loadout.getOutfitCode(),
@@ -609,8 +794,12 @@ public class CharacterServiceImpl implements CharacterService {
     }
 
     private CharacterPresetResponse toPresetResponse(UserCharacterPresetEntity preset) {
+        CharacterGender gender = preset.getBaseGender() != null ? preset.getBaseGender() : DEFAULT_GENDER;
+        CharacterBaseStyle baseStyle = preset.getBaseStyle() != null ? preset.getBaseStyle() : DEFAULT_BASE_STYLE;
         String frameCode = normalizeFrame(preset.getFrameCode());
-        String avatarKey = encodeAvatarKey(
+        String avatarKey = encodeCustomAvatarKey(
+                gender,
+                baseStyle,
                 preset.getBodyToneCode(),
                 preset.getHeadgearCode(),
                 preset.getOutfitCode(),
@@ -621,6 +810,8 @@ public class CharacterServiceImpl implements CharacterService {
         return new CharacterPresetResponse(
                 preset.getId(),
                 preset.getName(),
+                gender,
+                baseStyle,
                 preset.getBodyToneCode(),
                 preset.getHeadgearCode(),
                 preset.getOutfitCode(),

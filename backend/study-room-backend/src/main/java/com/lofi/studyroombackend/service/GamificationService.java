@@ -14,6 +14,7 @@ public interface GamificationService {
     // Cập nhật mục tiêu số phút học mỗi ngày (dailyGoalMinutes).
     DailyGoalResponse updateDailyGoal(UUID currentUserId, UpdateDailyGoalRequest request);
 
-    // Ghi nhận phiên học vừa COMPLETED: cộng XP, cập nhật streak và thưởng bonus nếu vừa chạm daily goal lần đầu trong ngày.
-    void recordCompletedSession(UUID userId, int durationMinutes, int xpEarned);
+    // Ghi nhận phiên học vừa COMPLETED: cộng XP, cập nhật streak, cộng Xu Tập Trung và thưởng bonus nếu vừa chạm daily goal lần đầu trong ngày.
+    // Trả về tổng số Xu Tập Trung nhận được từ phiên học này.
+    int recordCompletedSession(UUID userId, int durationMinutes, int xpEarned);
 }

@@ -34,6 +34,7 @@ export type StudySession = {
   endedAt: string | null;
   durationMinutes: number | null;
   xpEarned: number;
+  coinsEarned?: number;
   newlyUnlockedBadges?: UnlockedBadge[];
 };
 
@@ -449,11 +450,15 @@ export function createPomodoroController(initialOptions: PomodoroControllerOptio
 
     const isCompleted = finished.status === 'COMPLETED';
     const minutes = finished.durationMinutes ?? 0;
+    const coinsSuffix =
+      typeof finished.coinsEarned === 'number' && finished.coinsEarned > 0
+        ? `, +${finished.coinsEarned} xu`
+        : '';
     const inAppMsg = isCompleted
-      ? `Hoàn thành ${minutes} phút (+${finished.xpEarned} XP).`
+      ? `Hoàn thành ${minutes} phút (+${finished.xpEarned} XP${coinsSuffix}).`
       : `Đã kết thúc (${minutes} phút, +0 XP — cần ít nhất 5 phút để nhận XP).`;
     const browserMsg = isCompleted
-      ? `Hoàn thành phiên tập trung! +${finished.xpEarned} XP.`
+      ? `Hoàn thành phiên tập trung! +${finished.xpEarned} XP${coinsSuffix}.`
       : 'Hết giờ tập trung!';
 
     message = inAppMsg;

@@ -107,115 +107,172 @@ public class DataSeeder implements CommandLineRunner {
 
     private void seedCharacterCatalog() {
         int order = 1;
-        // Featured outfits
-        seedCharacterItem("skin_librarian", "s1", "Bạn mọt sách",
-                "Áo len nâu và kính tròn cho những giờ đọc sách.",
-                CharacterItemCategory.SKIN, ItemRarity.COMMON, 1200, false, true, "p1:h0:o2:a1:u0", order++);
-        seedCharacterItem("skin_barista", "s2", "Bạn pha cà phê",
-                "Mũ nồi nâu, tạp dề và một ly cà phê nóng.",
-                CharacterItemCategory.SKIN, ItemRarity.COMMON, 1600, false, true, "p0:h3:o3:a4:u0", order++);
-        seedCharacterItem("skin_sakura", "s3", "Bé Hoa Đào",
-                "Áo khoác hồng, sách bìa xanh và những cánh hoa đào.",
-                CharacterItemCategory.SKIN, ItemRarity.RARE, 2000, false, true, "p3:h0:o4:a6:u2", order++);
-        seedCharacterItem("skin_cat", "s4", "Mèo mun",
-                "Tai mèo đen và khăn len đỏ trên nền áo xanh xám.",
-                CharacterItemCategory.SKIN, ItemRarity.RARE, 2400, false, true, "p0:h4:o5:a2:u1", order++);
-        seedCharacterItem("skin_bear", "s5", "Gấu nâu",
-                "Mũ tai gấu, ba lô nhỏ và đàn đom đóm vàng.",
-                CharacterItemCategory.SKIN, ItemRarity.RARE, 2800, false, true, "p1:h5:o6:a3:u3", order++);
-        seedCharacterItem("skin_astro", "s6", "Phi hành gia",
-                "Bộ đồ vũ trụ, mũ kính và đôi cánh pha lê.",
-                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 3600, false, true, "p4:h6:o7:a5:u4", order++);
-
+        // Preset Characters (fixed standalone 3D characters, zero custom overrides)
+        seedCharacterItem("skin_student", "s0", "Học Sinh Focoya",
+                "Nhân vật khởi đầu năng động trong áo hoodie ấm áp.",
+                CharacterItemCategory.SKIN, ItemRarity.COMMON, 0, true, false, null, order++);
+        seedCharacterItem("skin_doraemon", "s8", "Doraemon",
+                "Chú mèo máy xanh dễ thương đến từ tương lai.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2400, false, true, null, order++);
+        seedCharacterItem("skin_chiikawa", "s9", "Chiikawa Usagi",
+                "Bé thỏ Usagi siêu năng lượng, đáng yêu hết nấc.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2200, false, true, null, order++);
         seedCharacterItem("skin_santa", "s7", "Ông Già Noel",
-                "Mũ đỏ chóp bông, áo viền trắng và bộ râu bạc của Ông Già Noel.",
-                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 3200, false, true, "p1:h8:o9:a7:u3", order++);
+                "Ông già Noel phúc hậu với bộ đồ đỏ và râu trắng đặc trưng.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2000, false, true, null, order++);
+        seedCharacterItem("skin_shizuka", "s10", "Shizuka",
+                "Cô bạn Shizuka hiền dịu, chăm chỉ trong nhóm bạn Doraemon.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1600, false, true, null, order++);
+        seedCharacterItem("skin_sakura", "s3", "Chibi Maid Lam",
+                "Nhân vật chibi anime xanh lam đáng yêu.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 1800, false, true, null, order++);
+        seedCharacterItem("skin_witch", "s11", "Phù Thủy Nhí",
+                "Cô bé phù thủy tinh nghịch với chiếc mũ chóp huyền bí.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1500, false, true, null, order++);
+        seedCharacterItem("skin_cat", "s4", "Mèo Đêm",
+                "Bé mèo đen bí ẩn và dễ thương cho những đêm học muộn.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1400, false, true, null, order++);
+        seedCharacterItem("skin_astro", "s6", "Phi Hành Gia",
+                "Nhà thám hiểm không gian với bộ đồ du hành vũ trụ.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 1900, false, true, null, order++);
+        seedCharacterItem("skin_librarian", "s1", "Bạn Mọt Sách",
+                "Nobita chăm chỉ với cặp kính tròn quen thuộc.",
+                CharacterItemCategory.SKIN, ItemRarity.COMMON, 1100, false, true, null, order++);
+        seedCharacterItem("skin_barista", "s2", "Barista Cà Phê",
+                "Nhân viên quán cà phê ấm áp, tiếp năng lượng mỗi phiên học.",
+                CharacterItemCategory.SKIN, ItemRarity.COMMON, 1000, false, true, null, order++);
+        seedCharacterItem("skin_bear", "s5", "Yêu Tinh Rừng Xanh",
+                "Cư dân khu rừng nấm nhỏ nhắn và thân thiện.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1300, false, true, null, order++);
+        seedCharacterItem("skin_gian", "s12", "Chaien",
+                "Cậu bạn Chaien hào sảng, năng động với áo vàng sọc tím quen thuộc.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1400, false, true, null, order++);
+        seedCharacterItem("skin_suneo", "s13", "Xêkô",
+                "Xêkô lanh lợi với kiểu tóc nhọn đặc trưng trong nhóm bạn Doraemon.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1400, false, true, null, order++);
+        seedCharacterItem("skin_dekisugi", "s14", "Dekisugi",
+                "Học bá Dekisugi chăm chỉ, người bạn đồng hành lý tưởng khi ôn thi.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1600, false, true, null, order++);
+        seedCharacterItem("skin_pikachu", "s15", "Pikachu",
+                "Bạn đồng hành điện vàng siêu đáng yêu tiếp thêm năng lượng học tập.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2500, false, true, null, order++);
+        seedCharacterItem("skin_kirby", "s16", "Kirby",
+                "Bé Kirby hồng tròn xoe cùng cây đũa sao phép thuật.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2300, false, true, null, order++);
+        seedCharacterItem("skin_mario", "s17", "Mario",
+                "Anh chàng Mario mũ đỏ kinh điển sẵn sàng chinh phục mọi mục tiêu.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2400, false, true, null, order++);
+        seedCharacterItem("skin_toad", "s18", "Toad",
+                "Chú nấm Toad vui vẻ cổ vũ bạn hoàn thành từng phiên Pomodoro.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1500, false, true, null, order++);
+        seedCharacterItem("skin_jigglypuff", "s19", "Jigglypuff",
+                "Bé tròn màu hồng dịu êm mang lại không khí học tập nhẹ nhàng.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1600, false, true, null, order++);
+        seedCharacterItem("skin_gengar", "s20", "Gengar",
+                "Cậu ma tím tinh nghịch dành cho hội cú đêm ôn bài.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2100, false, true, null, order++);
+        seedCharacterItem("skin_psyduck", "s21", "Psyduck",
+                "Chú vịt ngơ ngác siêu hài hước đồng cảm mọi deadline.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1500, false, true, null, order++);
+        seedCharacterItem("skin_squirtle", "s22", "Squirtle",
+                "Chú rùa xanh năng động giữ tinh thần mát mẻ suốt buổi học.",
+                CharacterItemCategory.SKIN, ItemRarity.RARE, 1500, false, true, null, order++);
+        seedCharacterItem("skin_snorlax", "s23", "Snorlax",
+                "Gấu ngủ tròn mũm mĩm nhắc bạn nghỉ giải lao đúng giờ.",
+                CharacterItemCategory.SKIN, ItemRarity.LEGENDARY, 2000, false, true, null, order++);
 
-        // Body Tones
-        seedCharacterItem("tone_porcelain", "p0", "Trắng sứ", "Màu trắng sáng như sứ.",
+        // Body Tones (Custom Avatar only)
+        seedCharacterItem("tone_porcelain", "p0", "Trắng sứ", "Tông da sáng tự nhiên.",
                 CharacterItemCategory.BODY_TONE, ItemRarity.COMMON, 0, true, false, null, order++);
-        seedCharacterItem("tone_cream", "p1", "Kem ấm", "Sắc kem vani nhẹ nhàng, hợp ánh đèn bàn học.",
+        seedCharacterItem("tone_cream", "p1", "Kem ấm", "Sắc da ấm nhẹ nhàng dưới ánh đèn bàn học.",
                 CharacterItemCategory.BODY_TONE, ItemRarity.COMMON, 150, false, false, null, order++);
-        seedCharacterItem("tone_sky", "p2", "Xanh da trời", "Màu xanh nhạt như bầu trời.",
+        seedCharacterItem("tone_sky", "p2", "Mật ong", "Tông da rám nắng khỏe khoắn.",
                 CharacterItemCategory.BODY_TONE, ItemRarity.COMMON, 200, false, false, null, order++);
-        seedCharacterItem("tone_mochi", "p3", "Hồng phấn", "Màu hồng nhạt như cánh hoa đào.",
+        seedCharacterItem("tone_mochi", "p3", "Hồng phấn", "Tông da sáng ánh hồng tươi tắn.",
                 CharacterItemCategory.BODY_TONE, ItemRarity.RARE, 350, false, false, null, order++);
-        seedCharacterItem("tone_starlight", "p4", "Tím nhạt", "Màu tím pha chút xanh.",
+        seedCharacterItem("tone_starlight", "p4", "Nâu ấm", "Tông da nâu mịn ấm áp.",
                 CharacterItemCategory.BODY_TONE, ItemRarity.RARE, 450, false, false, null, order++);
 
-        // Headgear
-        seedCharacterItem("hat_hair", "h0", "Tóc mái gọn", "Kiểu tóc mái tối giản gọn gàng.",
+        // Headgear & Hair (Custom Avatar only)
+        seedCharacterItem("hat_hair", "h0", "Tóc tự nhiên", "Kiểu tóc mềm mại theo mẫu Nam / Nữ.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.COMMON, 0, true, false, null, order++);
-        seedCharacterItem("hat_beanie", "h1", "Mũ len xanh", "Mũ len xanh đậm có chóp bông.",
+        seedCharacterItem("hat_beanie", "h1", "Mũ len xanh", "Mũ len dệt kim ấm áp đội trên tóc.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.COMMON, 0, true, false, null, order++);
-        seedCharacterItem("hat_headphones", "h2", "Tai nghe xanh", "Tai nghe chụp tai êm dịu cho phiên Pomodoro.",
+        seedCharacterItem("hat_headphones", "h2", "Tai nghe studio", "Tai nghe chụp tai êm dịu cho phiên Pomodoro.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.COMMON, 350, false, false, null, order++);
-        seedCharacterItem("hat_beret", "h3", "Mũ nồi họa sĩ", "Chiếc mũ nồi nâu ấm phong cách studio.",
+        seedCharacterItem("hat_beret", "h3", "Mũ lưỡi trai", "Mũ lưỡi trai trẻ trung năng động.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.COMMON, 400, false, false, null, order++);
-        seedCharacterItem("hat_cat_ears", "h4", "Băng đô tai mèo", "Đôi tai mèo nhỏ xinh mềm mại.",
+        seedCharacterItem("hat_cat_ears", "h4", "Tóc xoăn lãng tử", "Kiểu tóc uốn bồng bềnh nổi bật.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.RARE, 650, false, false, null, order++);
-        seedCharacterItem("hat_bear_hood", "h5", "Mũ tai gấu", "Mũ len tai gấu nâu ấm áp.",
+        seedCharacterItem("hat_bear_hood", "h5", "Mũ cói du lịch", "Chiếc mũ cói nhẹ nhàng phong cách mùa hè.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.RARE, 750, false, false, null, order++);
-        seedCharacterItem("hat_astro_helmet", "h6", "Mũ kính phi hành gia", "Mũ vòm kính xanh ánh sáng dịu.",
+        seedCharacterItem("hat_astro_helmet", "h6", "Vương miện vàng", "Vương miện ánh vàng cho top học tập.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.LEGENDARY, 1200, false, false, null, order++);
-        seedCharacterItem("hat_owl_wizard", "h7", "Mũ phù thủy", "Mũ chóp nhọn thêu sao cho hội học khuya.",
+        seedCharacterItem("hat_owl_wizard", "h7", "Mũ phù thủy", "Mũ chóp nhọn ma thuật cho hội học khuya.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.LEGENDARY, 1100, false, false, null, order++);
-
-        seedCharacterItem("hat_santa", "h8", "Mũ Noel", "Mũ đỏ có viền trắng và chóp bông.",
+        seedCharacterItem("hat_santa", "h8", "Tóc dài suôn mượt", "Mái tóc dài bồng bềnh thanh lịch.",
                 CharacterItemCategory.HEADGEAR, ItemRarity.RARE, 850, false, false, null, order++);
+        seedCharacterItem("hair_bob", "h9", "Tóc Bob ngắn", "Kiểu tóc ngắn cá tính, gọn gàng.",
+                CharacterItemCategory.HEADGEAR, ItemRarity.COMMON, 300, false, false, null, order++);
+        seedCharacterItem("hair_twin", "h10", "Tóc nhuộm xanh đêm", "Mái tóc cá tính phủ sắc xanh Focoya.",
+                CharacterItemCategory.HEADGEAR, ItemRarity.RARE, 550, false, false, null, order++);
+        seedCharacterItem("hair_spiky", "h11", "Tóc ánh đào", "Mái tóc nhuộm hồng đào dịu ngọt.",
+                CharacterItemCategory.HEADGEAR, ItemRarity.RARE, 550, false, false, null, order++);
 
-        // Outfits
-        seedCharacterItem("outfit_classic", "o0", "Áo xanh Focoya", "Áo xanh dương phối khăn trắng.",
+        // Outfits (Custom Avatar only)
+        seedCharacterItem("outfit_classic", "o0", "Áo Focoya Xanh", "Trang phục thường ngày xanh dương tinh tế.",
                 CharacterItemCategory.OUTFIT, ItemRarity.COMMON, 0, true, false, null, order++);
-        seedCharacterItem("outfit_rainy_hoodie", "o1", "Áo có mũ", "Áo xanh xám có mũ trùm đầu.",
+        seedCharacterItem("outfit_rainy_hoodie", "o1", "Set Mùa Mưa", "Áo xanh xám trầm phối quần gọn gàng.",
                 CharacterItemCategory.OUTFIT, ItemRarity.COMMON, 450, false, false, null, order++);
-        seedCharacterItem("outfit_cardigan", "o2", "Áo len nâu", "Áo khoác len nâu đậm phối sơ mi trắng.",
+        seedCharacterItem("outfit_cardigan", "o2", "Áo len nâu", "Áo khoác len nâu ấm áp phối quần kem.",
                 CharacterItemCategory.OUTFIT, ItemRarity.COMMON, 500, false, false, null, order++);
-        seedCharacterItem("outfit_barista", "o3", "Tạp dề nâu", "Tạp dề vải nâu cà phê cùng áo màu kem.",
+        seedCharacterItem("outfit_barista", "o3", "Đồng phục Barista", "Áo kem phối quần nâu cà phê thanh lịch.",
                 CharacterItemCategory.OUTFIT, ItemRarity.COMMON, 550, false, false, null, order++);
-        seedCharacterItem("outfit_sakura", "o4", "Áo khoác hồng", "Áo khoác haori sắc hồng phớt viền kem.",
+        seedCharacterItem("outfit_sakura", "o4", "Set Hoa Đào", "Áo hồng pastel phối quần sáng dịu mắt.",
                 CharacterItemCategory.OUTFIT, ItemRarity.RARE, 850, false, false, null, order++);
-        seedCharacterItem("outfit_cat_onesie", "o5", "Bộ đồ mèo", "Trang phục liền thân xám xanh có đuôi nhỏ.",
+        seedCharacterItem("outfit_cat_onesie", "o5", "Set Đêm Tĩnh Lặng", "Tông xanh than huyền bí tối giản.",
                 CharacterItemCategory.OUTFIT, ItemRarity.RARE, 950, false, false, null, order++);
-        seedCharacterItem("outfit_bear_hoodie", "o6", "Bộ đồ gấu", "Bộ đồ màu nâu mật ong.",
+        seedCharacterItem("outfit_bear_hoodie", "o6", "Set Mật Ong", "Áo nâu mật ong trẻ trung năng động.",
                 CharacterItemCategory.OUTFIT, ItemRarity.RARE, 950, false, false, null, order++);
-        seedCharacterItem("outfit_astro_suit", "o7", "Bộ đồ vũ trụ", "Bộ đồ thám hiểm trắng bạc với điểm nhấn cam.",
+        seedCharacterItem("outfit_astro_suit", "o7", "Set Bạc Ánh Sao", "Trang phục trắng bạc phối điểm nhấn cam.",
                 CharacterItemCategory.OUTFIT, ItemRarity.LEGENDARY, 1500, false, false, null, order++);
-        seedCharacterItem("outfit_owl_robe", "o8", "Áo choàng tím", "Áo choàng tím đêm viền vàng thanh lịch.",
+        seedCharacterItem("outfit_owl_robe", "o8", "Set Tím Huyền Bí", "Áo tím đêm phối chi tiết vàng kim.",
+                CharacterItemCategory.OUTFIT, ItemRarity.LEGENDARY, 1400, false, false, null, order++);
+        seedCharacterItem("outfit_santa", "o9", "Set Đỏ Lễ Hội", "Trang phục đỏ ấm phối trắng nổi bật.",
                 CharacterItemCategory.OUTFIT, ItemRarity.LEGENDARY, 1400, false, false, null, order++);
 
-        seedCharacterItem("outfit_santa", "o9", "Áo khoác Noel", "Áo khoác đỏ viền trắng, thắt lưng khóa vàng.",
-                CharacterItemCategory.OUTFIT, ItemRarity.LEGENDARY, 1400, false, false, null, order++);
-
-        // Accessories
+        // Accessories (Custom Avatar only)
         seedCharacterItem("acc_none", "a0", "Không phụ kiện", "Giữ diện mạo tối giản, gọn gàng.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 0, true, false, null, order++);
-        seedCharacterItem("acc_glasses", "a1", "Kính tròn", "Kính tròn gọng vàng.",
+        seedCharacterItem("acc_glasses", "a1", "Kính tròn vàng", "Gọng kính mảnh thanh lịch.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 250, false, false, null, order++);
-        seedCharacterItem("acc_scarf", "a2", "Khăn len đỏ", "Khăn quàng cổ màu đỏ ấm áp.",
+        seedCharacterItem("acc_scarf", "a2", "Khăn len đỏ", "Khăn quàng cổ ấm áp ngày đông.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 300, false, false, null, order++);
-        seedCharacterItem("acc_backpack", "a3", "Ba lô nhỏ", "Ba lô nhỏ gọn đựng vừa cuốn sổ tay.",
+        seedCharacterItem("acc_backpack", "a3", "Ba lô học sinh", "Chiếc ba lô nhỏ xinh đeo sau lưng.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 400, false, false, null, order++);
-        seedCharacterItem("acc_coffee", "a4", "Ly cà phê", "Tách cà phê nóng cho giờ giải lao thư giãn.",
+        seedCharacterItem("acc_coffee", "a4", "Ly cà phê nóng", "Cốc cà phê thơm cho giờ giải lao.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.RARE, 500, false, false, null, order++);
-        seedCharacterItem("acc_wings", "a5", "Cánh sao nhỏ", "Đôi cánh pha lê lấp lánh sau lưng.",
+        seedCharacterItem("acc_wings", "a5", "Cánh sao pha lê", "Đôi cánh nhỏ lấp lánh sau lưng.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.LEGENDARY, 1100, false, false, null, order++);
-        seedCharacterItem("acc_book", "a6", "Sách bìa xanh", "Cuốn sổ bìa da xanh đặt gọn bên tay.",
+        seedCharacterItem("acc_book", "a6", "Sách bìa xanh", "Cuốn sách dày cầm gọn trên tay.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 350, false, false, null, order++);
-
-        seedCharacterItem("acc_santa_beard", "a7", "Râu trắng", "Bộ râu trắng bồng bềnh của Ông Già Noel.",
+        seedCharacterItem("acc_santa_beard", "a7", "Tai nghe cổ", "Tai nghe sành điệu đeo hờ quanh cổ.",
                 CharacterItemCategory.ACCESSORY, ItemRarity.RARE, 650, false, false, null, order++);
+        seedCharacterItem("acc_guitar", "a8", "Đàn Guitar gỗ", "Cây đàn mộc mạc cho phút thư giãn.",
+                CharacterItemCategory.ACCESSORY, ItemRarity.RARE, 700, false, false, null, order++);
+        seedCharacterItem("acc_wand", "a9", "Đũa phép sao", "Đũa phép thuật phát sáng nhẹ nhàng.",
+                CharacterItemCategory.ACCESSORY, ItemRarity.LEGENDARY, 950, false, false, null, order++);
 
-        // Auras
+        // Auras (Custom Avatar only)
         seedCharacterItem("aura_none", "u0", "Ánh đèn dịu", "Ánh sáng sân khấu tự nhiên.",
                 CharacterItemCategory.AURA, ItemRarity.COMMON, 0, true, false, null, order++);
-        seedCharacterItem("aura_focus", "u1", "Vòng sáng xanh", "Vòng sáng màu xanh bạc hà dưới chân.",
+        seedCharacterItem("aura_focus", "u1", "Vòng sáng xanh", "Vòng sáng xanh bạc hà dưới chân.",
                 CharacterItemCategory.AURA, ItemRarity.COMMON, 350, false, false, null, order++);
-        seedCharacterItem("aura_sakura", "u2", "Cánh hoa anh đào", "Những cánh hoa hồng trôi nhẹ quanh nhân vật.",
+        seedCharacterItem("aura_sakura", "u2", "Cánh hoa anh đào", "Cánh hoa hồng trôi nhẹ quanh nhân vật.",
                 CharacterItemCategory.AURA, ItemRarity.RARE, 650, false, false, null, order++);
         seedCharacterItem("aura_fireflies", "u3", "Đom đóm đêm", "Đốm sáng vàng ấm bồng bềnh yên bình.",
                 CharacterItemCategory.AURA, ItemRarity.RARE, 750, false, false, null, order++);
-        seedCharacterItem("aura_golden", "u4", "Vòng sáng vàng", "Vòng vàng dưới chân và những đốm sáng lấp lánh.",
+        seedCharacterItem("aura_golden", "u4", "Vòng sáng vàng", "Vòng vàng kim và bụi sao lấp lánh.",
                 CharacterItemCategory.AURA, ItemRarity.LEGENDARY, 1300, false, false, null, order++);
 
         // Avatar Frames
@@ -251,13 +308,15 @@ public class DataSeeder implements CommandLineRunner {
         var existing = characterItemRepository.findByCode(code);
         if (existing.isPresent()) {
             var saved = existing.get();
-            if (!name.equals(saved.getName()) || !description.equals(saved.getDescription())
-                    || saved.getSortOrder() != sortOrder) {
-                saved.setName(name);
-                saved.setDescription(description);
-                saved.setSortOrder(sortOrder);
-                characterItemRepository.save(saved);
-            }
+            saved.setName(name);
+            saved.setDescription(description);
+            saved.setRarity(rarity);
+            saved.setPriceCoins(priceCoins);
+            saved.setDefault(isDefault);
+            saved.setFeatured(isFeatured);
+            saved.setBundleConfig(bundleConfig);
+            saved.setSortOrder(sortOrder);
+            characterItemRepository.save(saved);
             return;
         }
         CharacterItemEntity item = new CharacterItemEntity();

@@ -86,7 +86,7 @@ export const RegisterPage: React.FC = () => {
   const passwordScore = (hasLength ? 1 : 0) + (hasLetter ? 1 : 0) + (hasDigit ? 1 : 0);
 
   return (
-    <AuthLayout title="Tạo tài khoản" subtitle="Tạo tài khoản để bắt đầu học cùng cộng đồng.">
+    <AuthLayout title="Tạo tài khoản" subtitle="Tạo tài khoản mới và nhận ngay 20.000 xu tân thủ để mở khóa nhân vật.">
       {error && <div className="auth-error-alert" role="alert">{error}</div>}
 
       <BackendReadinessNotice readiness={readiness} />

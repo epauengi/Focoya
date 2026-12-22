@@ -7,8 +7,8 @@ import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { AvatarFrameOverlay } from '../profile/AvatarFrameOverlay';
 import { getAvatarKey as getLegacyAvatarKey } from '../profile/profile';
 import { CharacterAvatarImage } from '../character/CharacterAvatarImage';
-import { decodeCharacterAvatarKey, DEFAULT_CHARACTER_APPEARANCE, normalizeFrameCode } from '../character/characterModel';
-import { applyPresetMutation, characterHubQuery } from '../character/characterQueries';
+import { decodeCharacterAvatarKey, DEFAULT_CHARACTER_APPEARANCE, makePresetAppearance, normalizeFrameCode, presetToAppearance } from '../character/characterModel';
+import { applyPresetMutation, characterHubQuery, updateLoadoutMutation } from '../character/characterQueries';
 import { createRoomPresence, type PresenceState, type PresenceStatus, type PresenceUser, type RoomStickerReaction } from './realtime';
 import { initialChatState, type ChatState } from './roomChat';
 import { projectPresence, type PresencePresentation } from './presencePresentation';
@@ -154,7 +154,12 @@ function SelfPresetPopover({ userId, onClose }: { userId: string; onClose: () =>
   const generation = getSessionGeneration();
   const hubQuery = useQuery(characterHubQuery(userId));
   const applyMut = useMutation(applyPresetMutation(userId, generation));
+  const equipPresetMut = useMutation(updateLoadoutMutation(userId, generation));
   const presets = hubQuery.data?.presets ?? [];
+  const ownedCharacters = (hubQuery.data?.catalog ?? []).filter(
+    (item) => item.category === 'SKIN' && item.owned,
+  );
+  const busy = applyMut.isPending || equipPresetMut.isPending;
 
   return (
     <section
@@ -172,31 +177,54 @@ function SelfPresetPopover({ userId, onClose }: { userId: string; onClose: () =>
         <button type="button" onClick={onClose} aria-label="Đóng">×</button>
       </div>
       {hubQuery.isPending ? (
-        <p className="focus-preset-popover__hint">Đang tải bộ đã lưu…</p>
-      ) : presets.length === 0 ? (
-        <p className="focus-preset-popover__hint">Chưa có bộ ngoại hình đã lưu.</p>
+        <p className="focus-preset-popover__hint">Đang tải nhân vật…</p>
+      ) : presets.length === 0 && ownedCharacters.length === 0 ? (
+        <p className="focus-preset-popover__hint">Chưa có ngoại hình nào để đổi nhanh.</p>
       ) : (
         <ul className="focus-preset-popover__list">
+          {ownedCharacters.slice(0, 6).map((charItem) => {
+            const active =
+              hubQuery.data?.loadout.mode === 'PRESET' &&
+              hubQuery.data?.loadout.activePresetCode === charItem.code;
+            return (
+              <li key={charItem.code}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-active={active || undefined}
+                  onClick={() => {
+                    void equipPresetMut
+                      .mutateAsync({ mode: 'PRESET', activePresetCode: charItem.code })
+                      .then(() => onClose());
+                  }}
+                >
+                  <CharacterAvatarImage
+                    appearance={makePresetAppearance(charItem.code)}
+                    variant="head"
+                    pose="IDLE"
+                    size={64}
+                  />
+                  <span>{charItem.name}</span>
+                </button>
+              </li>
+            );
+          })}
           {presets.map((preset) => {
-            const active = hubQuery.data?.loadout.avatarKey === preset.avatarKey;
+            const active =
+              hubQuery.data?.loadout.mode === 'CUSTOM' &&
+              hubQuery.data?.loadout.avatarKey === preset.avatarKey;
             return (
               <li key={preset.id}>
                 <button
                   type="button"
-                  disabled={applyMut.isPending}
+                  disabled={busy}
                   data-active={active || undefined}
                   onClick={() => {
                     void applyMut.mutateAsync(preset.id).then(() => onClose());
                   }}
                 >
                   <CharacterAvatarImage
-                    appearance={{
-                      bodyToneCode: preset.bodyToneCode,
-                      headgearCode: preset.headgearCode,
-                      outfitCode: preset.outfitCode,
-                      accessoryCode: preset.accessoryCode,
-                      auraCode: preset.auraCode,
-                    }}
+                    appearance={presetToAppearance(preset)}
                     variant="head"
                     pose="IDLE"
                     size={64}

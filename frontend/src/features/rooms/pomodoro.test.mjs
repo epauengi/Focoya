@@ -796,6 +796,29 @@ describe('pomodoro controller lifecycle', () => {
     assert.equal(h.unlockedBadgeBatches[0][0].code, 'FIRST_STEP');
     h.controller.dispose();
   });
+
+  it('includes earned focus coins in in-app and browser completion messages when present', async () => {
+    const h = createHarness({ durations: { focus: 25, short: 5, long: 15 }, notifications: true });
+    h.setFinishHandler(async (identity, expectedId) => ({
+      id: expectedId,
+      userId: identity.userId,
+      roomId: identity.roomId,
+      status: 'COMPLETED',
+      startedAt: '',
+      endedAt: '',
+      durationMinutes: 25,
+      xpEarned: 25,
+      coinsEarned: 300,
+    }));
+
+    assert.equal(await h.controller.start(), true);
+    await h.advance(25 * 60_000, 10_000);
+
+    assert.match(h.inAppNotifications[0], /\+25 XP, \+300 xu/);
+    assert.match(h.browserNotifications[0], /\+25 XP, \+300 xu/);
+    assert.match(h.controller.getSnapshot().state.message, /\+25 XP, \+300 xu/);
+    h.controller.dispose();
+  });
 });
 
 describe('usePomodoro hook contract', () => {
