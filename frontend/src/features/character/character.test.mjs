@@ -12,8 +12,8 @@ const modelCode = ts.transpileModule(modelSource, {
 const model = await import(`data:text/javascript;base64,${Buffer.from(modelCode).toString("base64")}`);
 
 describe("character assets", () => {
-  it("ships valid GLB files for all 12 preset characters", () => {
-    assert.equal(model.PRESET_CHARACTER_LIST.length, 12);
+  it("ships valid GLB files for all 24 preset characters", () => {
+    assert.equal(model.PRESET_CHARACTER_LIST.length, 24);
     for (const spec of model.PRESET_CHARACTER_LIST) {
       const filePath = new URL(`../../../public${spec.modelUrl}`, import.meta.url);
       assert.ok(fs.existsSync(filePath), `Missing preset model: ${spec.modelUrl}`);
@@ -23,26 +23,32 @@ describe("character assets", () => {
     }
   });
 
-  it("ships valid GLB files for custom Male/Female base armature and modular parts", () => {
+  it("ships local Draco decoder assets for compressed Pokemon GLBs", () => {
+    for (const file of ["draco_decoder.js", "draco_decoder.wasm", "draco_wasm_wrapper.js"]) {
+      assert.ok(
+        fs.existsSync(new URL(`../../../public/draco/${file}`, import.meta.url)),
+        `Missing Draco decoder file: ${file}`,
+      );
+    }
+  });
+
+  it("ships valid GLB files for all 4 custom avatar bases (2 Polyfork + 2 Quaternius) and accessories", () => {
     const required = [
-      "/characters/custom/Armature.glb",
-      "/characters/custom/Poses.glb",
-      "/characters/custom/NakedFullBody.glb",
-      "/characters/custom/Head_Male.glb",
-      "/characters/custom/Head_Female.glb",
-      "/characters/custom/Eyes_Male.glb",
-      "/characters/custom/Eyes_Female.glb",
-      "/characters/custom/Eyebrow_Male.glb",
-      "/characters/custom/Eyebrow_Female.glb",
-      "/characters/custom/Nose_Male.glb",
-      "/characters/custom/Nose_Female.glb",
-      "/characters/custom/Top_01.glb",
-      "/characters/custom/Bottom_01.glb",
-      "/characters/custom/Shoes_02.glb",
+      "/characters/custom/polyfork_female.glb",
+      "/characters/custom/polyfork_male.glb",
+      "/characters/custom/quaternius_female.glb",
+      "/characters/custom/quaternius_male.glb",
+      "/characters/accessories/hat_beanie.glb",
+      "/characters/accessories/hat_cap.glb",
+      "/characters/accessories/hat_straw.glb",
       "/characters/accessories/headphones.glb",
       "/characters/accessories/backpack.glb",
       "/characters/accessories/coffee_cup.glb",
       "/characters/accessories/book.glb",
+      "/characters/accessories/guitar.glb",
+      "/characters/accessories/magic_wand.glb",
+      "/characters/accessories/crown.glb",
+      "/characters/accessories/wizard_hat.glb",
     ];
     for (const rel of required) {
       const data = fs.readFileSync(new URL(`../../../public${rel}`, import.meta.url));
@@ -64,34 +70,48 @@ describe("characterModel v2 encoding & separation", () => {
     assert.equal(decoded.activePresetCode, "skin_doraemon");
   });
 
-  it("encodes and decodes v2 Custom Avatar keys for Male and Female", () => {
-    const male = {
+  it("encodes and decodes v2 Custom Avatar keys for all 4 Male/Female + Polyfork/Quaternius combos", () => {
+    const polyMale = {
       mode: "CUSTOM",
       activePresetCode: null,
       baseGender: "MALE",
+      baseStyle: "POLYFORK",
       bodyToneCode: "p2",
       headgearCode: "h10",
       outfitCode: "o7",
       accessoryCode: "a8",
       auraCode: "u4",
     };
-    const maleKey = model.encodeCharacterAvatarKey(male);
-    assert.equal(maleKey, "char:v2:c:m:p2:h10:o7:a8:u4");
-    assert.ok(maleKey.length <= 50);
-    assert.deepEqual(model.decodeCharacterAvatarKey(maleKey), male);
+    const polyMaleKey = model.encodeCharacterAvatarKey(polyMale);
+    assert.equal(polyMaleKey, "char:v2:c:m:p2:h10:o7:a8:u4");
+    assert.ok(polyMaleKey.length <= 50);
+    assert.deepEqual(model.decodeCharacterAvatarKey(polyMaleKey), polyMale);
 
-    const female = { ...male, baseGender: "FEMALE" };
-    const femaleKey = model.encodeCharacterAvatarKey(female);
-    assert.equal(femaleKey, "char:v2:c:f:p2:h10:o7:a8:u4");
-    assert.deepEqual(model.decodeCharacterAvatarKey(femaleKey), female);
+    const polyFemale = { ...polyMale, baseGender: "FEMALE" };
+    const polyFemaleKey = model.encodeCharacterAvatarKey(polyFemale);
+    assert.equal(polyFemaleKey, "char:v2:c:f:p2:h10:o7:a8:u4");
+    assert.deepEqual(model.decodeCharacterAvatarKey(polyFemaleKey), polyFemale);
+
+    const qMale = { ...polyMale, baseStyle: "QUATERNIUS" };
+    const qMaleKey = model.encodeCharacterAvatarKey(qMale);
+    assert.equal(qMaleKey, "char:v2:c:mq:p2:h10:o7:a8:u4");
+    assert.ok(qMaleKey.length <= 50);
+    assert.deepEqual(model.decodeCharacterAvatarKey(qMaleKey), qMale);
+
+    const qFemale = { ...polyFemale, baseStyle: "QUATERNIUS" };
+    const qFemaleKey = model.encodeCharacterAvatarKey(qFemale);
+    assert.equal(qFemaleKey, "char:v2:c:fq:p2:h10:o7:a8:u4");
+    assert.ok(qFemaleKey.length <= 50);
+    assert.deepEqual(model.decodeCharacterAvatarKey(qFemaleKey), qFemale);
   });
 
-  it("decodes legacy char:v1 keys as Custom Avatar for backward compatibility", () => {
+  it("decodes legacy char:v1 keys as Custom Avatar with POLYFORK default", () => {
     const decoded = model.decodeCharacterAvatarKey("char:v1:p1:h4:o2:a1:u3");
     assert.deepEqual(decoded, {
       mode: "CUSTOM",
       activePresetCode: null,
       baseGender: "FEMALE",
+      baseStyle: "POLYFORK",
       bodyToneCode: "p1",
       headgearCode: "h4",
       outfitCode: "o2",
@@ -112,6 +132,7 @@ describe("characterModel v2 encoding & separation", () => {
       mode: "CUSTOM",
       activePresetCode: null,
       baseGender: "MALE",
+      baseStyle: "POLYFORK",
       bodyToneCode: "p0",
       headgearCode: "h0",
       outfitCode: "o0",
@@ -156,7 +177,7 @@ describe("characterModel v2 encoding & separation", () => {
     assert.equal(model.isItemActiveInAppearance(custom, hatItem), true);
   });
 
-  it("parses a valid CharacterHub response with mode and baseGender", () => {
+  it("parses a valid CharacterHub response with mode, baseGender, and baseStyle", () => {
     const hub = model.parseCharacterHub({
       focusCoins: 450,
       mysteryBoxPrice: 400,
@@ -165,6 +186,7 @@ describe("characterModel v2 encoding & separation", () => {
         mode: "PRESET",
         activePresetCode: "skin_doraemon",
         baseGender: "MALE",
+        baseStyle: "QUATERNIUS",
         bodyToneCode: "p0",
         headgearCode: "h0",
         outfitCode: "o0",
@@ -180,5 +202,24 @@ describe("characterModel v2 encoding & separation", () => {
     assert.equal(hub.loadout.mode, "PRESET");
     assert.equal(hub.loadout.activePresetCode, "skin_doraemon");
     assert.equal(hub.loadout.baseGender, "MALE");
+    assert.equal(hub.loadout.baseStyle, "QUATERNIUS");
+  });
+
+  it("parses quest categories with MILESTONE fallback", () => {
+    const base = {
+      code: "Q1",
+      title: "Quest",
+      description: "Desc",
+      periodKey: "ONCE",
+      current: 1,
+      target: 1,
+      rewardCoins: 100,
+      completed: true,
+      claimed: false,
+    };
+    assert.equal(model.parseCharacterQuest({ ...base, category: "DAILY" }).category, "DAILY");
+    assert.equal(model.parseCharacterQuest({ ...base, category: "WEEKLY" }).category, "WEEKLY");
+    assert.equal(model.parseCharacterQuest({ ...base, category: "MILESTONE" }).category, "MILESTONE");
+    assert.equal(model.parseCharacterQuest(base).category, "MILESTONE");
   });
 });

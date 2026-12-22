@@ -12,6 +12,7 @@ import {
   parseCharacterItem,
   parseCharacterLoadout,
   parseCharacterPreset,
+  type CharacterBaseStyle,
   type CharacterGender,
   type CharacterHubData,
   type CharacterMode,
@@ -35,6 +36,7 @@ export type UpdateLoadoutPayload = {
   mode: CharacterMode;
   activePresetCode?: string | null;
   baseGender?: CharacterGender;
+  baseStyle?: CharacterBaseStyle;
   bodyToneCode?: string;
   headgearCode?: string;
   outfitCode?: string;
@@ -123,6 +125,7 @@ export function unlockItemMutation(userId: string, generation: number) {
           ),
         };
       });
+      void client.invalidateQueries({ queryKey: characterKey(userId) });
     },
   });
 }
@@ -157,6 +160,7 @@ export function openMysteryBoxMutation(userId: string, generation: number) {
           ),
         };
       });
+      void client.invalidateQueries({ queryKey: characterKey(userId) });
     },
   });
 }
@@ -166,6 +170,7 @@ export function createPresetMutation(userId: string, generation: number) {
     mutationFn: async (payload: {
       name: string;
       baseGender?: CharacterGender;
+      baseStyle?: CharacterBaseStyle;
       bodyToneCode?: string;
       headgearCode?: string;
       outfitCode?: string;

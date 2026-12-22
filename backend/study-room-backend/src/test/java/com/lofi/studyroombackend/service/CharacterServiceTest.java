@@ -15,6 +15,7 @@ import com.lofi.studyroombackend.entity.UserCharacterLoadoutEntity;
 import com.lofi.studyroombackend.entity.UserCharacterPresetEntity;
 import com.lofi.studyroombackend.entity.UserEntity;
 import com.lofi.studyroombackend.entity.UserQuestClaimEntity;
+import com.lofi.studyroombackend.entity.enums.CharacterBaseStyle;
 import com.lofi.studyroombackend.entity.enums.CharacterGender;
 import com.lofi.studyroombackend.entity.enums.CharacterItemCategory;
 import com.lofi.studyroombackend.entity.enums.CharacterMode;
@@ -127,6 +128,16 @@ class CharacterServiceTest {
         assertEquals("char:v2:c:m:p0:h0:o0:a0:u0", customMale);
         assertTrue(customMale.length() <= 50);
 
+        String quaterniusFemale = CharacterServiceImpl.encodeCustomAvatarKey(
+                CharacterGender.FEMALE, CharacterBaseStyle.QUATERNIUS, "p4", "h10", "o12", "a11", "u10");
+        assertEquals("char:v2:c:fq:p4:h10:o12:a11:u10", quaterniusFemale);
+        assertTrue(quaterniusFemale.length() <= 50);
+
+        String quaterniusMale = CharacterServiceImpl.encodeCustomAvatarKey(
+                CharacterGender.MALE, CharacterBaseStyle.QUATERNIUS, "p0", "h0", "o0", "a0", "u0");
+        assertEquals("char:v2:c:mq:p0:h0:o0:a0:u0", quaterniusMale);
+        assertTrue(quaterniusMale.length() <= 50);
+
         String presetKey = CharacterServiceImpl.encodePresetAvatarKey("s8");
         assertEquals("char:v2:p:s8", presetKey);
         assertTrue(presetKey.length() <= 50);
@@ -138,11 +149,18 @@ class CharacterServiceTest {
         when(gamificationProfileRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
         when(characterItemRepository.findAllByOrderBySortOrderAsc()).thenReturn(catalog);
         when(userCharacterItemRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(userCharacterItemRepository.countByUserId(user.getId())).thenReturn(3L);
         when(userCharacterLoadoutRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
         when(userCharacterPresetRepository.findByUserIdOrderByCreatedAtAsc(user.getId())).thenReturn(List.of());
         when(userQuestClaimRepository.findByUserId(user.getId())).thenReturn(List.of());
         when(studySessionRepository.sumDurationMinutesInRange(
                 eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(25L);
+        when(studySessionRepository.countByUserIdAndStatusInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(2L);
+        when(studySessionRepository.countDistinctRoomsInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(3L);
+        when(studySessionRepository.sumDurationMinutes(
+                user.getId(), StudySessionStatus.COMPLETED)).thenReturn(320L);
         when(studySessionRepository.countByUserIdAndStatus(user.getId(), StudySessionStatus.COMPLETED)).thenReturn(1L);
 
         CharacterHubResponse hub = service.getCharacterHub(user.getId(), "Asia/Ho_Chi_Minh");
@@ -152,9 +170,25 @@ class CharacterServiceTest {
         assertEquals(5, hub.maxPresets());
         assertEquals(CharacterMode.CUSTOM, hub.loadout().mode());
         assertEquals(CharacterGender.FEMALE, hub.loadout().baseGender());
+        assertEquals(CharacterBaseStyle.POLYFORK, hub.loadout().baseStyle());
         assertEquals("char:v2:c:f:p0:h0:o0:a0:u0", hub.loadout().avatarKey());
-        assertTrue(hub.quests().stream().anyMatch(q -> q.code().equals("WELCOME_WARDROBE") && q.completed() && !q.claimed()));
+        assertEquals(17, hub.quests().size());
+        assertEquals(6, hub.quests().stream().filter(q -> q.category().equals("DAILY")).count());
+        assertEquals(4, hub.quests().stream().filter(q -> q.category().equals("WEEKLY")).count());
+        assertEquals(7, hub.quests().stream().filter(q -> q.category().equals("MILESTONE")).count());
+        assertTrue(hub.quests().stream().filter(q -> q.category().equals("WEEKLY"))
+                .allMatch(q -> q.periodKey().equals("2026-W52")));
+        assertTrue(hub.quests().stream().filter(q -> q.category().equals("MILESTONE"))
+                .allMatch(q -> q.periodKey().equals("ONCE")));
+        assertTrue(hub.quests().stream().anyMatch(q ->
+                q.code().equals("DAILY_CHECKIN") && q.completed() && q.rewardCoins() == 100));
+        assertTrue(hub.quests().stream().anyMatch(q ->
+                q.code().equals("WEEKLY_ROOMS_3") && q.completed() && q.periodKey().equals("2026-W52")));
+        assertTrue(hub.quests().stream().anyMatch(q ->
+                q.code().equals("WELCOME_WARDROBE") && q.completed() && !q.claimed() && q.rewardCoins() == 500));
         assertTrue(hub.quests().stream().anyMatch(q -> q.code().equals("DAILY_FOCUS_25") && q.completed()));
+        assertTrue(hub.quests().stream().anyMatch(q -> q.code().equals("TOTAL_FOCUS_300") && q.completed()));
+        assertTrue(hub.quests().stream().anyMatch(q -> q.code().equals("COLLECTOR_3") && q.completed()));
     }
 
     @Test
@@ -180,10 +214,39 @@ class CharacterServiceTest {
 
         assertEquals(CharacterMode.CUSTOM, res.mode());
         assertEquals(CharacterGender.MALE, res.baseGender());
+        assertEquals(CharacterBaseStyle.POLYFORK, res.baseStyle());
         assertEquals("char:v2:c:m:p0:h1:o0:a0:u0", res.avatarKey());
         assertEquals("/room-assets/study-corner.jpg", res.stageSceneKey());
         assertEquals("char:v2:c:m:p0:h1:o0:a0:u0", user.getAvatarKey());
         verify(roomPresenceService).refreshUserAvatar(user.getId(), "char:v2:c:m:p0:h1:o0:a0:u0");
+    }
+
+    @Test
+    void updateLoadout_customModeSupportsQuaterniusStyle() {
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(characterItemRepository.findAllByOrderBySortOrderAsc()).thenReturn(catalog);
+        when(userCharacterItemRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(userCharacterLoadoutRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
+        when(userCharacterLoadoutRepository.save(any(UserCharacterLoadoutEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(userRepository.save(any(UserEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateCharacterLoadoutRequest req = new UpdateCharacterLoadoutRequest();
+        req.setMode(CharacterMode.CUSTOM);
+        req.setBaseGender(CharacterGender.FEMALE);
+        req.setBaseStyle(CharacterBaseStyle.QUATERNIUS);
+        req.setBodyToneCode("p0");
+        req.setHeadgearCode("h0");
+        req.setOutfitCode("o0");
+        req.setAccessoryCode("a0");
+        req.setAuraCode("u0");
+
+        CharacterLoadoutResponse res = service.updateLoadout(user.getId(), req);
+
+        assertEquals(CharacterMode.CUSTOM, res.mode());
+        assertEquals(CharacterGender.FEMALE, res.baseGender());
+        assertEquals(CharacterBaseStyle.QUATERNIUS, res.baseStyle());
+        assertEquals("char:v2:c:fq:p0:h0:o0:a0:u0", res.avatarKey());
+        verify(roomPresenceService).refreshUserAvatar(user.getId(), "char:v2:c:fq:p0:h0:o0:a0:u0");
     }
 
     @Test
@@ -337,6 +400,7 @@ class CharacterServiceTest {
         CreateCharacterPresetRequest req = new CreateCharacterPresetRequest();
         req.setName("Đêm học bài");
         req.setBaseGender(CharacterGender.MALE);
+        req.setBaseStyle(CharacterBaseStyle.QUATERNIUS);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.createPreset(user.getId(), req));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
@@ -355,14 +419,16 @@ class CharacterServiceTest {
         CharacterPresetResponse created = service.createPreset(user.getId(), req);
         assertEquals("Đêm học bài", created.name());
         assertEquals(CharacterGender.MALE, created.baseGender());
-        assertEquals("char:v2:c:m:p0:h0:o0:a0:u0", created.avatarKey());
+        assertEquals(CharacterBaseStyle.QUATERNIUS, created.baseStyle());
+        assertEquals("char:v2:c:mq:p0:h0:o0:a0:u0", created.avatarKey());
 
-        // Applying a custom preset switches loadout back to CUSTOM mode with saved gender
+        // Applying a custom preset switches loadout back to CUSTOM mode with saved gender & style
         UserCharacterPresetEntity entity = new UserCharacterPresetEntity();
         entity.setId(created.id());
         entity.setUser(user);
         entity.setName("Đêm học bài");
         entity.setBaseGender(CharacterGender.MALE);
+        entity.setBaseStyle(CharacterBaseStyle.QUATERNIUS);
         entity.setBodyToneCode("p0");
         entity.setHeadgearCode("h0");
         entity.setOutfitCode("o0");
@@ -376,7 +442,8 @@ class CharacterServiceTest {
         CharacterLoadoutResponse applied = service.applyPreset(user.getId(), created.id());
         assertEquals(CharacterMode.CUSTOM, applied.mode());
         assertEquals(CharacterGender.MALE, applied.baseGender());
-        assertEquals("char:v2:c:m:p0:h0:o0:a0:u0", applied.avatarKey());
+        assertEquals(CharacterBaseStyle.QUATERNIUS, applied.baseStyle());
+        assertEquals("char:v2:c:mq:p0:h0:o0:a0:u0", applied.avatarKey());
     }
 
     @Test
@@ -389,14 +456,21 @@ class CharacterServiceTest {
         when(gamificationProfileRepository.findByUserId(user.getId())).thenReturn(Optional.of(gp));
         when(studySessionRepository.sumDurationMinutesInRange(
                 eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(0L);
+        when(studySessionRepository.countByUserIdAndStatusInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(0L);
+        when(studySessionRepository.countDistinctRoomsInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(0L);
+        when(studySessionRepository.sumDurationMinutes(
+                user.getId(), StudySessionStatus.COMPLETED)).thenReturn(0L);
         when(studySessionRepository.countByUserIdAndStatus(user.getId(), StudySessionStatus.COMPLETED)).thenReturn(0L);
+        when(userCharacterItemRepository.countByUserId(user.getId())).thenReturn(0L);
         when(userQuestClaimRepository.findByUserId(user.getId())).thenReturn(List.of());
         when(userQuestClaimRepository.existsByUserIdAndQuestCodeAndPeriodKey(user.getId(), "WELCOME_WARDROBE", "ONCE"))
                 .thenReturn(false);
 
         ClaimQuestResponse claimed = service.claimQuest(user.getId(), "WELCOME_WARDROBE", "Asia/Ho_Chi_Minh");
-        assertEquals(300, claimed.coinsAwarded());
-        assertEquals(350, claimed.focusCoins());
+        assertEquals(500, claimed.coinsAwarded());
+        assertEquals(550, claimed.focusCoins());
         verify(userQuestClaimRepository).save(any(UserQuestClaimEntity.class));
 
         when(userQuestClaimRepository.existsByUserIdAndQuestCodeAndPeriodKey(user.getId(), "WELCOME_WARDROBE", "ONCE"))
@@ -405,5 +479,38 @@ class CharacterServiceTest {
                 () -> service.claimQuest(user.getId(), "WELCOME_WARDROBE", "Asia/Ho_Chi_Minh"));
         assertEquals(HttpStatus.CONFLICT, dup.getStatusCode());
         assertFalse(dup.getReason() == null || dup.getReason().isBlank());
+    }
+
+    @Test
+    void claimQuest_supportsDailyAndWeeklyPeriodKeys() {
+        GamificationProfileEntity gp = new GamificationProfileEntity();
+        gp.setUser(user);
+        gp.setFocusCoins(100);
+
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(gamificationProfileRepository.findByUserId(user.getId())).thenReturn(Optional.of(gp));
+        when(studySessionRepository.sumDurationMinutesInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(0L);
+        when(studySessionRepository.countByUserIdAndStatusInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(0L);
+        when(studySessionRepository.countDistinctRoomsInRange(
+                eq(user.getId()), eq(StudySessionStatus.COMPLETED), any(), any())).thenReturn(3L);
+        when(studySessionRepository.sumDurationMinutes(
+                user.getId(), StudySessionStatus.COMPLETED)).thenReturn(0L);
+        when(studySessionRepository.countByUserIdAndStatus(user.getId(), StudySessionStatus.COMPLETED)).thenReturn(0L);
+        when(userCharacterItemRepository.countByUserId(user.getId())).thenReturn(0L);
+        when(userQuestClaimRepository.findByUserId(user.getId())).thenReturn(List.of());
+        when(userQuestClaimRepository.existsByUserIdAndQuestCodeAndPeriodKey(
+                user.getId(), "DAILY_CHECKIN", "2026-12-21")).thenReturn(false);
+        when(userQuestClaimRepository.existsByUserIdAndQuestCodeAndPeriodKey(
+                user.getId(), "WEEKLY_ROOMS_3", "2026-W52")).thenReturn(false);
+
+        ClaimQuestResponse dailyClaim = service.claimQuest(user.getId(), "DAILY_CHECKIN", "Asia/Ho_Chi_Minh");
+        assertEquals(100, dailyClaim.coinsAwarded());
+        assertEquals(200, dailyClaim.focusCoins());
+
+        ClaimQuestResponse weeklyClaim = service.claimQuest(user.getId(), "WEEKLY_ROOMS_3", "Asia/Ho_Chi_Minh");
+        assertEquals(700, weeklyClaim.coinsAwarded());
+        assertEquals(900, weeklyClaim.focusCoins());
     }
 }

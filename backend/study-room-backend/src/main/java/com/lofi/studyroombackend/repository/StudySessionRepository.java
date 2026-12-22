@@ -101,6 +101,18 @@ public interface StudySessionRepository extends JpaRepository<StudySessionEntity
             @Param("fromInstant") Instant fromInstant,
             @Param("toInstant") Instant toInstant);
 
+    @Query("""
+            SELECT COUNT(DISTINCT s.room.id) FROM StudySessionEntity s
+            WHERE s.user.id = :userId
+              AND s.status = :status
+              AND s.startedAt >= :fromInstant
+              AND s.startedAt < :toInstant""")
+    long countDistinctRoomsInRange(
+            @Param("userId") UUID userId,
+            @Param("status") StudySessionStatus status,
+            @Param("fromInstant") Instant fromInstant,
+            @Param("toInstant") Instant toInstant);
+
     // Bảng xếp hạng tuần (TSK-27): gộp theo user trên các phiên COMPLETED trong khoảng [weekStartInstant, weekEndInstant).
     // Xếp hạng theo tổng phút tập trung giảm dần, hòa thì ưu tiên số phiên nhiều hơn, sau đó theo tên hiển thị.
     @Query("""

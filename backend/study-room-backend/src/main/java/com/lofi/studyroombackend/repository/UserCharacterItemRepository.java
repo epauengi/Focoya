@@ -12,4 +12,6 @@ public interface UserCharacterItemRepository extends JpaRepository<UserCharacter
     List<UserCharacterItemEntity> findByUserId(UUID userId);
 
     boolean existsByUserIdAndItemId(UUID userId, UUID itemId);
+
+    long countByUserId(UUID userId);
 }

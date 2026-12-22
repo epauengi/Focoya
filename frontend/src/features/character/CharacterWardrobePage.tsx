@@ -19,6 +19,7 @@ import { CharacterAvatarImage } from "./CharacterAvatarImage";
 import { CharacterStage3D } from "./CharacterStage3D";
 import {
   applyItemToAppearance,
+  BASE_STYLE_LABELS,
   CATEGORY_LABELS,
   DEFAULT_PRESET_CODE,
   getPresetSpec,
@@ -29,12 +30,14 @@ import {
   sameAppearance,
   STAGE_SCENES,
   type CharacterAppearance,
+  type CharacterBaseStyle,
   type CharacterGender,
   type CharacterHubData,
   type CharacterItem,
   type CharacterItemCategory,
   type CharacterMode,
   type CharacterPose,
+  type CharacterQuestCategory,
   type MysteryBoxResult,
 } from "./characterModel";
 import {
@@ -58,6 +61,12 @@ const CUSTOM_TAB_ORDER: CustomTab[] = [
   "ACCESSORY",
   "BODY_TONE",
   "AURA",
+];
+
+const QUEST_TABS: Array<{ id: CharacterQuestCategory; label: string }> = [
+  { id: "DAILY", label: "Hằng ngày" },
+  { id: "WEEKLY", label: "Hằng tuần" },
+  { id: "MILESTONE", label: "Cột mốc" },
 ];
 
 const formatCoins = new Intl.NumberFormat("vi-VN").format;
@@ -137,6 +146,7 @@ function CharacterWardrobeStudio({
     mode: "CUSTOM",
     activePresetCode: null,
     baseGender: hub.loadout.baseGender,
+    baseStyle: hub.loadout.baseStyle,
     bodyToneCode: hub.loadout.bodyToneCode,
     headgearCode: hub.loadout.headgearCode,
     outfitCode: hub.loadout.outfitCode,
@@ -145,6 +155,7 @@ function CharacterWardrobeStudio({
   });
 
   const [openDialog, setOpenDialog] = useState<DialogType>(null);
+  const [questTab, setQuestTab] = useState<CharacterQuestCategory>("DAILY");
   const [presetName, setPresetName] = useState("");
   const [boxResult, setBoxResult] = useState<MysteryBoxResult | null>(null);
   const [actionError, setActionError] = useState("");
@@ -194,6 +205,7 @@ function CharacterWardrobeStudio({
       mode: "CUSTOM",
       activePresetCode: null,
       baseGender: hub.loadout.baseGender,
+      baseStyle: hub.loadout.baseStyle,
       bodyToneCode: hub.loadout.bodyToneCode,
       headgearCode: hub.loadout.headgearCode,
       outfitCode: hub.loadout.outfitCode,
@@ -270,6 +282,11 @@ function CharacterWardrobeStudio({
     setCustomDraft((prev) => ({ ...prev, baseGender: gender }));
   }
 
+  function handleSelectCustomStyle(style: CharacterBaseStyle) {
+    setActionError("");
+    setCustomDraft((prev) => ({ ...prev, baseStyle: style }));
+  }
+
   function handleSelectCustomItem(item: CharacterItem) {
     setActionError("");
     setCustomDraft((prev) => applyItemToAppearance(prev, item));
@@ -323,6 +340,7 @@ function CharacterWardrobeStudio({
       await loadoutMutation.mutateAsync({
         mode: "CUSTOM",
         baseGender: customDraft.baseGender,
+        baseStyle: customDraft.baseStyle,
         bodyToneCode: customDraft.bodyToneCode,
         headgearCode: customDraft.headgearCode,
         outfitCode: customDraft.outfitCode,
@@ -347,6 +365,7 @@ function CharacterWardrobeStudio({
         await loadoutMutation.mutateAsync({
           mode: "CUSTOM",
           baseGender: customDraft.baseGender,
+          baseStyle: customDraft.baseStyle,
           bodyToneCode: customDraft.bodyToneCode,
           headgearCode: customDraft.headgearCode,
           outfitCode: customDraft.outfitCode,
@@ -381,6 +400,7 @@ function CharacterWardrobeStudio({
       await loadoutMutation.mutateAsync({
         mode: "CUSTOM",
         baseGender: next.baseGender,
+        baseStyle: next.baseStyle,
         bodyToneCode: next.bodyToneCode,
         headgearCode: next.headgearCode,
         outfitCode: next.outfitCode,
@@ -406,6 +426,7 @@ function CharacterWardrobeStudio({
       await createPresetMut.mutateAsync({
         name: trimmed,
         baseGender: customDraft.baseGender,
+        baseStyle: customDraft.baseStyle,
         bodyToneCode: customDraft.bodyToneCode,
         headgearCode: customDraft.headgearCode,
         outfitCode: customDraft.outfitCode,
@@ -428,6 +449,7 @@ function CharacterWardrobeStudio({
         mode: "CUSTOM",
         activePresetCode: null,
         baseGender: loadout.baseGender,
+        baseStyle: loadout.baseStyle,
         bodyToneCode: loadout.bodyToneCode,
         headgearCode: loadout.headgearCode,
         outfitCode: loadout.outfitCode,
@@ -529,7 +551,7 @@ function CharacterWardrobeStudio({
                 <SlidersHorizontal size={18} aria-hidden="true" />
                 <span className="char-mode-btn__text">
                   <strong>Tùy chỉnh Avatar</strong>
-                  <span>Mẫu Nam / Nữ · Phối đồ riêng</span>
+                  <span>2 mẫu Nam · 2 mẫu Nữ · Phối đồ riêng</span>
                 </span>
               </button>
             </nav>
@@ -596,23 +618,43 @@ function CharacterWardrobeStudio({
               <div className="char-panel-section" aria-label="Xưởng tùy chỉnh Avatar">
                 {/* Base Gender Template Switcher + Custom Tools */}
                 <div className="char-custom-toolbar">
-                  <div className="char-gender-toggle" role="group" aria-label="Chọn mẫu nhân vật gốc">
-                    <button
-                      type="button"
-                      className="char-gender-btn"
-                      aria-pressed={customDraft.baseGender === "FEMALE"}
-                      onClick={() => handleSelectCustomGender("FEMALE")}
-                    >
-                      Mẫu Nữ
-                    </button>
-                    <button
-                      type="button"
-                      className="char-gender-btn"
-                      aria-pressed={customDraft.baseGender === "MALE"}
-                      onClick={() => handleSelectCustomGender("MALE")}
-                    >
-                      Mẫu Nam
-                    </button>
+                  <div className="char-base-controls">
+                    <div className="char-gender-toggle" role="group" aria-label="Chọn giới tính mẫu">
+                      <button
+                        type="button"
+                        className="char-gender-btn"
+                        aria-pressed={customDraft.baseGender === "FEMALE"}
+                        onClick={() => handleSelectCustomGender("FEMALE")}
+                      >
+                        Mẫu Nữ
+                      </button>
+                      <button
+                        type="button"
+                        className="char-gender-btn"
+                        aria-pressed={customDraft.baseGender === "MALE"}
+                        onClick={() => handleSelectCustomGender("MALE")}
+                      >
+                        Mẫu Nam
+                      </button>
+                    </div>
+                    <div className="char-style-toggle" role="group" aria-label="Chọn phong cách mẫu">
+                      <button
+                        type="button"
+                        className="char-style-btn"
+                        aria-pressed={customDraft.baseStyle === "POLYFORK"}
+                        onClick={() => handleSelectCustomStyle("POLYFORK")}
+                      >
+                        {BASE_STYLE_LABELS.POLYFORK}
+                      </button>
+                      <button
+                        type="button"
+                        className="char-style-btn"
+                        aria-pressed={customDraft.baseStyle === "QUATERNIUS"}
+                        onClick={() => handleSelectCustomStyle("QUATERNIUS")}
+                      >
+                        {BASE_STYLE_LABELS.QUATERNIUS}
+                      </button>
+                    </div>
                   </div>
 
                   <div className="char-custom-utilities">
@@ -726,8 +768,8 @@ function CharacterWardrobeStudio({
                 </h2>
                 <span>
                   {studioMode === "PRESET"
-                    ? "Nhân vật có sẵn · Thiết kế cố định"
-                    : "Avatar tùy chỉnh · Kéo để xoay"}
+                    ? "Nhân vật có sẵn, thiết kế cố định"
+                    : `${BASE_STYLE_LABELS[customDraft.baseStyle]}, kéo để xoay`}
                 </span>
               </div>
             </div>
@@ -928,46 +970,87 @@ function CharacterWardrobeStudio({
           </div>
 
           <div className="char-dialog__body">
-            {openDialog === "quests" &&
-              hub.quests.map((quest) => {
-                const pct = Math.min(100, Math.round((quest.current / Math.max(quest.target, 1)) * 100));
-                return (
-                  <article key={quest.code} className="char-quest-card">
-                    <div className="char-quest-card__top">
-                      <div>
-                        <strong>{quest.title}</strong>
-                        <p>{quest.description}</p>
-                      </div>
-                      <span className="char-quest-reward">+{formatCoins(quest.rewardCoins)} xu</span>
-                    </div>
-                    <div className="char-quest-bar" aria-hidden="true">
-                      <div
-                        className={`char-quest-bar__fill${quest.completed ? " char-quest-bar__fill--done" : ""}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <div className="char-quest-card__foot">
-                      <span>
-                        Tiến độ: {quest.current}/{quest.target}
-                      </span>
-                      {quest.claimed ? (
-                        <span>Đã nhận</span>
-                      ) : quest.completed ? (
+            {openDialog === "quests" && (() => {
+              const filteredQuests = hub.quests
+                .filter((quest) => quest.category === questTab)
+                .sort((a, b) => {
+                  const rank = (q: typeof a) => (q.completed && !q.claimed ? 0 : !q.claimed ? 1 : 2);
+                  return rank(a) - rank(b);
+                });
+
+              return (
+                <>
+                  <p className="char-quest-banner">
+                    Học tập trong phòng nhận <strong>10 xu/phút</strong> · +50 xu phiên ≥25p · +150 xu phiên ≥50p · +20%/40% thưởng chuỗi · +200 xu mục tiêu ngày.
+                  </p>
+                  <div className="char-quest-tabs" role="tablist" aria-label="Nhóm nhiệm vụ">
+                    {QUEST_TABS.map((tab) => {
+                      const claimableCount = hub.quests.filter(
+                        (q) => q.category === tab.id && q.completed && !q.claimed,
+                      ).length;
+                      return (
                         <button
+                          key={tab.id}
                           type="button"
-                          className="char-quest-claim"
-                          disabled={claimQuestMut.isPending}
-                          onClick={() => { void handleClaimQuest(quest.code, quest.title); }}
+                          role="tab"
+                          aria-selected={questTab === tab.id}
+                          className="char-quest-tab"
+                          onClick={() => setQuestTab(tab.id)}
                         >
-                          Nhận thưởng
+                          <span>{tab.label}</span>
+                          {claimableCount > 0 && (
+                            <span className="char-quest-tab__badge">{claimableCount}</span>
+                          )}
                         </button>
-                      ) : (
-                        <span>Chưa hoàn thành</span>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
+                      );
+                    })}
+                  </div>
+                  {filteredQuests.length === 0 ? (
+                    <p className="char-status-note">Chưa có nhiệm vụ trong nhóm này.</p>
+                  ) : (
+                    filteredQuests.map((quest) => {
+                      const pct = Math.min(100, Math.round((quest.current / Math.max(quest.target, 1)) * 100));
+                      return (
+                        <article key={quest.code} className="char-quest-card">
+                          <div className="char-quest-card__top">
+                            <div>
+                              <strong>{quest.title}</strong>
+                              <p>{quest.description}</p>
+                            </div>
+                            <span className="char-quest-reward">+{formatCoins(quest.rewardCoins)} xu</span>
+                          </div>
+                          <div className="char-quest-bar" aria-hidden="true">
+                            <div
+                              className={`char-quest-bar__fill${quest.completed ? " char-quest-bar__fill--done" : ""}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="char-quest-card__foot">
+                            <span>
+                              Tiến độ: {quest.current}/{quest.target}
+                            </span>
+                            {quest.claimed ? (
+                              <span>Đã nhận</span>
+                            ) : quest.completed ? (
+                              <button
+                                type="button"
+                                className="char-quest-claim"
+                                disabled={claimQuestMut.isPending}
+                                onClick={() => { void handleClaimQuest(quest.code, quest.title); }}
+                              >
+                                Nhận thưởng
+                              </button>
+                            ) : (
+                              <span>Chưa hoàn thành</span>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })
+                  )}
+                </>
+              );
+            })()}
 
             {openDialog === "box" && (
               <div className="char-box-stage">
@@ -1076,7 +1159,7 @@ function CharacterWardrobeStudio({
                         <div className="char-preset-row__info">
                           <strong>{preset.name}</strong>
                           <span className="char-status-note">
-                            Mẫu {preset.baseGender === "MALE" ? "Nam" : "Nữ"}
+                            Mẫu {preset.baseGender === "MALE" ? "Nam" : "Nữ"} ({BASE_STYLE_LABELS[preset.baseStyle]})
                           </span>
                         </div>
                         <div className="char-preset-row__actions">

@@ -1,5 +1,6 @@
 package com.lofi.studyroombackend.entity;
 
+import com.lofi.studyroombackend.entity.enums.CharacterBaseStyle;
 import com.lofi.studyroombackend.entity.enums.CharacterGender;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -45,6 +46,10 @@ public class UserCharacterPresetEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "base_gender", length = 12)
     private CharacterGender baseGender = CharacterGender.FEMALE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "base_style", length = 16)
+    private CharacterBaseStyle baseStyle = CharacterBaseStyle.POLYFORK;
 
     @Column(name = "body_tone_code", nullable = false, length = 8)
     private String bodyToneCode = "p0";
