@@ -664,5 +664,14 @@ describe("studySession identity, API validation & cross-tab lock", () => {
       );
       assert.equal(startCalls, 1);
     });
+
+    it("preserves coinsEarned returned by finishStudySession", async () => {
+      const identity = captureStudyIdentity(ROOM_ID);
+      globalThis.__STUDY_SESSION_TEST_API_REQUEST__ = async () =>
+        jsonResponse(makeFinishedSession({ coinsEarned: 300 }), 200);
+
+      const session = await finishStudySession(identity, SESSION_ID);
+      assert.equal(session.coinsEarned, 300);
+    });
   });
 });

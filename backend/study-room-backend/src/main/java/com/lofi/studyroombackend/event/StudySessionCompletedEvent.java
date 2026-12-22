@@ -18,6 +18,7 @@ public class StudySessionCompletedEvent {
     private final UUID userId;
     private final int durationMinutes;
     private final int xpEarned;
+    private int coinsEarned;
     private final List<BadgeEntity> newlyUnlockedBadges = new ArrayList<>();
 
     public StudySessionCompletedEvent(UUID sessionId, UUID userId, int durationMinutes, int xpEarned) {
@@ -25,6 +26,10 @@ public class StudySessionCompletedEvent {
         this.userId = userId;
         this.durationMinutes = durationMinutes;
         this.xpEarned = xpEarned;
+    }
+
+    public void setCoinsEarned(int coinsEarned) {
+        this.coinsEarned = Math.max(coinsEarned, 0);
     }
 
     public void addNewlyUnlockedBadges(List<BadgeEntity> badges) {

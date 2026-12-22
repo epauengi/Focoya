@@ -25,6 +25,7 @@ export type StudySession = {
   endedAt: string | null;
   durationMinutes: number | null;
   xpEarned: number;
+  coinsEarned?: number;
   newlyUnlockedBadges?: UnlockedBadge[];
 };
 
@@ -138,6 +139,10 @@ function parseStudySession(value: unknown, httpStatus: number): StudySession {
   }
 
   const newlyUnlockedBadges = parseUnlockedBadges(raw.newlyUnlockedBadges);
+  const coinsEarned =
+    typeof raw.coinsEarned === "number" && Number.isInteger(raw.coinsEarned) && raw.coinsEarned >= 0
+      ? raw.coinsEarned
+      : undefined;
 
   if (raw.status === "IN_PROGRESS") {
     if (raw.endedAt !== null || raw.durationMinutes !== null || raw.xpEarned !== 0) {
@@ -152,6 +157,7 @@ function parseStudySession(value: unknown, httpStatus: number): StudySession {
       endedAt: null,
       durationMinutes: null,
       xpEarned: raw.xpEarned,
+      ...(coinsEarned !== undefined ? { coinsEarned } : {}),
       ...(newlyUnlockedBadges.length > 0 ? { newlyUnlockedBadges } : {}),
     };
   }
@@ -176,6 +182,7 @@ function parseStudySession(value: unknown, httpStatus: number): StudySession {
     endedAt: raw.endedAt,
     durationMinutes: raw.durationMinutes,
     xpEarned: raw.xpEarned,
+    ...(coinsEarned !== undefined ? { coinsEarned } : {}),
     ...(newlyUnlockedBadges.length > 0 ? { newlyUnlockedBadges } : {}),
   };
 }

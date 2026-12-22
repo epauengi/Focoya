@@ -20,13 +20,20 @@ public class StudySessionResponse {
     private Instant endedAt;          // null khi phiên đang chạy
     private Integer durationMinutes;  // null khi phiên đang chạy
     private int xpEarned;             // 0 nếu phiên đang chạy hoặc bị hủy
+    private int coinsEarned;          // Xu Tập Trung nhận được khi phiên COMPLETED
     private List<BadgeResponse> newlyUnlockedBadges;
 
     public StudySessionResponse(StudySessionEntity session) {
-        this(session, List.of());
+        this(session, List.of(), 0);
     }
 
     public StudySessionResponse(StudySessionEntity session, List<BadgeEntity> newlyUnlockedBadges) {
+        this(session, newlyUnlockedBadges, 0);
+    }
+
+    public StudySessionResponse(StudySessionEntity session,
+                                List<BadgeEntity> newlyUnlockedBadges,
+                                int coinsEarned) {
         this.id = session.getId();
         this.userId = session.getUser().getId();
         this.roomId = session.getRoom().getId();
@@ -35,6 +42,7 @@ public class StudySessionResponse {
         this.endedAt = session.getEndedAt();
         this.durationMinutes = session.getDurationMinutes();
         this.xpEarned = session.getXpEarned();
+        this.coinsEarned = Math.max(coinsEarned, 0);
         this.newlyUnlockedBadges = newlyUnlockedBadges == null
                 ? List.of()
                 : newlyUnlockedBadges.stream().map(BadgeResponse::new).toList();

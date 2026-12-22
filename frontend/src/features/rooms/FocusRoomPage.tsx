@@ -6,6 +6,7 @@ import { type Room, type RoomTheme } from './rooms';
 import { usePomodoro } from './usePomodoro';
 import { dashboardKeys } from '../dashboard/dashboardQueries';
 import { profileQuery } from '../profile/profileQueries';
+import { characterKey } from '../character/characterQueries';
 import { getSession } from '../../auth/session';
 import { useRoomPreferences } from './RoomsLayout';
 import {
@@ -83,6 +84,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
     void queryClient.invalidateQueries({ queryKey: profileQuery(userId).queryKey, exact: true, refetchType: 'active' });
     void queryClient.invalidateQueries({ queryKey: dashboardKeys.myBadges });
     void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+    void queryClient.invalidateQueries({ queryKey: characterKey(userId) });
   }, [queryClient]);
   const timer = usePomodoro({
     roomId: room.id,
