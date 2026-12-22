@@ -30,4 +30,7 @@ public class CreateCharacterPresetRequest {
 
     @Pattern(regexp = "^u[0-9]{1,2}$", message = "Mã hào quang không hợp lệ")
     private String auraCode;
+
+    @Pattern(regexp = "^f[0-9]{1,2}$", message = "Mã khung avatar không hợp lệ")
+    private String frameCode;
 }

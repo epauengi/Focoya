@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   BookmarkPlus,
@@ -12,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { getSession, getSessionGeneration, subscribeSession } from "@/auth/session";
+import { ProfileAvatar } from "../profile/ProfileAvatar";
 import { useRoomPreferences } from "../rooms/RoomsLayout";
 import { CharacterAvatarImage } from "./CharacterAvatarImage";
 import { CharacterStage3D } from "./CharacterStage3D";
@@ -19,7 +21,9 @@ import {
   applyItemToAppearance,
   CATEGORY_LABELS,
   DEFAULT_CHARACTER_APPEARANCE,
+  encodeCharacterAvatarKey,
   isItemActiveInAppearance,
+  normalizeFrameCode,
   parseBundleConfig,
   RARITY_LABELS,
   sameAppearance,
@@ -53,7 +57,15 @@ const TAB_ORDER: CatalogTab[] = [
   "ACCESSORY",
   "BODY_TONE",
   "AURA",
+  "AVATAR_FRAME",
 ];
+
+function resolveInitialTab(rawTab: string | null): CatalogTab {
+  if (rawTab && (TAB_ORDER as string[]).includes(rawTab)) {
+    return rawTab as CatalogTab;
+  }
+  return "FEATURED";
+}
 
 const formatCoins = new Intl.NumberFormat("vi-VN").format;
 
@@ -125,7 +137,8 @@ function CharacterWardrobeStudio({
   generation: number;
   notify: (msg: string) => void;
 }) {
-  const [activeTab, setActiveTab] = useState<CatalogTab>("FEATURED");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<CatalogTab>(() => resolveInitialTab(searchParams.get("tab")));
   const [pose, setPose] = useState<CharacterPose>("IDLE");
   const [preview, setPreview] = useState<CharacterAppearance>({
     bodyToneCode: hub.loadout.bodyToneCode,
@@ -133,6 +146,7 @@ function CharacterWardrobeStudio({
     outfitCode: hub.loadout.outfitCode,
     accessoryCode: hub.loadout.accessoryCode,
     auraCode: hub.loadout.auraCode,
+    frameCode: normalizeFrameCode(hub.loadout.frameCode),
   });
   const [sceneKey, setSceneKey] = useState<string>(hub.loadout.stageSceneKey);
   const [selectedItemCode, setSelectedItemCode] = useState<string | null>(null);
@@ -162,6 +176,13 @@ function CharacterWardrobeStudio({
   const deletePresetMut = useMutation(deletePresetMutation(userId, generation));
   const claimQuestMut = useMutation(claimQuestMutation(userId, generation));
 
+  useEffect(() => {
+    const requested = searchParams.get("tab");
+    if (requested && (TAB_ORDER as string[]).includes(requested) && requested !== activeTab) {
+      setActiveTab(requested as CatalogTab);
+    }
+  }, [searchParams, activeTab]);
+
   const savedAppearance: CharacterAppearance = useMemo(
     () => ({
       bodyToneCode: hub.loadout.bodyToneCode,
@@ -169,6 +190,7 @@ function CharacterWardrobeStudio({
       outfitCode: hub.loadout.outfitCode,
       accessoryCode: hub.loadout.accessoryCode,
       auraCode: hub.loadout.auraCode,
+      frameCode: normalizeFrameCode(hub.loadout.frameCode),
     }),
     [hub.loadout],
   );
@@ -206,6 +228,7 @@ function CharacterWardrobeStudio({
       ["OUTFIT", preview.outfitCode],
       ["ACCESSORY", preview.accessoryCode],
       ["AURA", preview.auraCode],
+      ["AVATAR_FRAME", normalizeFrameCode(preview.frameCode)],
     ];
     for (const [category, shortCode] of slotChecks) {
       const match = hub.catalog.find(
@@ -324,6 +347,7 @@ function CharacterWardrobeStudio({
         outfitCode: loadout.outfitCode,
         accessoryCode: loadout.accessoryCode,
         auraCode: loadout.auraCode,
+        frameCode: normalizeFrameCode(loadout.frameCode),
       });
       setSelectedItemCode(null);
       notify(`Đã đổi sang "${name}".`);
@@ -474,7 +498,13 @@ function CharacterWardrobeStudio({
                     type="button"
                     className="char-tab"
                     aria-pressed={activeTab === tab}
-                    onClick={() => setActiveTab(tab)}
+                    onClick={() => {
+                      setActiveTab(tab);
+                      const nextParams = new URLSearchParams(searchParams);
+                      if (tab === "FEATURED") nextParams.delete("tab");
+                      else nextParams.set("tab", tab);
+                      setSearchParams(nextParams, { replace: true });
+                    }}
                   >
                     {CATEGORY_LABELS[tab]}
                   </button>
@@ -506,13 +536,20 @@ function CharacterWardrobeStudio({
                       {RARITY_LABELS[item.rarity]}
                     </span>
                     <span className="char-item-card__preview">
-                      <CharacterAvatarImage
-                        appearance={cardAppearance}
-                        variant="full"
-                        pose={pose}
-                        size={320}
-                        alt=""
-                      />
+                      {item.category === "AVATAR_FRAME" ? (
+                        <ProfileAvatar
+                          avatarKey={encodeCharacterAvatarKey(cardAppearance)}
+                          className="char-frame-card-preview"
+                        />
+                      ) : (
+                        <CharacterAvatarImage
+                          appearance={cardAppearance}
+                          variant="full"
+                          pose={pose}
+                          size={320}
+                          alt=""
+                        />
+                      )}
                     </span>
                     <span className="char-item-card__name">{item.name}</span>
                     {isEquipped ? (
@@ -549,6 +586,21 @@ function CharacterWardrobeStudio({
               accentColor={activeScene.accent}
               className="char-stage-canvas"
             />
+
+            <div className="char-stage-avatar-strip">
+              <ProfileAvatar
+                avatarKey={encodeCharacterAvatarKey(preview)}
+                className="char-stage-avatar-preview"
+              />
+              <div className="char-stage-avatar-meta">
+                <strong>
+                  {hub.catalog.find(
+                    (i) => i.category === "AVATAR_FRAME" && i.shortCode === normalizeFrameCode(preview.frameCode),
+                  )?.name ?? "Không khung"}
+                </strong>
+                <span>Xem trước avatar & khung hiển thị toàn hệ thống</span>
+              </div>
+            </div>
 
             <div className="char-pose-bar" role="group" aria-label="Xem thử tư thế trong phòng học">
               {(

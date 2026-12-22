@@ -11,6 +11,7 @@ public record CharacterPresetResponse(
         String outfitCode,
         String accessoryCode,
         String auraCode,
+        String frameCode,
         String avatarKey,
         Instant updatedAt
 ) {}

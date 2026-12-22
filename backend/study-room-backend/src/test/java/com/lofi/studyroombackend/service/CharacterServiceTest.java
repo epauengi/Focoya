@@ -108,6 +108,8 @@ class CharacterServiceTest {
                 item("acc_none", "a0", CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 0, true, null),
                 item("acc_glasses", "a1", CharacterItemCategory.ACCESSORY, ItemRarity.COMMON, 250, false, null),
                 item("aura_none", "u0", CharacterItemCategory.AURA, ItemRarity.COMMON, 0, true, null),
+                item("frame_none", "f0", CharacterItemCategory.AVATAR_FRAME, ItemRarity.COMMON, 0, true, null),
+                item("frame_sakura", "f3", CharacterItemCategory.AVATAR_FRAME, ItemRarity.RARE, 550, false, null),
                 item("skin_librarian", "s1", CharacterItemCategory.SKIN, ItemRarity.COMMON, 1200, false, "p1:h1:o2:a1:u0")
         );
     }
@@ -117,6 +119,10 @@ class CharacterServiceTest {
         String key = CharacterServiceImpl.encodeAvatarKey("p4", "h10", "o12", "a11", "u10");
         assertEquals("char:v1:p4:h10:o12:a11:u10", key);
         assertTrue(key.length() <= 50);
+
+        String framedKey = CharacterServiceImpl.encodeAvatarKey("p4", "h10", "o12", "a11", "u10", "f7");
+        assertEquals("char:v1:p4:h10:o12:a11:u10:f7", framedKey);
+        assertTrue(framedKey.length() <= 50);
     }
 
     @Test

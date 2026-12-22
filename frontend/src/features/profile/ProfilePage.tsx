@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useBlocker, Link } from "react-router";
 import { motion } from "motion/react";
-import { Award, Clock, Flame, Pencil, Shirt, Trophy } from "lucide-react";
+import { Award, Clock, Flame, Pencil, Shirt, Sparkles, Trophy } from "lucide-react";
 import { ApiError, getSession, getSessionGeneration, subscribeSession } from "@/auth/session";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { avatarChoices, profileUpdate, validateProfile, xpProgress, type ProfileUpdate, type UserProfile } from "./profile";
@@ -246,6 +246,10 @@ function ProfileOverview({ profile, generation }: { profile: UserProfile; genera
             <Link className="profile-secondary" style={{ display: "inline-flex", alignItems: "center", gap: 8 }} to="/character">
               <Shirt size={15} strokeWidth={2} aria-hidden="true" />
               <span>Tủ đồ nhân vật</span>
+            </Link>
+            <Link className="profile-secondary" style={{ display: "inline-flex", alignItems: "center", gap: 8 }} to="/character?tab=AVATAR_FRAME">
+              <Sparkles size={15} strokeWidth={2} aria-hidden="true" />
+              <span>Khung avatar</span>
             </Link>
           </div>
         )}

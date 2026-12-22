@@ -6,5 +6,6 @@ public enum CharacterItemCategory {
     OUTFIT,
     ACCESSORY,
     BODY_TONE,
-    AURA
+    AURA,
+    AVATAR_FRAME
 }

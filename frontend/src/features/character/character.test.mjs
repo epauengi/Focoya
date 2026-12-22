@@ -139,4 +139,30 @@ describe("characterModel", () => {
     assert.throws(() => model.parseCharacterHub(null));
     assert.throws(() => model.parseCharacterHub({ focusCoins: "bad" }));
   });
+
+  it("encodes, decodes, and applies AVATAR_FRAME items cleanly", () => {
+    const frameItem = {
+      code: "frame_sakura",
+      shortCode: "f3",
+      name: "Cánh hoa anh đào",
+      description: "Viền hồng phấn",
+      category: "AVATAR_FRAME",
+      rarity: "RARE",
+      priceCoins: 550,
+      isDefault: false,
+      isFeatured: false,
+      owned: true,
+      bundleConfig: null,
+      sortOrder: 40,
+    };
+    const framed = model.applyItemToAppearance(model.DEFAULT_CHARACTER_APPEARANCE, frameItem);
+    assert.equal(framed.frameCode, "f3");
+    assert.equal(model.isItemActiveInAppearance(framed, frameItem), true);
+
+    const key = model.encodeCharacterAvatarKey(framed);
+    assert.equal(key, "char:v1:p0:h1:o0:a0:u0:f3");
+    assert.ok(key.length <= 50);
+    assert.equal(model.isCharacterAvatarKey(key), true);
+    assert.equal(model.decodeCharacterAvatarKey(key)?.frameCode, "f3");
+  });
 });

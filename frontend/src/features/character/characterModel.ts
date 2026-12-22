@@ -6,7 +6,8 @@ export type CharacterItemCategory =
   | "OUTFIT"
   | "ACCESSORY"
   | "BODY_TONE"
-  | "AURA";
+  | "AURA"
+  | "AVATAR_FRAME";
 
 export type ItemRarity = "COMMON" | "RARE" | "LEGENDARY";
 
@@ -16,9 +17,11 @@ export type CharacterAppearance = {
   outfitCode: string;
   accessoryCode: string;
   auraCode: string;
+  frameCode?: string;
 };
 
 export type CharacterLoadout = CharacterAppearance & {
+  frameCode: string;
   stageSceneKey: string;
   avatarKey: string;
 };
@@ -46,6 +49,7 @@ export type CharacterPreset = {
   outfitCode: string;
   accessoryCode: string;
   auraCode: string;
+  frameCode: string;
   avatarKey: string;
   updatedAt: string | null;
 };
@@ -96,7 +100,12 @@ export const DEFAULT_CHARACTER_APPEARANCE: CharacterAppearance = {
   outfitCode: "o0",
   accessoryCode: "a0",
   auraCode: "u0",
+  frameCode: "f0",
 };
+
+export function normalizeFrameCode(frameCode: string | null | undefined): string {
+  return typeof frameCode === "string" && /^f\d{1,2}$/.test(frameCode.trim()) ? frameCode.trim() : "f0";
+}
 
 export const STAGE_SCENES = [
   { key: "/room-assets/midnight.png", name: "Đêm tĩnh", accent: "#60a5fa" },
@@ -142,9 +151,10 @@ export const CATEGORY_LABELS: Record<"FEATURED" | Exclude<CharacterItemCategory,
   ACCESSORY: "Phụ kiện",
   BODY_TONE: "Màu da",
   AURA: "Hiệu ứng",
+  AVATAR_FRAME: "Khung avatar",
 };
 
-const AVATAR_KEY_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
+const AVATAR_KEY_REGEX = /^char:v1:(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})(?::(f\d{1,2}))?$/;
 const BUNDLE_CONFIG_REGEX = /^(p\d{1,2}):(h\d{1,2}):(o\d{1,2}):(a\d{1,2}):(u\d{1,2})$/;
 
 export function isCharacterAvatarKey(value: string | null | undefined): boolean {
@@ -152,7 +162,8 @@ export function isCharacterAvatarKey(value: string | null | undefined): boolean 
 }
 
 export function encodeCharacterAvatarKey(appearance: CharacterAppearance): string {
-  const key = `char:v1:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}`;
+  const frame = normalizeFrameCode(appearance.frameCode);
+  const key = `char:v1:${appearance.bodyToneCode}:${appearance.headgearCode}:${appearance.outfitCode}:${appearance.accessoryCode}:${appearance.auraCode}${frame === "f0" ? "" : `:${frame}`}`;
   if (key.length > 50) {
     throw new Error("Mã ngoại hình vượt quá 50 ký tự.");
   }
@@ -169,6 +180,7 @@ export function decodeCharacterAvatarKey(value: string | null | undefined): Char
     outfitCode: match[3],
     accessoryCode: match[4],
     auraCode: match[5],
+    ...(match[6] ? { frameCode: match[6] } : {}),
   };
 }
 
@@ -191,7 +203,8 @@ export function sameAppearance(a: CharacterAppearance, b: CharacterAppearance): 
     a.headgearCode === b.headgearCode &&
     a.outfitCode === b.outfitCode &&
     a.accessoryCode === b.accessoryCode &&
-    a.auraCode === b.auraCode
+    a.auraCode === b.auraCode &&
+    normalizeFrameCode(a.frameCode) === normalizeFrameCode(b.frameCode)
   );
 }
 
@@ -200,7 +213,10 @@ export function applyItemToAppearance(
   item: CharacterItem,
 ): CharacterAppearance {
   if (item.category === "SKIN") {
-    return parseBundleConfig(item.bundleConfig) ?? current;
+    const bundle = parseBundleConfig(item.bundleConfig);
+    if (!bundle) return current;
+    const frame = normalizeFrameCode(current.frameCode);
+    return frame === "f0" ? bundle : { ...bundle, frameCode: frame };
   }
   switch (item.category) {
     case "BODY_TONE":
@@ -213,6 +229,8 @@ export function applyItemToAppearance(
       return { ...current, accessoryCode: item.shortCode };
     case "AURA":
       return { ...current, auraCode: item.shortCode };
+    case "AVATAR_FRAME":
+      return { ...current, frameCode: item.shortCode };
     default:
       return current;
   }
@@ -224,7 +242,13 @@ export function isItemActiveInAppearance(
 ): boolean {
   if (item.category === "SKIN") {
     const bundle = parseBundleConfig(item.bundleConfig);
-    return bundle ? sameAppearance(appearance, bundle) : false;
+    return bundle
+      ? appearance.bodyToneCode === bundle.bodyToneCode &&
+          appearance.headgearCode === bundle.headgearCode &&
+          appearance.outfitCode === bundle.outfitCode &&
+          appearance.accessoryCode === bundle.accessoryCode &&
+          appearance.auraCode === bundle.auraCode
+      : false;
   }
   switch (item.category) {
     case "BODY_TONE":
@@ -237,6 +261,8 @@ export function isItemActiveInAppearance(
       return appearance.accessoryCode === item.shortCode;
     case "AURA":
       return appearance.auraCode === item.shortCode;
+    case "AVATAR_FRAME":
+      return normalizeFrameCode(appearance.frameCode) === item.shortCode;
     default:
       return false;
   }
@@ -249,6 +275,7 @@ const VALID_CATEGORIES = new Set<CharacterItemCategory>([
   "ACCESSORY",
   "BODY_TONE",
   "AURA",
+  "AVATAR_FRAME",
 ]);
 const VALID_RARITIES = new Set<ItemRarity>(["COMMON", "RARE", "LEGENDARY"]);
 
@@ -307,6 +334,7 @@ export function parseCharacterLoadout(raw: unknown): CharacterLoadout {
     outfitCode: d.outfitCode,
     accessoryCode: d.accessoryCode,
     auraCode: d.auraCode,
+    frameCode: normalizeFrameCode(typeof d.frameCode === "string" ? d.frameCode : undefined),
     stageSceneKey: d.stageSceneKey,
     avatarKey: d.avatarKey,
   };
@@ -337,6 +365,7 @@ export function parseCharacterPreset(raw: unknown): CharacterPreset {
     outfitCode: d.outfitCode,
     accessoryCode: d.accessoryCode,
     auraCode: d.auraCode,
+    frameCode: normalizeFrameCode(typeof d.frameCode === "string" ? d.frameCode : undefined),
     avatarKey: d.avatarKey,
     updatedAt: typeof d.updatedAt === "string" ? d.updatedAt : null,
   };

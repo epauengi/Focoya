@@ -1,6 +1,8 @@
 import { CharacterAvatarImage } from "../character/CharacterAvatarImage";
-import { decodeCharacterAvatarKey } from "../character/characterModel";
+import { decodeCharacterAvatarKey, normalizeFrameCode } from "../character/characterModel";
+import { AvatarFrameOverlay } from "./AvatarFrameOverlay";
 import { getAvatarKey } from "./profile";
+import "./avatar-frame.css";
 
 const art = {
   "avatar-1": { ground: "#F5DDC9", ink: "#884532", path: "M5 10h12v4a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5v-4Zm12 1h2a2 2 0 0 1 0 4h-2M4 21h16M9 7V4m4 3V3" },
@@ -20,15 +22,20 @@ export function ProfileAvatar({ avatarKey, displayName = "", className }: {
 }) {
   const character = decodeCharacterAvatarKey(avatarKey);
   if (character) {
+    const frameCode = normalizeFrameCode(character.frameCode);
+    const classes = className ? `${className} avatar-framed` : "avatar-framed";
     return (
-      <span className={className} style={{ display: "grid", placeItems: "center", background: "radial-gradient(circle at 50% 35%, #2b3f74, #171f36)", overflow: "hidden" }} aria-hidden="true">
-        <CharacterAvatarImage
-          appearance={character}
-          variant="head"
-          pose="IDLE"
-          size={96}
-          className="profile-avatar-3d"
-        />
+      <span className={classes} data-avatar-frame={frameCode} aria-hidden="true">
+        <span className="avatar-framed__inner">
+          <CharacterAvatarImage
+            appearance={character}
+            variant="head"
+            pose="IDLE"
+            size={96}
+            className="profile-avatar-3d"
+          />
+        </span>
+        {frameCode !== "f0" && <AvatarFrameOverlay frameCode={frameCode} />}
       </span>
     );
   }

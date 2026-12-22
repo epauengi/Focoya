@@ -6,6 +6,7 @@ public record CharacterLoadoutResponse(
         String outfitCode,
         String accessoryCode,
         String auraCode,
+        String frameCode,
         String stageSceneKey,
         String avatarKey
 ) {}
