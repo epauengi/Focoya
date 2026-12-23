@@ -33,6 +33,7 @@ import com.lofi.studyroombackend.repository.UserCharacterLoadoutRepository;
 import com.lofi.studyroombackend.repository.UserCharacterPresetRepository;
 import com.lofi.studyroombackend.repository.UserQuestClaimRepository;
 import com.lofi.studyroombackend.repository.UserRepository;
+import com.lofi.studyroombackend.repository.WishRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -100,6 +101,9 @@ public class CharacterServiceImpl implements CharacterService {
     private final RoomPresenceService roomPresenceService;
     private final Clock clock;
     private final SecureRandom random;
+
+    @Autowired(required = false)
+    private WishRepository wishRepository;
 
     @Autowired
     public CharacterServiceImpl(UserRepository userRepository,
@@ -599,6 +603,7 @@ public class CharacterServiceImpl implements CharacterService {
         long completedSessions = studySessionRepository.countByUserIdAndStatus(
                 userId, StudySessionStatus.COMPLETED);
         long unlockedItemsCount = userCharacterItemRepository.countByUserId(userId);
+        long wishesCount = wishRepository != null ? wishRepository.countByUserIdAndIsRejectedFalse(userId) : 0L;
 
         Set<String> claimedKeys = new HashSet<>();
         for (UserQuestClaimEntity claim : userQuestClaimRepository.findByUserId(userId)) {
@@ -662,7 +667,10 @@ public class CharacterServiceImpl implements CharacterService {
                         "ONCE", totalMinutes, 1200, 2500, claimedKeys),
                 buildQuest("COLLECTOR_3", "MILESTONE", "Nhà sưu tầm khởi đầu",
                         "Mở khóa ít nhất 3 nhân vật hoặc vật phẩm trong Tủ đồ.",
-                        "ONCE", unlockedItemsCount, 3, 800, claimedKeys)
+                        "ONCE", unlockedItemsCount, 3, 800, claimedKeys),
+                buildQuest("FIRST_WISH", "MILESTONE", "Gửi ước nguyện dưới gốc đa",
+                        "Treo thẻ điều ước đầu tiên lên Cây Điều Ước Focoya.",
+                        "ONCE", wishesCount, 1, 200, claimedKeys)
         );
     }
 

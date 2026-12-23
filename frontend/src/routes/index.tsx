@@ -12,6 +12,7 @@ import { GameLobbyPage } from "@/features/games/GameLobbyPage";
 import { GameRoomPage } from "@/features/games/GameRoomPage";
 import { CaroRoomPage } from "@/features/games/CaroRoomPage";
 import { CharacterWardrobePage } from "@/features/character/CharacterWardrobePage";
+import { WishingTreePage } from "@/features/wishes/WishingTreePage";
 import { ProfilePage } from "@/features/profile/ProfilePage";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 
@@ -41,6 +42,7 @@ export const router = createBrowserRouter([
           { path: "/games/:gameType", element: <GameLobbyPage /> },
           { path: "/games/:gameType/:roomId", element: <GameRoomPage /> },
           { path: "/character", element: <CharacterWardrobePage /> },
+          { path: "/wishing-tree", element: <WishingTreePage /> },
           { path: "/profile", element: <ProfilePage /> },
         ],
       },
