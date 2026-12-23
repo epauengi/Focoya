@@ -3,12 +3,15 @@ package com.lofi.studyroombackend.config;
 import com.lofi.studyroombackend.entity.BadgeEntity;
 import com.lofi.studyroombackend.entity.CharacterItemEntity;
 import com.lofi.studyroombackend.entity.RoomEntity;
+import com.lofi.studyroombackend.entity.WishEntity;
 import com.lofi.studyroombackend.entity.enums.CharacterItemCategory;
 import com.lofi.studyroombackend.entity.enums.ItemRarity;
 import com.lofi.studyroombackend.entity.enums.RoomVisibility;
+import com.lofi.studyroombackend.entity.enums.WishCategory;
 import com.lofi.studyroombackend.repository.BadgeRepository;
 import com.lofi.studyroombackend.repository.CharacterItemRepository;
 import com.lofi.studyroombackend.repository.RoomRepository;
+import com.lofi.studyroombackend.repository.WishRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,6 +36,9 @@ public class DataSeeder implements CommandLineRunner {
     private final BadgeRepository badgeRepository;
     private final CharacterItemRepository characterItemRepository;
     private final JdbcTemplate jdbcTemplate;
+
+    @Autowired(required = false)
+    private WishRepository wishRepository;
 
     @Autowired
     public DataSeeder(RoomRepository roomRepository,
@@ -89,6 +95,53 @@ public class DataSeeder implements CommandLineRunner {
             ensureCharacterCategoryConstraint();
             seedCharacterCatalog();
         }
+        if (wishRepository != null) {
+            seedSampleWishes();
+        }
+    }
+
+    private void seedSampleWishes() {
+        seedWish("Học kỳ này qua hết các môn và bảo vệ đồ án SE347 thật trọn vẹn!", WishCategory.EXAM, "sakura", "crimson", false, 12);
+        seedWish("Chinh phục mục tiêu GPA 3.6+ và không bỏ lỡ deadline nào.", WishCategory.GRADE, "sky", "cobalt", false, 9);
+        seedWish("Duy trì thói quen học ít nhất 2 phiên Pomodoro mỗi tối suốt 30 ngày.", WishCategory.HABIT, "amber", "sepia", false, 7);
+        seedWish("Ngủ đủ giấc, giữ tâm bình an trước kỳ thi cuối kỳ.", WishCategory.WELLBEING, "sage", "forest", true, 15);
+        seedWish("Đạt IELTS 7.0 trước mùa hè năm sau!", WishCategory.GRADE, "cream", "ink", false, 11);
+        seedWish("Chúc mọi người đang ngồi học trong Focoya hôm nay đều đạt điểm A+!", WishCategory.OTHER, "amber", "crimson", false, 18);
+        seedWish("Bớt trì hoãn, mỗi ngày tiến bộ hơn hôm qua 1% là đủ.", WishCategory.HABIT, "cream", "sepia", true, 6);
+
+        // Điều ước mẫu bị loại vì nhảm nhí / không hợp lệ để minh họa bộ lọc kiểm duyệt.
+        seedRejectedWish("asdfghjkl 123456789", WishCategory.OTHER, "Nội dung gõ bừa bàn phím, không có ý nghĩa.");
+        seedRejectedWish("aaaaaaaaaaaaaa", WishCategory.EXAM, "Chứa chuỗi ký tự lặp vô nghĩa (spam ký tự).");
+        seedRejectedWish("test", WishCategory.OTHER, "Nội dung quá ngắn hoặc chỉ mang tính thử nghiệm, chưa thành một điều ước rõ ràng.");
+    }
+
+    private void seedRejectedWish(String content, WishCategory category, String reason) {
+        if (wishRepository.existsByContentAndUserIsNull(content)) {
+            return;
+        }
+        WishEntity wish = new WishEntity();
+        wish.setContent(content);
+        wish.setCategory(category);
+        wish.setPaperColor("cream");
+        wish.setInkColor("ink");
+        wish.setAnonymous(true);
+        wish.setRejected(true);
+        wish.setRejectionReason(reason);
+        wishRepository.save(wish);
+    }
+
+    private void seedWish(String content, WishCategory category, String paperColor, String inkColor, boolean anonymous, int blessings) {
+        if (wishRepository.existsByContentAndUserIsNull(content)) {
+            return;
+        }
+        WishEntity wish = new WishEntity();
+        wish.setContent(content);
+        wish.setCategory(category);
+        wish.setPaperColor(paperColor);
+        wish.setInkColor(inkColor);
+        wish.setAnonymous(anonymous);
+        wish.setBlessingCount(blessings);
+        wishRepository.save(wish);
     }
 
     private void ensureCharacterCategoryConstraint() {
