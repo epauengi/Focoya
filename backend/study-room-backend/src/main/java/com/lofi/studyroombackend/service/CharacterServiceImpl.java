@@ -220,6 +220,7 @@ public class CharacterServiceImpl implements CharacterService {
         Set<String> ownedCodes = loadOwnedCodes(userId, catalog);
 
         List<CharacterItemResponse> itemResponses = catalog.stream()
+                .filter(item -> item.isAvailable() || ownedCodes.contains(item.getCode()))
                 .map(item -> toItemResponse(item, ownedCodes.contains(item.getCode())))
                 .toList();
 
@@ -344,6 +345,9 @@ public class CharacterServiceImpl implements CharacterService {
         if (item.isDefault()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Vật phẩm mặc định đã có sẵn trong tủ đồ");
         }
+        if (!item.isAvailable()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Vật phẩm này hiện tạm ngừng mở bán");
+        }
         if (userCharacterItemRepository.existsByUserIdAndItemId(userId, item.getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Bạn đã sở hữu vật phẩm này");
         }
@@ -372,6 +376,7 @@ public class CharacterServiceImpl implements CharacterService {
         // Mystery box only draws unowned non-default Custom Avatar items (never Preset Characters).
         List<CharacterItemEntity> pool = catalog.stream()
                 .filter(item -> !item.isDefault()
+                        && item.isAvailable()
                         && item.getCategory() != CharacterItemCategory.SKIN
                         && !ownedCodes.contains(item.getCode()))
                 .toList();

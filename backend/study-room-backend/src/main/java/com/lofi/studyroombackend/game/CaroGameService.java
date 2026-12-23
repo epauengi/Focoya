@@ -66,6 +66,9 @@ public class CaroGameService {
     private final SimpMessagingTemplate messaging;
     private final TaskScheduler turnScheduler;
 
+    @Autowired(required = false)
+    private com.lofi.studyroombackend.game.engine.GameMaintenanceService maintenanceService;
+
     public CaroGameService(CaroRoomRegistry registry,
                            CaroRulesEngine rulesEngine,
                            UserRepository userRepository,
@@ -118,6 +121,11 @@ public class CaroGameService {
     public synchronized CaroRoomSummaryResponse createRoom(CreateCaroRoomRequest request, UUID userId) {
         if (userId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Bạn chưa đăng nhập");
+        }
+        if (maintenanceService != null && maintenanceService.isDisabled("caro")) {
+            String reason = maintenanceService.getReason("caro").orElse("Đang bảo trì tạm thời.");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Trò chơi Cờ Caro đang bảo trì: " + reason);
         }
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tài khoản không còn tồn tại"));
@@ -1129,6 +1137,146 @@ public class CaroGameService {
             end -= Character.charCount(cp);
         }
         return value.substring(start, end);
+    }
+
+    public record AdminLiveCaroRoom(
+            UUID id,
+            String name,
+            String visibility,
+            String inviteCode,
+            String status,
+            UUID hostUserId,
+            String hostDisplayName,
+            int seatedCount,
+            int spectatorCount,
+            int participantCount,
+            Instant createdAt
+    ) {}
+
+    public List<AdminLiveCaroRoom> listAllRoomsForAdmin() {
+        return registry.listAllActiveRooms().stream()
+                .map(room -> {
+                    room.lock().lock();
+                    try {
+                        if (room.isClosed()) {
+                            return null;
+                        }
+                        CaroRoomSummaryResponse summary = room.toSummary(true);
+                        int seated = (room.playerX() != null ? 1 : 0) + (room.playerO() != null ? 1 : 0);
+                        return new AdminLiveCaroRoom(
+                                room.id(),
+                                room.name(),
+                                room.visibility(),
+                                room.inviteCode(),
+                                room.status().name(),
+                                room.hostUserId(),
+                                summary.hostDisplayName(),
+                                seated,
+                                room.spectators().size(),
+                                room.participants().size(),
+                                room.createdAt()
+                        );
+                    } finally {
+                        room.lock().unlock();
+                    }
+                })
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    public boolean forceCloseRoom(UUID roomId, String reason) {
+        CaroRoom room = registry.getRoom(roomId);
+        if (room == null) {
+            return false;
+        }
+        String safeReason = (reason == null || reason.isBlank())
+                ? "Bàn Caro đã được quản trị viên đóng."
+                : reason.trim();
+        List<java.util.Map.Entry<UUID, Set<String>>> targets = new java.util.ArrayList<>();
+        room.lock().lock();
+        try {
+            if (room.isClosed()) {
+                return false;
+            }
+            for (Participant p : room.participants().values()) {
+                targets.add(java.util.Map.entry(p.userId(), Set.copyOf(p.sessions())));
+            }
+            registry.closeRoom(room);
+            for (java.util.Map.Entry<UUID, Set<String>> target : targets) {
+                for (String sid : target.getValue()) {
+                    registry.unbindSession(sid);
+                }
+            }
+        } finally {
+            room.lock().unlock();
+        }
+        CaroErrorEvent err = CaroErrorEvent.of(roomId, null, "ROOM_CLOSED_BY_ADMIN", safeReason);
+        for (java.util.Map.Entry<UUID, Set<String>> target : targets) {
+            for (String sid : target.getValue()) {
+                sendCaroErrorToSession(target.getKey(), sid, err);
+            }
+        }
+        return true;
+    }
+
+    public int kickUserEverywhere(UUID userId, String reason) {
+        if (userId == null) {
+            return 0;
+        }
+        String safeReason = (reason == null || reason.isBlank())
+                ? "Tài khoản đã bị tạm khóa bởi quản trị viên."
+                : reason.trim();
+        int affected = 0;
+        for (CaroRoom room : registry.listAllActiveRooms()) {
+            Set<String> removedSessions = null;
+            room.lock().lock();
+            try {
+                Participant p = room.participants().get(userId);
+                if (p == null) {
+                    continue;
+                }
+                removedSessions = Set.copyOf(p.sessions());
+                for (String sid : removedSessions) {
+                    registry.unbindSession(sid);
+                }
+                p.sessions().clear();
+                room.participants().remove(userId);
+                room.spectators().remove(userId);
+                if (room.playerX() != null && userId.equals(room.playerX().userId())) {
+                    room.setPlayerX(null);
+                }
+                if (room.playerO() != null && userId.equals(room.playerO().userId())) {
+                    room.setPlayerO(null);
+                }
+                affected++;
+                if (room.participants().isEmpty()) {
+                    registry.closeRoom(room);
+                } else {
+                    if (userId.equals(room.hostUserId())) {
+                        Participant nextHost = room.participants().values().iterator().next();
+                        room.setHost(nextHost.userId(), nextHost.displayName());
+                    }
+                    room.incrementRevision();
+                    messaging.convertAndSend("/topic/games/caro/" + room.id() + "/state", room.toStateEvent(false));
+                }
+            } finally {
+                room.lock().unlock();
+            }
+            if (removedSessions != null) {
+                CaroErrorEvent err = CaroErrorEvent.of(room.id(), null, "ACCOUNT_SUSPENDED", safeReason);
+                for (String sid : removedSessions) {
+                    sendCaroErrorToSession(userId, sid, err);
+                }
+            }
+        }
+        return affected;
+    }
+
+    private void sendCaroErrorToSession(UUID userId, String sessionId, CaroErrorEvent event) {
+        SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+        headers.setSessionId(sessionId);
+        headers.setLeaveMutable(true);
+        messaging.convertAndSendToUser(userId.toString(), USER_GAME_QUEUE, event, headers.getMessageHeaders());
     }
 
     private static boolean isEcmaWhitespace(int cp) {

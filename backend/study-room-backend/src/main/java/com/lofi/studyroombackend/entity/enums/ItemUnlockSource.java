@@ -5,5 +5,6 @@ public enum ItemUnlockSource {
     PURCHASE,
     MYSTERY_BOX,
     QUEST,
-    BUNDLE
+    BUNDLE,
+    ADMIN_GRANT
 }

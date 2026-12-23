@@ -10,6 +10,10 @@ Table users {
   avatar_key varchar(50)
   bio varchar(200)
   role varchar(20) [not null, default: 'USER', note: 'USER | ADMIN']
+  status varchar(20) [not null, default: 'ACTIVE', note: 'ACTIVE | SUSPENDED']
+  suspended_until timestamptz
+  suspension_reason varchar(255)
+  token_version int [not null, default: 0]
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
 }
@@ -97,6 +101,7 @@ Table character_items {
   price_coins int [not null, default: 0]
   is_default boolean [not null, default: false]
   is_featured boolean [not null, default: false]
+  is_available boolean [not null, default: true]
   bundle_config varchar(60)
   sort_order int [not null, default: 0]
 }
@@ -149,4 +154,48 @@ Table user_quest_claims {
   indexes {
     (user_id, quest_code, period_key) [unique]
   }
+}
+
+Table admin_audit_logs {
+  id uuid [pk]
+  actor_id uuid [not null]
+  actor_email varchar(255) [not null]
+  actor_display_name varchar(60) [not null]
+  action varchar(60) [not null]
+  target_type varchar(40) [not null]
+  target_id varchar(64) [not null]
+  reason varchar(300)
+  metadata_json text
+  created_at timestamptz [not null]
+
+  indexes {
+    created_at
+    (target_type, target_id)
+    (actor_id, created_at)
+  }
+}
+
+Table media_presets {
+  id uuid [pk]
+  external_key varchar(120) [not null, unique]
+  provider varchar(20) [not null, note: 'YOUTUBE | SPOTIFY | SOUNDCLOUD']
+  media_type varchar(20) [not null]
+  external_id varchar(120) [not null]
+  canonical_url varchar(500) [not null]
+  embed_url varchar(500) [not null]
+  title varchar(200) [not null]
+  author_name varchar(120)
+  thumbnail_url varchar(500)
+  category varchar(40)
+  is_active boolean [not null, default: true]
+  sort_order int [not null, default: 0]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table game_maintenance_states {
+  game_key varchar(40) [pk]
+  disabled boolean [not null, default: false]
+  reason varchar(200)
+  updated_at timestamptz [not null]
 }

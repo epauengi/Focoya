@@ -618,6 +618,19 @@ public class GameRoomRegistry implements GameSessionMembership {
                 .toList();
     }
 
+    public List<GameRoom> listAllActiveRooms() {
+        return rooms.values().stream()
+                .filter(room -> !room.isClosed())
+                .sorted(Comparator
+                        .comparingInt((GameRoom r) -> statusOrder(r.status()))
+                        .thenComparing(GameRoom::createdAt, Comparator.reverseOrder()))
+                .toList();
+    }
+
+    public int activeRoomCount() {
+        return (int) rooms.values().stream().filter(room -> !room.isClosed()).count();
+    }
+
     private static int statusOrder(GameRoomStatus status) {
         return switch (status) {
             case WAITING -> 0;

@@ -29,7 +29,7 @@ public class MediaController {
     @GetMapping("/presets")
     public ResponseEntity<List<MediaItemResponse>> getPresets() {
         return ResponseEntity.ok()
-                .cacheControl(CacheControl.maxAge(30, TimeUnit.MINUTES))
+                .cacheControl(CacheControl.maxAge(60, TimeUnit.SECONDS))
                 .body(mediaService.getPresets());
     }
 

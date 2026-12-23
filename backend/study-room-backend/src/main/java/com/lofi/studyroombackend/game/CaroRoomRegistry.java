@@ -430,6 +430,15 @@ public class CaroRoomRegistry implements GameSessionMembership {
                 .toList();
     }
 
+    public List<CaroRoom> listAllActiveRooms() {
+        return rooms.values().stream()
+                .filter(room -> !room.isClosed())
+                .sorted(Comparator
+                        .comparingInt((CaroRoom r) -> statusOrder(r.status()))
+                        .thenComparing(CaroRoom::createdAt, Comparator.reverseOrder()))
+                .toList();
+    }
+
     private static int statusOrder(CaroGameStatus status) {
         return switch (status) {
             case WAITING -> 0;

@@ -2,10 +2,14 @@ package com.lofi.studyroombackend.config;
 
 import com.lofi.studyroombackend.security.JwtAuthenticationFilter;
 import com.lofi.studyroombackend.security.JwtTokenProvider;
+import com.lofi.studyroombackend.security.UserAccessGuard;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -21,15 +25,26 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final String allowedOrigin;
+    private final UserAccessGuard userAccessGuard;
 
+    @Autowired
     public SecurityConfig(JwtTokenProvider jwtTokenProvider,
-                          @Value("${cors.allowed-origin}") String allowedOrigin) {
+                          @Value("${cors.allowed-origin}") String allowedOrigin,
+                          ObjectProvider<UserAccessGuard> userAccessGuardProvider) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.allowedOrigin = allowedOrigin;
+        this.userAccessGuard = userAccessGuardProvider == null ? null : userAccessGuardProvider.getIfAvailable();
+    }
+
+    public SecurityConfig(JwtTokenProvider jwtTokenProvider, String allowedOrigin) {
+        this.jwtTokenProvider = jwtTokenProvider;
+        this.allowedOrigin = allowedOrigin;
+        this.userAccessGuard = null;
     }
 
     @Bean
@@ -49,6 +64,8 @@ public class SecurityConfig {
             auth.requestMatchers("/api/auth/**").permitAll();
             // WebSocket handshake is anonymous; STOMP CONNECT authenticates the JWT.
             auth.requestMatchers("/ws-room").permitAll();
+            // Khu vực quản trị: bắt buộc vai trò ADMIN.
+            auth.requestMatchers("/api/admin/**").hasRole("ADMIN");
             // Explore + Preview: khách chưa đăng nhập vẫn xem được phòng (giống FE). Chỉ mở GET.
             // "/api/rooms/me" phải đứng TRƯỚC "/api/rooms/{roomId}" để không bị coi là roomId công khai.
             // "/api/rooms/{roomId}" chỉ khớp đúng 1 đoạn sau /rooms, nên /api/rooms/join/{code} vẫn cần đăng nhập.
@@ -64,16 +81,21 @@ public class SecurityConfig {
             auth.anyRequest().authenticated();
         });
 
-        // Chưa đăng nhập mà gọi API cần bảo vệ -> trả 401 dạng JSON.
-        // (Không cấu hình thì Spring mặc định trả 403, sai yêu cầu của Excel.)
-        http.exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
-            response.setStatus(401);
-            response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"status\":401,\"message\":\"Bạn chưa đăng nhập hoặc token không hợp lệ\"}");
-        }));
+        // Chưa đăng nhập -> 401 JSON. Không đủ quyền -> 403 JSON.
+        http.exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(401);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"status\":401,\"message\":\"Bạn chưa đăng nhập hoặc token không hợp lệ\"}");
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(403);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"status\":403,\"message\":\"Bạn không có quyền quản trị để thực hiện thao tác này\"}");
+                }));
 
         // Chen filter đọc JWT vào dãy filter, đứng TRƯỚC filter đăng nhập mặc định của Spring.
-        http.addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class);
+        http.addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, userAccessGuard), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

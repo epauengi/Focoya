@@ -58,6 +58,9 @@ public class CharacterItemEntity {
     @Column(name = "is_featured", nullable = false)
     private boolean isFeatured = false;
 
+    @Column(name = "is_available", nullable = false, columnDefinition = "boolean not null default true")
+    private boolean available = true;
+
     // Format for SKIN bundles: p0:h3:o2:a1:u0
     @Column(name = "bundle_config", length = 60)
     private String bundleConfig;

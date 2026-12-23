@@ -181,6 +181,30 @@ public class RoomChatRegistry {
         return rooms.size();
     }
 
+    public synchronized List<RoomChatMessage> peekMessages(UUID roomId) {
+        if (roomId == null) {
+            return List.of();
+        }
+        Instant now = clock.instant();
+        RoomBucket bucket = rooms.get(roomId);
+        if (bucket == null) {
+            return List.of();
+        }
+        if (isRoomExpired(bucket, now)) {
+            rooms.remove(roomId);
+            return List.of();
+        }
+        return List.copyOf(bucket.messages);
+    }
+
+    public synchronized int clearRoom(UUID roomId) {
+        if (roomId == null) {
+            return 0;
+        }
+        RoomBucket removed = rooms.remove(roomId);
+        return removed == null ? 0 : removed.messages.size();
+    }
+
     public synchronized int trackedRateLimitCount() {
         return rateLimits.size();
     }

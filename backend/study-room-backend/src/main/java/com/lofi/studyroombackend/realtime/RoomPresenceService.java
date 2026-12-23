@@ -127,6 +127,78 @@ public class RoomPresenceService {
         }
     }
 
+    public synchronized boolean kickUserFromRoom(UUID roomId, UUID targetUserId, String reason) {
+        String safeReason = (reason == null || reason.isBlank())
+                ? "Bạn đã được quản trị viên đưa ra khỏi phòng."
+                : reason.trim();
+        PresenceRegistry.RemovalResult result = presenceRegistry.removeUserFromRoom(roomId, targetUserId);
+        if (result.snapshots().isEmpty()) {
+            return false;
+        }
+        sendKickedNotice(targetUserId, result.sessionIds(), "KICKED_BY_ADMIN", safeReason);
+        for (String sid : result.sessionIds()) {
+            lastReactionBySession.remove(sid);
+            security.expireSession(sid);
+        }
+        for (PresenceRegistry.Snapshot snapshot : result.snapshots()) {
+            messaging.convertAndSend(topic(snapshot.roomId()), PresenceEvent.from(snapshot));
+        }
+        return true;
+    }
+
+    public synchronized int kickUserEverywhere(UUID targetUserId, String reason) {
+        String safeReason = (reason == null || reason.isBlank())
+                ? "Tài khoản đã bị tạm khóa bởi quản trị viên."
+                : reason.trim();
+        PresenceRegistry.RemovalResult result = presenceRegistry.removeUserFromAllRooms(targetUserId);
+        if (!result.sessionIds().isEmpty()) {
+            sendKickedNotice(targetUserId, result.sessionIds(), "ACCOUNT_SUSPENDED", safeReason);
+            for (String sid : result.sessionIds()) {
+                lastReactionBySession.remove(sid);
+                security.expireSession(sid);
+            }
+        }
+        for (String sid : security.expireSessionsForUser(targetUserId)) {
+            lastReactionBySession.remove(sid);
+        }
+        for (PresenceRegistry.Snapshot snapshot : result.snapshots()) {
+            messaging.convertAndSend(topic(snapshot.roomId()), PresenceEvent.from(snapshot));
+        }
+        return result.snapshots().size();
+    }
+
+    public synchronized int closeRoomLive(UUID roomId, String reason) {
+        String safeReason = (reason == null || reason.isBlank())
+                ? "Phòng học đã được quản trị viên đóng."
+                : reason.trim();
+        PresenceRegistry.Snapshot before = presenceRegistry.snapshot(roomId);
+        PresenceRegistry.RemovalResult result = presenceRegistry.clearRoom(roomId);
+        if (!result.sessionIds().isEmpty()) {
+            for (PresenceRegistry.Member member : before.users()) {
+                PresenceError err = new PresenceError("ROOM_CLOSED_BY_ADMIN", safeReason);
+                messaging.convertAndSendToUser(member.userId().toString(), "/queue/errors", err);
+            }
+            for (String sid : result.sessionIds()) {
+                lastReactionBySession.remove(sid);
+                security.expireSession(sid);
+            }
+        }
+        for (PresenceRegistry.Snapshot snapshot : result.snapshots()) {
+            messaging.convertAndSend(topic(snapshot.roomId()), PresenceEvent.from(snapshot));
+        }
+        return before.users().size();
+    }
+
+    private void sendKickedNotice(UUID targetUserId, java.util.Set<String> sessionIds, String code, String message) {
+        PresenceError error = new PresenceError(code, message);
+        for (String sid : sessionIds) {
+            SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+            headers.setSessionId(sid);
+            headers.setLeaveMutable(true);
+            messaging.convertAndSendToUser(targetUserId.toString(), "/queue/errors", error, headers.getMessageHeaders());
+        }
+    }
+
     @EventListener
     public synchronized void onDisconnect(SessionDisconnectEvent event) {
         lastReactionBySession.remove(event.getSessionId());

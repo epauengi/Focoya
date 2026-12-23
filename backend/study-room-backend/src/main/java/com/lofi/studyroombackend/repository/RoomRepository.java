@@ -2,10 +2,13 @@ package com.lofi.studyroombackend.repository;
 
 import com.lofi.studyroombackend.entity.RoomEntity;
 import com.lofi.studyroombackend.entity.enums.RoomVisibility;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,4 +55,42 @@ public interface RoomRepository extends JpaRepository<RoomEntity, UUID> {
     boolean existsByNameAndVisibility(String name, RoomVisibility visibility);
 
     Optional<RoomEntity> findByNameAndVisibility(String name, RoomVisibility visibility);
+
+    long countByVisibilityAndActiveTrue(RoomVisibility visibility);
+
+    @Query(
+            value = """
+                    SELECT r FROM RoomEntity r
+                    LEFT JOIN FETCH r.owner
+                    WHERE (:filterVisibility = false OR r.visibility = :visibility)
+                      AND (:filterActive = false OR r.active = :active)
+                      AND (:theme = '' OR r.themeKey = :theme)
+                      AND (:q = '' OR LOWER(r.name) LIKE LOWER(CONCAT('%', :q, '%'))
+                           OR LOWER(COALESCE(r.inviteCode, '')) LIKE LOWER(CONCAT('%', :q, '%')))""",
+            countQuery = """
+                    SELECT COUNT(r) FROM RoomEntity r
+                    WHERE (:filterVisibility = false OR r.visibility = :visibility)
+                      AND (:filterActive = false OR r.active = :active)
+                      AND (:theme = '' OR r.themeKey = :theme)
+                      AND (:q = '' OR LOWER(r.name) LIKE LOWER(CONCAT('%', :q, '%'))
+                           OR LOWER(COALESCE(r.inviteCode, '')) LIKE LOWER(CONCAT('%', :q, '%')))"""
+    )
+    Page<RoomEntity> searchForAdmin(@Param("filterVisibility") boolean filterVisibility,
+                                    @Param("visibility") RoomVisibility visibility,
+                                    @Param("filterActive") boolean filterActive,
+                                    @Param("active") boolean active,
+                                    @Param("theme") String theme,
+                                    @Param("q") String q,
+                                    Pageable pageable);
+
+    @Query("""
+            SELECT r.owner.id, COUNT(r) FROM RoomEntity r
+            WHERE r.owner.id IN :ownerIds
+              AND r.visibility = :visibility
+              AND r.active = true
+            GROUP BY r.owner.id""")
+    List<Object[]> countActiveRoomsByOwners(@Param("ownerIds") Collection<UUID> ownerIds,
+                                            @Param("visibility") RoomVisibility visibility);
+
+    List<RoomEntity> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
 }
