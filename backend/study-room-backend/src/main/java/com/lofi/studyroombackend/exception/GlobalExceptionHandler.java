@@ -3,6 +3,7 @@ package com.lofi.studyroombackend.exception;
 import com.lofi.studyroombackend.dto.response.ErrorResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -43,5 +44,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         ErrorResponse body = new ErrorResponse(400, "Tham số '" + ex.getName() + "' không hợp lệ");
         return ResponseEntity.status(400).body(body);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
+        ErrorResponse body = new ErrorResponse(403, "Bạn không có quyền quản trị để thực hiện thao tác này");
+        return ResponseEntity.status(403).body(body);
     }
 }

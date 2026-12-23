@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, DoorOpen, Gamepad2, HelpCircle, History, LayoutDashboard, LogOut, Settings, Shirt, Sparkles, Trees, Trophy, User } from "lucide-react";
+import { ChevronDown, HelpCircle, History, Home, LogOut, Settings, ShieldCheck, Shirt, Sparkles, Trees, Trophy, User } from "lucide-react";
 import { getSession, logout, subscribeSession } from "@/auth/session";
 import { FocoyaMark } from "@/components/home/FocoyaLogo";
 import { retainCaroAccessForPath } from "../games/caroAccess";
@@ -248,6 +248,10 @@ export function RoomsLayout() {
     };
   }, []);
 
+  function closeAccountMenu() {
+    if (menu.current) menu.current.open = false;
+  }
+
   function openSettings(tab: SettingsTab = "theme") {
     if (menu.current?.open) {
       menu.current.querySelector("summary")?.focus();
@@ -285,23 +289,6 @@ export function RoomsLayout() {
               <span>Focoya</span>
             </Link>
             <nav className="rooms-nav" aria-label="Điều hướng phòng học">
-              <Link to="/" className="rooms-nav-link">
-                <span>Trang chủ</span>
-              </Link>
-              <NavLink to="/dashboard" className="rooms-nav-link">
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <motion.span
-                        layoutId="rooms-nav-pill"
-                        className="rooms-nav-pill"
-                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      />
-                    )}
-                    <span className="rooms-nav-label" data-active={isActive}>Dashboard</span>
-                  </>
-                )}
-              </NavLink>
               <NavLink to="/rooms" className="rooms-nav-link">
                 {({ isActive }) => (
                   <>
@@ -330,7 +317,7 @@ export function RoomsLayout() {
                   </>
                 )}
               </NavLink>
-              <NavLink to="/history" className="rooms-nav-link">
+              <NavLink to="/dashboard" className="rooms-nav-link">
                 {({ isActive }) => (
                   <>
                     {isActive && (
@@ -340,7 +327,7 @@ export function RoomsLayout() {
                         transition={{ type: "spring", stiffness: 420, damping: 32 }}
                       />
                     )}
-                    <span className="rooms-nav-label" data-active={isActive}>Lịch sử</span>
+                    <span className="rooms-nav-label" data-active={isActive}>Dashboard</span>
                   </>
                 )}
               </NavLink>
@@ -358,34 +345,6 @@ export function RoomsLayout() {
                   </>
                 )}
               </NavLink>
-              <NavLink to="/character" className="rooms-nav-link">
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <motion.span
-                        layoutId="rooms-nav-pill"
-                        className="rooms-nav-pill"
-                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      />
-                    )}
-                    <span className="rooms-nav-label" data-active={isActive}>Nhân vật</span>
-                  </>
-                )}
-              </NavLink>
-              <NavLink to="/wishing-tree" className="rooms-nav-link">
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <motion.span
-                        layoutId="rooms-nav-pill"
-                        className="rooms-nav-pill"
-                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      />
-                    )}
-                    <span className="rooms-nav-label" data-active={isActive}>Điều ước</span>
-                  </>
-                )}
-              </NavLink>
             </nav>
             <div className="rooms-account-wrap">
               {!authenticated && <Link className="rooms-login" to="/login">Đăng nhập</Link>}
@@ -398,38 +357,38 @@ export function RoomsLayout() {
                 <div className="rooms-account-menu">
                   <strong>{displayName}</strong>
                   <small>{user?.email}</small>
-                  <Link to="/profile" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                  <NavLink to="/profile" onClick={closeAccountMenu}>
                     <User size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Hồ sơ</span>
-                  </Link>
-                  <Link to="/character" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                  </NavLink>
+                  <NavLink to="/character" onClick={closeAccountMenu}>
                     <Shirt size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Tủ đồ nhân vật</span>
-                  </Link>
-                  <Link to="/dashboard" onClick={() => { if (menu.current) menu.current.open = false; }}>
-                    <LayoutDashboard size={15} strokeWidth={1.9} aria-hidden="true" />
-                    <span>Dashboard</span>
-                  </Link>
-                  <Link to="/leaderboard" onClick={() => { if (menu.current) menu.current.open = false; }}>
-                    <Trophy size={15} strokeWidth={1.9} aria-hidden="true" />
-                    <span>Bảng xếp hạng</span>
-                  </Link>
-                  <Link to="/my-rooms" onClick={() => { if (menu.current) menu.current.open = false; }}>
-                    <DoorOpen size={15} strokeWidth={1.9} aria-hidden="true" />
-                    <span>Phòng của tôi</span>
-                  </Link>
-                  <Link to="/history" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                  </NavLink>
+                  <NavLink to="/history" onClick={closeAccountMenu}>
                     <History size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Lịch sử học</span>
-                  </Link>
-                  <Link to="/games" onClick={() => { if (menu.current) menu.current.open = false; }}>
-                    <Gamepad2 size={15} strokeWidth={1.9} aria-hidden="true" />
-                    <span>Giải trí</span>
-                  </Link>
-                  <Link to="/wishing-tree" onClick={() => { if (menu.current) menu.current.open = false; }}>
+                  </NavLink>
+                  <NavLink to="/leaderboard" onClick={closeAccountMenu}>
+                    <Trophy size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Bảng xếp hạng</span>
+                  </NavLink>
+                  <div className="rooms-account-divider" aria-hidden="true" />
+                  <NavLink to="/wishing-tree" onClick={closeAccountMenu}>
                     <Trees size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Cây điều ước</span>
-                  </Link>
+                  </NavLink>
+                  <NavLink to="/" end onClick={closeAccountMenu}>
+                    <Home size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span>Trang chủ</span>
+                  </NavLink>
+                  {user?.role === "ADMIN" && (
+                    <NavLink to="/admin" className="rooms-account-admin" onClick={closeAccountMenu}>
+                      <ShieldCheck size={15} strokeWidth={1.9} aria-hidden="true" />
+                      <span>Trang quản trị</span>
+                    </NavLink>
+                  )}
+                  <div className="rooms-account-divider" aria-hidden="true" />
                   <button onClick={() => openSettings("theme")}>
                     <Settings size={15} strokeWidth={1.9} aria-hidden="true" />
                     <span>Cài đặt</span>

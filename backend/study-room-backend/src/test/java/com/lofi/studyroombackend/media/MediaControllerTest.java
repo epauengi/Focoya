@@ -72,7 +72,7 @@ class MediaControllerTest {
         mvc.perform(get("/api/media/presets")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.generateAccessToken(user)))
                 .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("max-age=1800")))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("max-age=60")))
                 .andExpect(jsonPath("$[0].id").value("youtube:video:jfKfPfyJRdk"))
                 .andExpect(jsonPath("$[0].provider").value("YOUTUBE"));
     }

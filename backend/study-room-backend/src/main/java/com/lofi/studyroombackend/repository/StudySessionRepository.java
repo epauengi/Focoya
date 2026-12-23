@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -133,4 +134,66 @@ public interface StudySessionRepository extends JpaRepository<StudySessionEntity
             @Param("status") StudySessionStatus status,
             @Param("weekStartInstant") Instant weekStartInstant,
             @Param("weekEndInstant") Instant weekEndInstant);
+
+    @Query("SELECT COALESCE(SUM(s.durationMinutes), 0L) FROM StudySessionEntity s WHERE s.status = :status")
+    long sumAllDurationMinutesByStatus(@Param("status") StudySessionStatus status);
+
+    long countByStatus(StudySessionStatus status);
+
+    @Query("""
+            SELECT s.user.id, COALESCE(SUM(s.durationMinutes), 0L), COUNT(s)
+            FROM StudySessionEntity s
+            WHERE s.user.id IN :userIds AND s.status = :status
+            GROUP BY s.user.id""")
+    List<Object[]> aggregateByUserIds(@Param("userIds") Collection<UUID> userIds,
+                                      @Param("status") StudySessionStatus status);
+
+    @Query("""
+            SELECT s.startedAt, COALESCE(s.durationMinutes, 0)
+            FROM StudySessionEntity s
+            WHERE s.status = :status AND s.startedAt >= :since""")
+    List<Object[]> findCompletedTimestampsAndMinutesSince(@Param("status") StudySessionStatus status,
+                                                          @Param("since") Instant since);
+
+    @Query("""
+            SELECT COUNT(s) FROM StudySessionEntity s
+            WHERE s.status = :status
+              AND s.durationMinutes >= :minMinutes
+              AND s.startedAt >= :since""")
+    long countFlaggedSince(@Param("status") StudySessionStatus status,
+                           @Param("minMinutes") int minMinutes,
+                           @Param("since") Instant since);
+
+    @Query(
+            value = """
+                    SELECT s FROM StudySessionEntity s
+                    JOIN FETCH s.user
+                    JOIN FETCH s.room
+                    WHERE (:filterUser = false OR s.user.id = :userId)
+                      AND (:filterRoom = false OR s.room.id = :roomId)
+                      AND (:filterStatus = false OR s.status = :status)
+                      AND (:filterMinDuration = false OR s.durationMinutes >= :minDuration)""",
+            countQuery = """
+                    SELECT COUNT(s) FROM StudySessionEntity s
+                    WHERE (:filterUser = false OR s.user.id = :userId)
+                      AND (:filterRoom = false OR s.room.id = :roomId)
+                      AND (:filterStatus = false OR s.status = :status)
+                      AND (:filterMinDuration = false OR s.durationMinutes >= :minDuration)"""
+    )
+    Page<StudySessionEntity> searchForAdmin(@Param("filterUser") boolean filterUser,
+                                            @Param("userId") UUID userId,
+                                            @Param("filterRoom") boolean filterRoom,
+                                            @Param("roomId") UUID roomId,
+                                            @Param("filterStatus") boolean filterStatus,
+                                            @Param("status") StudySessionStatus status,
+                                            @Param("filterMinDuration") boolean filterMinDuration,
+                                            @Param("minDuration") Integer minDuration,
+                                            Pageable pageable);
+
+    @Query("""
+            SELECT s FROM StudySessionEntity s
+            JOIN FETCH s.room
+            WHERE s.user.id = :userId
+            ORDER BY s.startedAt DESC""")
+    List<StudySessionEntity> findRecentByUserId(@Param("userId") UUID userId, Pageable pageable);
 }

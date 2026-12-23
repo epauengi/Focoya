@@ -22,9 +22,15 @@ import java.util.UUID;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final UserAccessGuard userAccessGuard;
 
     public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
+        this(jwtTokenProvider, null);
+    }
+
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserAccessGuard userAccessGuard) {
         this.jwtTokenProvider = jwtTokenProvider;
+        this.userAccessGuard = userAccessGuard;
     }
 
     @Override
@@ -52,6 +58,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (JwtTokenProvider.TYPE_ACCESS.equals(claims.get("type"))) {
                 UUID userId = UUID.fromString(claims.getSubject());
                 String role = claims.get("role", String.class);
+
+                if (userAccessGuard != null) {
+                    Integer verClaim = claims.get("ver", Integer.class);
+                    UserAccessGuard.AccessDecision decision = userAccessGuard.validate(userId, verClaim);
+                    if (!decision.allowed()) {
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
+                    role = decision.role().name();
+                }
 
                 // Spring quy ước quyền có tiền tố "ROLE_", ví dụ ROLE_USER.
                 List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));

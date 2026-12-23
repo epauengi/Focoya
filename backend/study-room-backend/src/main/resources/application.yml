@@ -31,3 +31,12 @@ jwt:
 # CORS: địa chỉ trang FE được phép gọi API. Lúc deploy đặt biến môi trường CORS_ALLOWED_ORIGIN.
 cors:
   allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5174}
+
+# Bootstrap tài khoản Admin (tùy chọn). Chỉ cần đặt ADMIN_BOOTSTRAP_EMAIL trên Render
+# (trùng email tài khoản đã đăng ký) là server tự nâng quyền ADMIN khi khởi động.
+# Nếu email chưa tồn tại và có đặt thêm ADMIN_BOOTSTRAP_PASSWORD thì server tự tạo tài khoản Admin mới.
+admin:
+  bootstrap:
+    email: ${ADMIN_BOOTSTRAP_EMAIL:}
+    password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+    display-name: ${ADMIN_BOOTSTRAP_NAME:Focoya Admin}

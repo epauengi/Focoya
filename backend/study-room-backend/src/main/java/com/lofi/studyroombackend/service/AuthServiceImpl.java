@@ -7,6 +7,7 @@ import com.lofi.studyroombackend.dto.response.AuthResponse;
 import com.lofi.studyroombackend.dto.response.UserResponse;
 import com.lofi.studyroombackend.entity.GamificationProfileEntity;
 import com.lofi.studyroombackend.entity.UserEntity;
+import com.lofi.studyroombackend.entity.enums.UserStatus;
 import com.lofi.studyroombackend.repository.GamificationProfileRepository;
 import com.lofi.studyroombackend.repository.UserRepository;
 import com.lofi.studyroombackend.security.JwtTokenProvider;
@@ -19,6 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -103,7 +107,10 @@ public class AuthServiceImpl implements AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, WRONG_LOGIN_MESSAGE);
         }
 
-        // 3. Đúng -> trả về 2 token + thông tin user.
+        // 3. Kiểm tra trạng thái khóa tài khoản (tự mở khóa nếu đã hết hạn tạm khóa).
+        ensureNotSuspended(user);
+
+        // 4. Đúng -> trả về 2 token + thông tin user.
         return createAuthResponse(user);
     }
 
@@ -122,15 +129,45 @@ public class AuthServiceImpl implements AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, WRONG_REFRESH_MESSAGE);
         }
 
-        // 3. Lấy user mới nhất từ DB (role/email có thể đã đổi). User đã bị xóa -> 401.
+        // 3. Lấy user mới nhất từ DB (role/email/status/tokenVersion có thể đã đổi). User đã bị xóa -> 401.
         UUID userId = UUID.fromString(claims.getSubject());
         Optional<UserEntity> found = userRepository.findById(userId);
         if (found.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, WRONG_REFRESH_MESSAGE);
         }
+        UserEntity user = found.get();
+        Integer verClaim = claims.get("ver", Integer.class);
+        if (verClaim != null && verClaim != user.getTokenVersion()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, WRONG_REFRESH_MESSAGE);
+        }
+        ensureNotSuspended(user);
 
         // 4. Cấp cặp token mới (access mới 30 phút + refresh mới 7 ngày).
-        return createAuthResponse(found.get());
+        return createAuthResponse(user);
+    }
+
+    private void ensureNotSuspended(UserEntity user) {
+        Instant now = Instant.now();
+        if (user.getStatus() == UserStatus.SUSPENDED) {
+            if (user.getSuspendedUntil() != null && !user.getSuspendedUntil().isAfter(now)) {
+                user.setStatus(UserStatus.ACTIVE);
+                user.setSuspendedUntil(null);
+                user.setSuspensionReason(null);
+                userRepository.save(user);
+                return;
+            }
+            String reason = (user.getSuspensionReason() == null || user.getSuspensionReason().isBlank())
+                    ? "Vi phạm quy định cộng đồng"
+                    : user.getSuspensionReason().trim();
+            String untilText = user.getSuspendedUntil() == null
+                    ? "vĩnh viễn"
+                    : "đến " + DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")
+                            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"))
+                            .format(user.getSuspendedUntil());
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Tài khoản đang bị tạm khóa (" + untilText + "). Lý do: " + reason);
+        }
     }
 
     // Dùng chung cho register, login, refresh.

@@ -1,6 +1,7 @@
 package com.lofi.studyroombackend.entity;
 
 import com.lofi.studyroombackend.entity.enums.UserRole;
+import com.lofi.studyroombackend.entity.enums.UserStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -52,6 +53,19 @@ public class UserEntity {
     @Column(nullable = false, length = 20)
     private UserRole role = UserRole.USER;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) not null default 'ACTIVE'")
+    private UserStatus status = UserStatus.ACTIVE;
+
+    @Column(name = "suspended_until")
+    private Instant suspendedUntil;
+
+    @Column(name = "suspension_reason", length = 255)
+    private String suspensionReason;
+
+    @Column(name = "token_version", nullable = false, columnDefinition = "integer not null default 0")
+    private int tokenVersion = 0;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -59,4 +73,11 @@ public class UserEntity {
     @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public boolean isCurrentlySuspended(Instant now) {
+        if (status != UserStatus.SUSPENDED) {
+            return false;
+        }
+        return suspendedUntil == null || suspendedUntil.isAfter(now);
+    }
 }

@@ -1,6 +1,7 @@
 package com.lofi.studyroombackend.realtime;
 
 import com.lofi.studyroombackend.security.JwtTokenProvider;
+import com.lofi.studyroombackend.security.UserAccessGuard;
 import io.jsonwebtoken.Claims;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,23 +48,33 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     private final JwtTokenProvider jwtTokenProvider;
     private final PresenceRegistry presenceRegistry;
     private final ObjectProvider<GameSessionMembership> gameMembershipProvider;
+    private final UserAccessGuard userAccessGuard;
     private final ConcurrentMap<String, Instant> sessionExpirations = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, UUID> sessionUsers = new ConcurrentHashMap<>();
 
     ConcurrentMap<String, Instant> sessionExpirations() {
         return sessionExpirations;
     }
 
     public StompSecurityInterceptor(JwtTokenProvider jwtTokenProvider, PresenceRegistry presenceRegistry) {
-        this(jwtTokenProvider, presenceRegistry, null);
+        this(jwtTokenProvider, presenceRegistry, null, null);
+    }
+
+    public StompSecurityInterceptor(JwtTokenProvider jwtTokenProvider,
+                                    PresenceRegistry presenceRegistry,
+                                    ObjectProvider<GameSessionMembership> gameMembershipProvider) {
+        this(jwtTokenProvider, presenceRegistry, gameMembershipProvider, null);
     }
 
     @Autowired
     public StompSecurityInterceptor(JwtTokenProvider jwtTokenProvider,
                                     PresenceRegistry presenceRegistry,
-                                    ObjectProvider<GameSessionMembership> gameMembershipProvider) {
+                                    ObjectProvider<GameSessionMembership> gameMembershipProvider,
+                                    ObjectProvider<UserAccessGuard> userAccessGuardProvider) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.presenceRegistry = presenceRegistry;
         this.gameMembershipProvider = gameMembershipProvider;
+        this.userAccessGuard = userAccessGuardProvider == null ? null : userAccessGuardProvider.getIfAvailable();
     }
 
     @Override
@@ -158,7 +169,15 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         Instant expiresAt = expiration.toInstant();
         if (!expiresAt.isAfter(Instant.now()) || accessor.getSessionAttributes() == null) throw unauthorized();
 
+        if (userAccessGuard != null) {
+            Integer verClaim = claims.get("ver", Integer.class);
+            if (!userAccessGuard.validate(userId, verClaim).allowed()) {
+                throw unauthorized();
+            }
+        }
+
         if (sessionExpirations.putIfAbsent(sessionId, expiresAt) != null) throw unauthorized();
+        sessionUsers.put(sessionId, userId);
         accessor.setUser(new UsernamePasswordAuthenticationToken(userId, null, List.of()));
     }
 
@@ -172,7 +191,26 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     }
 
     public synchronized void expireSession(String sessionId) {
-        sessionExpirations.remove(sessionId);
+        if (sessionId != null) {
+            sessionExpirations.remove(sessionId);
+            sessionUsers.remove(sessionId);
+        }
+    }
+
+    public synchronized java.util.Set<String> expireSessionsForUser(UUID userId) {
+        java.util.Set<String> expired = new java.util.HashSet<>();
+        if (userId == null) {
+            return expired;
+        }
+        sessionUsers.entrySet().removeIf(entry -> {
+            if (userId.equals(entry.getValue())) {
+                sessionExpirations.remove(entry.getKey());
+                expired.add(entry.getKey());
+                return true;
+            }
+            return false;
+        });
+        return expired;
     }
 
     @EventListener

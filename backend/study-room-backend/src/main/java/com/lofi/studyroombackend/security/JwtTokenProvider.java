@@ -68,6 +68,7 @@ public class JwtTokenProvider {
         builder.subject(user.getId().toString());     // "sub": token này của user nào
         builder.claim("email", user.getEmail());
         builder.claim("role", user.getRole().name());
+        builder.claim("ver", user.getTokenVersion());
         builder.claim("type", type);                   // access hay refresh
         builder.issuedAt(new Date());                  // "iat": thời điểm tạo
         builder.expiration(Date.from(expiresAt));      // "exp": hết hạn lúc nào

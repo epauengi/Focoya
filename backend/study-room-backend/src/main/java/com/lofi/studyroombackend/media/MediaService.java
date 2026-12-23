@@ -35,6 +35,9 @@ public class MediaService {
     private final MediaPresetCatalog presetCatalog;
     private final Clock clock;
 
+    @Autowired(required = false)
+    private MediaPresetRepository mediaPresetRepository;
+
     private final Object cacheLock = new Object();
     private final Map<String, CacheEntry> cache = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
@@ -59,6 +62,24 @@ public class MediaService {
     }
 
     public List<MediaItemResponse> getPresets() {
+        if (mediaPresetRepository != null) {
+            List<MediaPresetEntity> active = mediaPresetRepository.findByActiveTrueOrderBySortOrderAscCreatedAtAsc();
+            return active.stream()
+                    .map(entity -> new MediaItemResponse(
+                            entity.getExternalKey(),
+                            entity.getProvider(),
+                            entity.getMediaType(),
+                            entity.getExternalId(),
+                            entity.getCanonicalUrl(),
+                            entity.getEmbedUrl(),
+                            entity.getTitle(),
+                            entity.getAuthorName(),
+                            entity.getThumbnailUrl(),
+                            true,
+                            entity.getCategory()
+                    ))
+                    .toList();
+        }
         return presetCatalog.getPresets();
     }
 

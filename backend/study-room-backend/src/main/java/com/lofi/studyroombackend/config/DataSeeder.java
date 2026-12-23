@@ -2,21 +2,34 @@ package com.lofi.studyroombackend.config;
 
 import com.lofi.studyroombackend.entity.BadgeEntity;
 import com.lofi.studyroombackend.entity.CharacterItemEntity;
+import com.lofi.studyroombackend.entity.GamificationProfileEntity;
 import com.lofi.studyroombackend.entity.RoomEntity;
+import com.lofi.studyroombackend.entity.UserEntity;
 import com.lofi.studyroombackend.entity.WishEntity;
 import com.lofi.studyroombackend.entity.enums.CharacterItemCategory;
 import com.lofi.studyroombackend.entity.enums.ItemRarity;
 import com.lofi.studyroombackend.entity.enums.RoomVisibility;
+import com.lofi.studyroombackend.entity.enums.UserRole;
+import com.lofi.studyroombackend.entity.enums.UserStatus;
 import com.lofi.studyroombackend.entity.enums.WishCategory;
+import com.lofi.studyroombackend.media.MediaPresetCatalog;
+import com.lofi.studyroombackend.media.MediaPresetEntity;
+import com.lofi.studyroombackend.media.MediaPresetRepository;
+import com.lofi.studyroombackend.media.dto.MediaItemResponse;
 import com.lofi.studyroombackend.repository.BadgeRepository;
 import com.lofi.studyroombackend.repository.CharacterItemRepository;
+import com.lofi.studyroombackend.repository.GamificationProfileRepository;
 import com.lofi.studyroombackend.repository.RoomRepository;
+import com.lofi.studyroombackend.repository.UserRepository;
 import com.lofi.studyroombackend.repository.WishRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.util.Locale;
 import java.util.Set;
 
 // Nạp dữ liệu mẫu mỗi lần app khởi động (CommandLineRunner: Spring gọi run() sau khi app khởi động xong).
@@ -39,6 +52,30 @@ public class DataSeeder implements CommandLineRunner {
 
     @Autowired(required = false)
     private WishRepository wishRepository;
+
+    @Autowired(required = false)
+    private UserRepository userRepository;
+
+    @Autowired(required = false)
+    private GamificationProfileRepository gamificationProfileRepository;
+
+    @Autowired(required = false)
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired(required = false)
+    private MediaPresetRepository mediaPresetRepository;
+
+    @Autowired(required = false)
+    private MediaPresetCatalog mediaPresetCatalog;
+
+    @Value("${admin.bootstrap.email:}")
+    private String adminBootstrapEmail = "";
+
+    @Value("${admin.bootstrap.password:}")
+    private String adminBootstrapPassword = "";
+
+    @Value("${admin.bootstrap.display-name:Focoya Admin}")
+    private String adminBootstrapDisplayName = "Focoya Admin";
 
     @Autowired
     public DataSeeder(RoomRepository roomRepository,
@@ -98,6 +135,83 @@ public class DataSeeder implements CommandLineRunner {
         if (wishRepository != null) {
             seedSampleWishes();
         }
+        if (mediaPresetRepository != null && mediaPresetCatalog != null) {
+            seedMediaPresets();
+        }
+        bootstrapAdmin();
+    }
+
+    private void seedMediaPresets() {
+        if (mediaPresetRepository.count() > 0) {
+            return;
+        }
+        int order = 1;
+        for (MediaItemResponse item : mediaPresetCatalog.getPresets()) {
+            if (mediaPresetRepository.existsByExternalKey(item.id())) {
+                continue;
+            }
+            MediaPresetEntity entity = new MediaPresetEntity();
+            entity.setExternalKey(item.id());
+            entity.setProvider(item.provider());
+            entity.setMediaType(item.mediaType());
+            entity.setExternalId(item.externalId());
+            entity.setCanonicalUrl(item.canonicalUrl());
+            entity.setEmbedUrl(item.embedUrl());
+            entity.setTitle(item.title());
+            entity.setAuthorName(item.authorName());
+            entity.setThumbnailUrl(item.thumbnailUrl());
+            entity.setCategory(item.category());
+            entity.setActive(true);
+            entity.setSortOrder(order++);
+            mediaPresetRepository.save(entity);
+        }
+    }
+
+    private void bootstrapAdmin() {
+        if (userRepository == null || adminBootstrapEmail == null || adminBootstrapEmail.isBlank()) {
+            return;
+        }
+        String email = adminBootstrapEmail.trim().toLowerCase(Locale.ROOT);
+        var existing = userRepository.findByEmail(email);
+        if (existing.isPresent()) {
+            UserEntity user = existing.get();
+            boolean changed = false;
+            if (user.getRole() != UserRole.ADMIN) {
+                user.setRole(UserRole.ADMIN);
+                changed = true;
+            }
+            if (user.getStatus() != UserStatus.ACTIVE) {
+                user.setStatus(UserStatus.ACTIVE);
+                user.setSuspendedUntil(null);
+                user.setSuspensionReason(null);
+                changed = true;
+            }
+            if (changed) {
+                user.setTokenVersion(user.getTokenVersion() + 1);
+                userRepository.save(user);
+            }
+            return;
+        }
+        if (passwordEncoder == null || adminBootstrapPassword == null || adminBootstrapPassword.isBlank()) {
+            return;
+        }
+        UserEntity admin = new UserEntity();
+        admin.setEmail(email);
+        admin.setPasswordHash(passwordEncoder.encode(adminBootstrapPassword));
+        String displayName = (adminBootstrapDisplayName == null || adminBootstrapDisplayName.isBlank())
+                ? "Focoya Admin"
+                : adminBootstrapDisplayName.trim();
+        admin.setDisplayName(displayName.length() > 50 ? displayName.substring(0, 50) : displayName);
+        admin.setRole(UserRole.ADMIN);
+        admin.setStatus(UserStatus.ACTIVE);
+        admin = userRepository.save(admin);
+
+        if (gamificationProfileRepository != null) {
+            GamificationProfileEntity gp = new GamificationProfileEntity();
+            gp.setUser(admin);
+            gp.setFocusCoins(20_000);
+            gamificationProfileRepository.save(gp);
+        }
     }
 
     private void seedSampleWishes() {
@@ -153,6 +267,10 @@ public class DataSeeder implements CommandLineRunner {
             jdbcTemplate.execute(
                     "ALTER TABLE character_items ADD CONSTRAINT character_items_category_check " +
                     "CHECK (category IN ('SKIN','HEADGEAR','OUTFIT','ACCESSORY','BODY_TONE','AURA','AVATAR_FRAME'))");
+            jdbcTemplate.execute("ALTER TABLE user_character_items DROP CONSTRAINT IF EXISTS user_character_items_source_check");
+            jdbcTemplate.execute(
+                    "ALTER TABLE user_character_items ADD CONSTRAINT user_character_items_source_check " +
+                    "CHECK (source IN ('DEFAULT','PURCHASE','MYSTERY_BOX','QUEST','BUNDLE','ADMIN_GRANT'))");
         } catch (Exception ignored) {
             // Non-PostgreSQL or restricted DDL environments can skip safely.
         }
@@ -360,16 +478,7 @@ public class DataSeeder implements CommandLineRunner {
                                    int sortOrder) {
         var existing = characterItemRepository.findByCode(code);
         if (existing.isPresent()) {
-            var saved = existing.get();
-            saved.setName(name);
-            saved.setDescription(description);
-            saved.setRarity(rarity);
-            saved.setPriceCoins(priceCoins);
-            saved.setDefault(isDefault);
-            saved.setFeatured(isFeatured);
-            saved.setBundleConfig(bundleConfig);
-            saved.setSortOrder(sortOrder);
-            characterItemRepository.save(saved);
+            // Preserve admin edits (price, rarity, featured, availability, sort order) across restarts.
             return;
         }
         CharacterItemEntity item = new CharacterItemEntity();

@@ -76,6 +76,9 @@ public class GameSessionService {
     private final GameBotCatalog botCatalog;
     private final TaskScheduler botScheduler;
 
+    @Autowired(required = false)
+    private GameMaintenanceService maintenanceService;
+
     public GameSessionService(GameRoomRegistry registry,
                               GameEngineCatalog catalog,
                               UserRepository userRepository,
@@ -160,6 +163,11 @@ public class GameSessionService {
         GameEngine engine = catalog.get(gameType);
         if (gameType == null || engine == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Trò chơi chưa được hỗ trợ");
+        }
+        if (maintenanceService != null && maintenanceService.isDisabled(gameType.slug())) {
+            String reason = maintenanceService.getReason(gameType.slug()).orElse("Đang bảo trì tạm thời.");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Trò chơi " + engine.catalogEntry().name() + " đang bảo trì: " + reason);
         }
         GameCatalogEntry entry = engine.catalogEntry();
 
@@ -1723,6 +1731,171 @@ public class GameSessionService {
             end -= Character.charCount(cp);
         }
         return value.substring(start, end);
+    }
+
+    public record AdminLiveGameRoom(
+            UUID id,
+            String gameKey,
+            String gameName,
+            String name,
+            String visibility,
+            String inviteCode,
+            String status,
+            UUID hostUserId,
+            String hostDisplayName,
+            int seatedCount,
+            int botCount,
+            int maxPlayers,
+            int spectatorCount,
+            int participantCount,
+            Instant createdAt
+    ) {}
+
+    public List<AdminLiveGameRoom> listAllRoomsForAdmin() {
+        return registry.listAllActiveRooms().stream()
+                .map(room -> {
+                    room.lock().lock();
+                    try {
+                        if (room.isClosed()) {
+                            return null;
+                        }
+                        GameRoomSummaryResponse summary = room.toSummary(true);
+                        int bots = 0;
+                        for (PlayerSlot slot : room.allowedSlots()) {
+                            SeatState s = room.seatFor(slot);
+                            if (s != null && s.bot()) {
+                                bots++;
+                            }
+                        }
+                        GameEngine engine = catalog.get(room.gameType());
+                        String gameName = engine == null ? room.gameType().slug() : engine.catalogEntry().name();
+                        return new AdminLiveGameRoom(
+                                room.id(),
+                                room.gameType().slug(),
+                                gameName,
+                                room.name(),
+                                room.visibility(),
+                                room.inviteCode(),
+                                room.status().name(),
+                                room.hostUserId(),
+                                summary.hostDisplayName(),
+                                room.occupiedSlots().size(),
+                                bots,
+                                room.maxPlayers(),
+                                room.spectators().size(),
+                                room.participants().size(),
+                                room.createdAt()
+                        );
+                    } finally {
+                        room.lock().unlock();
+                    }
+                })
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    public boolean forceCloseRoom(UUID roomId, String reason) {
+        GameRoom room = registry.getRoom(roomId);
+        if (room == null) {
+            return false;
+        }
+        String safeReason = (reason == null || reason.isBlank())
+                ? "Phòng chơi đã được quản trị viên đóng."
+                : reason.trim();
+        List<Map.Entry<UUID, Set<String>>> targets = new ArrayList<>();
+        room.lock().lock();
+        try {
+            if (room.isClosed()) {
+                return false;
+            }
+            for (Participant p : room.participants().values()) {
+                targets.add(Map.entry(p.userId(), Set.copyOf(p.sessions())));
+            }
+            registry.closeRoom(room);
+            for (Map.Entry<UUID, Set<String>> target : targets) {
+                for (String sid : target.getValue()) {
+                    registry.unbindSession(sid);
+                }
+            }
+        } finally {
+            room.lock().unlock();
+        }
+        GameErrorEvent err = GameErrorEvent.of(roomId, null, "ROOM_CLOSED_BY_ADMIN", safeReason);
+        for (Map.Entry<UUID, Set<String>> target : targets) {
+            for (String sid : target.getValue()) {
+                sendGameErrorToSession(target.getKey(), sid, err);
+            }
+        }
+        return true;
+    }
+
+    public int kickUserEverywhere(UUID userId, String reason) {
+        if (userId == null) {
+            return 0;
+        }
+        String safeReason = (reason == null || reason.isBlank())
+                ? "Tài khoản đã bị tạm khóa bởi quản trị viên."
+                : reason.trim();
+        int closedOrAffected = 0;
+        for (GameRoom room : registry.listAllActiveRooms()) {
+            Set<String> removedSessions = null;
+            boolean shouldClose = false;
+            room.lock().lock();
+            try {
+                Participant p = room.participants().get(userId);
+                if (p == null) {
+                    continue;
+                }
+                removedSessions = Set.copyOf(p.sessions());
+                for (String sid : removedSessions) {
+                    registry.unbindSession(sid);
+                }
+                p.sessions().clear();
+                room.participants().remove(userId);
+                room.spectators().remove(userId);
+                for (PlayerSlot slot : room.allowedSlots()) {
+                    SeatState seat = room.seatFor(slot);
+                    if (seat != null && userId.equals(seat.userId())) {
+                        room.setSeatFor(slot, null);
+                    }
+                }
+                closedOrAffected++;
+                if (room.participants().isEmpty()) {
+                    shouldClose = true;
+                    registry.closeRoom(room);
+                } else {
+                    if (userId.equals(room.hostUserId())) {
+                        Participant nextHost = room.participants().values().iterator().next();
+                        room.setHost(nextHost.userId(), nextHost.displayName());
+                    }
+                    room.incrementRevision();
+                    GameEngine engine = catalog.get(room.gameType());
+                    if (engine != null) {
+                        messaging.convertAndSend("/topic/games/" + room.id() + "/state",
+                                room.toStateEvent(engine, null, false));
+                    }
+                }
+            } finally {
+                room.lock().unlock();
+            }
+            if (removedSessions != null) {
+                GameErrorEvent err = GameErrorEvent.of(room.id(), null, "ACCOUNT_SUSPENDED", safeReason);
+                for (String sid : removedSessions) {
+                    sendGameErrorToSession(userId, sid, err);
+                }
+            }
+            if (shouldClose) {
+                // Already closed under lock.
+            }
+        }
+        return closedOrAffected;
+    }
+
+    private void sendGameErrorToSession(UUID userId, String sessionId, GameErrorEvent event) {
+        SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+        headers.setSessionId(sessionId);
+        headers.setLeaveMutable(true);
+        messaging.convertAndSendToUser(userId.toString(), USER_GAME_QUEUE, event, headers.getMessageHeaders());
     }
 
     private static boolean isEcmaWhitespace(int cp) {

@@ -148,6 +148,95 @@ public class PresenceRegistry {
         return members != null && members.containsKey(userId);
     }
 
+    public record RemovalResult(List<Snapshot> snapshots, Set<String> sessionIds) {}
+
+    public synchronized int totalOnlineUsers() {
+        int total = 0;
+        for (Map<UUID, Entry> members : rooms.values()) {
+            total += members.size();
+        }
+        return total;
+    }
+
+    public synchronized int activeRoomCount() {
+        return rooms.size();
+    }
+
+    public synchronized Map<UUID, Integer> onlineCountByRoom() {
+        Map<UUID, Integer> result = new HashMap<>();
+        for (Map.Entry<UUID, Map<UUID, Entry>> entry : rooms.entrySet()) {
+            result.put(entry.getKey(), entry.getValue().size());
+        }
+        return result;
+    }
+
+    public synchronized RemovalResult removeUserFromRoom(UUID roomId, UUID userId) {
+        if (roomId == null || userId == null) {
+            return new RemovalResult(List.of(), Set.of());
+        }
+        Map<UUID, Entry> members = rooms.get(roomId);
+        if (members == null) {
+            return new RemovalResult(List.of(), Set.of());
+        }
+        Entry removed = members.remove(userId);
+        if (removed == null) {
+            return new RemovalResult(List.of(), Set.of());
+        }
+        Set<String> removedSessions = new HashSet<>(removed.sessions);
+        for (String sid : removedSessions) {
+            sessions.remove(sid);
+        }
+        if (members.isEmpty()) {
+            rooms.remove(roomId);
+        }
+        revision++;
+        return new RemovalResult(List.of(snapshot(roomId)), removedSessions);
+    }
+
+    public synchronized RemovalResult removeUserFromAllRooms(UUID userId) {
+        if (userId == null) {
+            return new RemovalResult(List.of(), Set.of());
+        }
+        List<Snapshot> updated = new java.util.ArrayList<>();
+        Set<String> removedSessions = new HashSet<>();
+        java.util.Iterator<Map.Entry<UUID, Map<UUID, Entry>>> it = rooms.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Map<UUID, Entry>> roomEntry = it.next();
+            Entry removed = roomEntry.getValue().remove(userId);
+            if (removed != null) {
+                removedSessions.addAll(removed.sessions);
+                for (String sid : removed.sessions) {
+                    sessions.remove(sid);
+                }
+                if (roomEntry.getValue().isEmpty()) {
+                    it.remove();
+                }
+                revision++;
+                updated.add(snapshot(roomEntry.getKey()));
+            }
+        }
+        return new RemovalResult(updated, removedSessions);
+    }
+
+    public synchronized RemovalResult clearRoom(UUID roomId) {
+        if (roomId == null) {
+            return new RemovalResult(List.of(), Set.of());
+        }
+        Map<UUID, Entry> removedMembers = rooms.remove(roomId);
+        if (removedMembers == null || removedMembers.isEmpty()) {
+            return new RemovalResult(List.of(), Set.of());
+        }
+        Set<String> removedSessions = new HashSet<>();
+        for (Entry entry : removedMembers.values()) {
+            removedSessions.addAll(entry.sessions);
+            for (String sid : entry.sessions) {
+                sessions.remove(sid);
+            }
+        }
+        revision++;
+        return new RemovalResult(List.of(new Snapshot(roomId, revision, List.of())), removedSessions);
+    }
+
     public synchronized int countOnline(UUID roomId) {
         Map<UUID, Entry> members = rooms.get(roomId);
         return members == null ? 0 : members.size();
