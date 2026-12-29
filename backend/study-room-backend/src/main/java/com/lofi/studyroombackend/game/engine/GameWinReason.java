@@ -10,5 +10,6 @@ public enum GameWinReason {
     ALL_SUNK,
     COMPLETED_FIRST,
     CODE_CRACKED,
-    BANKRUPTCY
+    BANKRUPTCY,
+    KO
 }

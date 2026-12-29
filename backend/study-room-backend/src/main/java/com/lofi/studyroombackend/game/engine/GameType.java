@@ -23,7 +23,8 @@ public enum GameType {
     WORD_DUEL("word-duel"),
     MONOPOLY("monopoly"),
     LUDO("ludo"),
-    WEREWOLF("werewolf");
+    WEREWOLF("werewolf"),
+    SOLO_ARENA("solo-arena");
 
     private final String slug;
 
