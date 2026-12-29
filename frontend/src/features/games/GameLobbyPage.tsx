@@ -31,6 +31,8 @@ export function GameLobbyPage() {
   const [monopolyMaxPlayers, setMonopolyMaxPlayers] = useState<number>(4);
   const [werewolfMaxPlayers, setWerewolfMaxPlayers] = useState<number>(6);
   const [monopolyBotSpeed, setMonopolyBotSpeed] = useState<'RELAXED' | 'NORMAL' | 'FAST'>('NORMAL');
+  const [arenaStage, setArenaStage] = useState<string>('autumn');
+  const [arenaRoundsToWin, setArenaRoundsToWin] = useState<number>(2);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('MEDIUM');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -86,7 +88,9 @@ export function GameLobbyPage() {
             ? { maxPlayers: monopolyMaxPlayers, pawnsToWin: 4, botSpeed: monopolyBotSpeed }
             : gameType === 'werewolf'
               ? { maxPlayers: werewolfMaxPlayers }
-              : {};
+              : gameType === 'solo-arena'
+                ? { stage: arenaStage, roundsToWin: arenaRoundsToWin }
+                : {};
       const created = await createGameRoom({
         gameType,
         name: trimmed,
@@ -143,7 +147,9 @@ export function GameLobbyPage() {
             ? { maxPlayers: monopolyMaxPlayers, pawnsToWin: 4, botSpeed: monopolyBotSpeed }
             : gameType === 'werewolf'
               ? { maxPlayers: werewolfMaxPlayers }
-              : {};
+              : gameType === 'solo-arena'
+                ? { stage: arenaStage, roundsToWin: arenaRoundsToWin }
+                : {};
       const created = await createGameRoom({
         gameType,
         name: `${meta.name} với Bot`,
@@ -381,6 +387,52 @@ export function GameLobbyPage() {
                   ))}
                 </div>
               </div>
+            )}
+
+            {gameType === 'solo-arena' && (
+              <>
+                <div className="games-form-row">
+                  <span>Võ đài</span>
+                  <div className="games-seg-group" role="group" aria-label="Chọn võ đài">
+                    {[
+                      { value: 'autumn', label: 'Làng Mùa Thu' },
+                      { value: 'sakura', label: 'Vườn Anh Đào' },
+                      { value: 'sunset', label: 'Hoàng Hôn' },
+                      { value: 'space', label: 'Trạm Vũ Trụ' },
+                      { value: 'rainy', label: 'Phố Mưa Đêm' },
+                    ].map((st) => (
+                      <button
+                        key={st.value}
+                        type="button"
+                        className={`games-seg-btn${arenaStage === st.value ? ' is-active' : ''}`}
+                        aria-pressed={arenaStage === st.value}
+                        onClick={() => setArenaStage(st.value)}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="games-form-row">
+                  <span>Thể thức hiệp đấu</span>
+                  <div className="games-seg-group" role="group" aria-label="Thể thức hiệp đấu">
+                    {[
+                      { value: 2, label: 'BO3 (Chạm 2 thắng)' },
+                      { value: 1, label: 'BO1 (1 hiệp quyết định)' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={`games-seg-btn${arenaRoundsToWin === opt.value ? ' is-active' : ''}`}
+                        aria-pressed={arenaRoundsToWin === opt.value}
+                        onClick={() => setArenaRoundsToWin(opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
             )}
 
             {createError && <p className="games-form-error" role="alert">{createError}</p>}

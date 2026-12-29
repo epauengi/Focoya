@@ -17,6 +17,7 @@ export const GAME_TYPES = [
   'monopoly',
   'ludo',
   'werewolf',
+  'solo-arena',
 ] as const;
 
 export type GameType = (typeof GAME_TYPES)[number];
@@ -59,7 +60,8 @@ export type GameWinReason =
   | 'ALL_SUNK'
   | 'COMPLETED_FIRST'
   | 'CODE_CRACKED'
-  | 'BANKRUPTCY';
+  | 'BANKRUPTCY'
+  | 'KO';
 
 export type GameCatalogEntry = {
   id: GameType;
@@ -202,6 +204,7 @@ const WIN_REASONS = new Set<GameWinReason>([
   'COMPLETED_FIRST',
   'CODE_CRACKED',
   'BANKRUPTCY',
+  'KO',
 ]);
 
 export function isGameRoomId(value: string | undefined): value is string {

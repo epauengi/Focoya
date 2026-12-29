@@ -19,6 +19,7 @@ import { ReversiBoard } from './ReversiBoard';
 import { UltimateTttBoard } from './UltimateTttBoard';
 import { WerewolfBoard } from './werewolf/WerewolfBoard';
 import { WordDuelBoard } from './WordDuelBoard';
+import { SoloArenaBoard } from './solo-arena/SoloArenaBoard';
 
 export const GAME_BOARD_REGISTRY: Record<GameType, ComponentType<GameBoardProps>> = {
   gomoku: GomokuBoard,
@@ -39,4 +40,5 @@ export const GAME_BOARD_REGISTRY: Record<GameType, ComponentType<GameBoardProps>
   monopoly: MonopolyBoard,
   ludo: LudoBoard,
   werewolf: WerewolfBoard,
+  'solo-arena': SoloArenaBoard,
 };

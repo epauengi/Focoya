@@ -1,9 +1,10 @@
 import type { GameCatalogEntry, GameType, GameWinReason } from './gameTypes';
 
-export type GameCategory = 'Chiến thuật' | 'Tốc độ' | 'Trí nhớ & Suy luận';
+export type GameCategory = 'Đối kháng' | 'Chiến thuật' | 'Tốc độ' | 'Trí nhớ & Suy luận';
 
 export const GAME_CATEGORIES: readonly ('Tất cả' | GameCategory)[] = [
   'Tất cả',
+  'Đối kháng',
   'Chiến thuật',
   'Tốc độ',
   'Trí nhớ & Suy luận',
@@ -342,9 +343,29 @@ export const STATIC_GAME_CATALOG: Record<GameType, GameMeta> = {
     minPlayers: 4,
     maxPlayers: 6,
   },
+  'solo-arena': {
+    id: 'solo-arena',
+    name: 'Đấu Trường Đối Kháng 1v1',
+    category: 'Đối kháng',
+    shortDescription: 'Chọn 1 trong 24 nhân vật cố định, tung combo, kỹ năng và chiêu cuối 3 vạch năng lượng hạ K.O. đối thủ.',
+    rulesSummary: 'Đối kháng thời gian thực 2.5D giữa 24 nhân vật cố định (←/→ di chuyển, ↓ ngồi & đỡ, Space nhảy, Shift hoặc nhấn đúp ←/→ lướt, J đánh thường, K kỹ năng thường, L chiêu cuối). Chạm 2 hiệp thắng hoặc hết giờ nhiều máu hơn thắng.',
+    mode: 'SIMULTANEOUS',
+    estimatedDuration: '2–4 phút',
+    defaultTurnSeconds: 60,
+    allowedTurnSeconds: [45, 60, 90],
+    p1Label: 'Đấu sĩ 1',
+    p2Label: 'Đấu sĩ 2',
+    p1Badge: 'P1',
+    p2Badge: 'P2',
+    defaultRoomName: 'Đấu Trường Đối Kháng 1v1',
+    accentColor: '#F59E0B',
+    minPlayers: 2,
+    maxPlayers: 2,
+  },
 };
 
 export const ORDERED_GAME_LIST: GameMeta[] = [
+  STATIC_GAME_CATALOG['solo-arena'],
   STATIC_GAME_CATALOG.monopoly,
   STATIC_GAME_CATALOG.ludo,
   STATIC_GAME_CATALOG.werewolf,
@@ -403,4 +424,5 @@ export const WIN_REASON_LABELS: Record<GameWinReason, string> = {
   COMPLETED_FIRST: 'Hoàn thành bảng số trước',
   CODE_CRACKED: 'Giải mã thành công 4/4',
   BANKRUPTCY: 'Đối thủ phá sản',
+  KO: 'Hạ gục K.O.!',
 };

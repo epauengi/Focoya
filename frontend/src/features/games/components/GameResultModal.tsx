@@ -45,6 +45,18 @@ export function GameResultModal({
   };
 
   const winnerSeat = gameState.winner ? gameState.seats[gameState.winner] : null;
+  const soloArenaWinnerFighterCode = (() => {
+    if (gameState.gameType !== 'solo-arena' || !gameState.winner) return null;
+    const fighters = gameState.state.fighters;
+    if (!fighters || typeof fighters !== 'object' || Array.isArray(fighters)) return null;
+    const entry = (fighters as Record<string, unknown>)[gameState.winner];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+    const code = (entry as Record<string, unknown>).fighterCode;
+    return typeof code === 'string' && code.startsWith('skin_') ? code : null;
+  })();
+  const winnerAppearance = soloArenaWinnerFighterCode
+    ? makePresetAppearance(soloArenaWinnerFighterCode)
+    : (decodeCharacterAvatarKey(winnerSeat?.avatarKey) ?? makePresetAppearance('skin_doraemon'));
   const isWerewolf = gameState.gameType === 'werewolf';
   const winnerFaction = isWerewolf && typeof gameState.state.winnerFaction === 'string'
     ? gameState.state.winnerFaction
@@ -92,7 +104,7 @@ export function GameResultModal({
           <div className="game-result-hero" aria-hidden="true">
             <span className="game-result-hero-halo" />
             <CharacterAvatarImage
-              appearance={decodeCharacterAvatarKey(winnerSeat.avatarKey) ?? makePresetAppearance('skin_doraemon')}
+              appearance={winnerAppearance}
               variant="full"
               pose="BREAK"
               className="game-result-hero-avatar"

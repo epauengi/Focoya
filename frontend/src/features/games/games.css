@@ -1916,3 +1916,180 @@
   border-color: rgba(239, 68, 68, 0.55);
   background: rgba(127, 29, 29, 0.35);
 }
+
+/* ==========================================================================
+   Solo Arena Widescreen Theater Shell & Collapsible Drawer (scoped strictly)
+   ========================================================================== */
+
+.caro-arena[data-game-theme="solo-arena"] {
+  --arena-glow: rgba(250, 204, 21, 0.12);
+}
+
+.caro-arena[data-game-theme="solo-arena"] .caro-topbar,
+.caro-arena[data-game-theme="solo-arena"] .caro-layout {
+  width: min(1440px, 100%);
+}
+
+.caro-arena--solo-theater {
+  padding: 8px 16px 12px;
+  gap: 8px;
+}
+
+.caro-arena--solo-theater .caro-topbar,
+.caro-arena--solo-theater .caro-layout {
+  width: min(1680px, 100%);
+}
+
+.caro-arena--solo-theater .caro-topbar {
+  gap: 8px;
+}
+
+.caro-arena--solo-theater .caro-top-btn,
+.caro-arena--solo-theater .caro-code-pill,
+.caro-arena--solo-theater .caro-icon-btn {
+  min-height: 36px;
+  padding: 6px 11px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.caro-arena--solo-theater .caro-icon-btn {
+  padding-inline: 10px;
+}
+
+.caro-arena--solo-theater .caro-room-title-wrap h1 {
+  font-size: 16px;
+}
+
+.caro-arena--solo-theater .caro-conn-badge {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.caro-arena--solo-theater .caro-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.caro-arena--solo-theater .caro-stage {
+  gap: 8px;
+  width: 100%;
+}
+
+.caro-arena--solo-theater .game-board-stage {
+  gap: 6px;
+}
+
+.caro-unread-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: #e11d48;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.caro-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  border: 0;
+  padding: 0;
+  background: rgba(2, 6, 23, 0.56);
+  cursor: pointer;
+}
+
+.caro-sidebar--drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 92vw);
+  margin: 0;
+  padding: 14px;
+  background: rgba(11, 16, 30, 0.96);
+  backdrop-filter: blur(18px);
+  border-left: 1px solid rgba(148, 163, 184, 0.2);
+  z-index: 40;
+  overflow-y: auto;
+  transform: translateX(102%);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.caro-sidebar--drawer.is-open {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.caro-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.caro-drawer-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.caro-drawer-close:hover {
+  background: rgba(51, 65, 85, 0.9);
+}
+
+.game-emote-bar--compact {
+  gap: 6px;
+}
+
+.game-emote-bar--compact .game-emote-btn {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+  opacity: 0.84;
+}
+
+.game-emote-bar--compact .game-emote-btn:hover:not(:disabled) {
+  opacity: 1;
+}
+
+.caro-arena:fullscreen {
+  padding: 6px 10px 8px;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.caro-arena:fullscreen .caro-topbar,
+.caro-arena:fullscreen .caro-layout {
+  width: 100%;
+  max-width: none;
+}
+
+.caro-arena:fullscreen .sa-arena {
+  height: calc(100vh - 68px);
+  max-height: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caro-sidebar--drawer {
+    transition: none !important;
+  }
+}
