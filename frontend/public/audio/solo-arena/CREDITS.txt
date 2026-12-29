@@ -1,0 +1,12 @@
+Solo Arena Combat Audio Credits (CC0 / Public Domain)
+======================================================
+
+1. hit-light-1.wav (punch-soft.wav), hit-heavy-1.wav (punch-hit.wav)
+   Source: Kenney Impact Sounds (https://kenney.nl/assets/impact-sounds)
+   Mirror: https://github.com/receptron/jinglescript/tree/main/samples/sfx
+   License: CC0 1.0 Universal (Public Domain)
+
+2. ouch-1.mp3 (hurt_06.mp3), ouch-2.mp3 (hurt_03.mp3), ouch-heavy.mp3 (hurt_02.mp3)
+   Source: OpenGameArt "Hurt Sound Effects" by EZduzziteh
+   URL: https://opengameart.org/content/hurt-sound-effects
+   License: CC0 1.0 Universal (Public Domain)
