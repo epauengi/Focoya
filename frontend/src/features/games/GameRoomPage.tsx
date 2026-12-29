@@ -8,11 +8,15 @@ import {
   Eye,
   Flag,
   Lock,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
   RotateCcw,
   Volume2,
   VolumeX,
   Wifi,
   WifiOff,
+  X,
 } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { ApiError, getAccessToken, getSession, getSessionGeneration, subscribeSession } from '../../auth/session';
@@ -80,6 +84,60 @@ export function GameRoomPage() {
   });
   const [emoteCooling, setEmoteCooling] = useState(false);
   const emoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [soloDrawerOpen, setSoloDrawerOpen] = useState(false);
+  const [soloUnreadChat, setSoloUnreadChat] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const soloShellRef = useRef<HTMLElement | null>(null);
+  const prevChatLenRef = useRef(0);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    const el = soloShellRef.current;
+    if (!el || typeof document === 'undefined') return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => undefined);
+    } else {
+      void el.requestFullscreen?.().catch(() => undefined);
+    }
+  }, []);
+
+  const chatLen = wsSnapshot.chatMessages.length;
+  const isSoloPlayingNow = wsSnapshot.state?.gameType === 'solo-arena' && wsSnapshot.state?.status === 'PLAYING';
+  useEffect(() => {
+    if (chatLen > prevChatLenRef.current && isSoloPlayingNow && !soloDrawerOpen) {
+      setSoloUnreadChat((c) => c + (chatLen - prevChatLenRef.current));
+    }
+    prevChatLenRef.current = chatLen;
+  }, [chatLen, isSoloPlayingNow, soloDrawerOpen]);
+
+  useEffect(() => {
+    if (soloDrawerOpen) {
+      setSoloUnreadChat(0);
+    }
+  }, [soloDrawerOpen]);
+
+  useEffect(() => {
+    if (!isSoloPlayingNow) {
+      setSoloDrawerOpen(false);
+      setSoloUnreadChat(0);
+    }
+  }, [isSoloPlayingNow]);
+
+  useEffect(() => {
+    if (!soloDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSoloDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [soloDrawerOpen]);
 
   useEffect(() => () => {
     if (emoteTimerRef.current) clearTimeout(emoteTimerRef.current);
@@ -165,6 +223,9 @@ export function GameRoomPage() {
     lastAlertSecRef.current = null;
     setConfirmResign(false);
     setResultDismissed(false);
+    setSoloDrawerOpen(false);
+    setSoloUnreadChat(0);
+    prevChatLenRef.current = 0;
   }, [roomId]);
 
   useEffect(() => {
@@ -465,7 +526,10 @@ export function GameRoomPage() {
       }
     } else if (gameState.status === 'PLAYING') {
       const phase = typeof gameState.state.phase === 'string' ? gameState.state.phase : null;
-      if (phase === 'SETUP') {
+      if (phase === 'SELECT') {
+        bannerText = 'Chọn nhân vật cố định & sẵn sàng vào trận!';
+        bannerTone = 'my-turn';
+      } else if (phase === 'SETUP') {
         bannerText = remainingSec !== null
           ? `Giai đoạn chuẩn bị · Còn ${remainingSec}s`
           : 'Hai bên đang thiết lập bí mật…';
@@ -504,13 +568,20 @@ export function GameRoomPage() {
     gameState
     && gameState.status !== 'WAITING'
     && (gameState.inMatchScoreP1 > 0 || gameState.inMatchScoreP2 > 0
-      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship', 'mancala', 'ultimate-ttt', 'checkers', 'hex', 'word-duel', 'monopoly', 'ludo', 'werewolf'].includes(effectiveType)),
+      || ['dots-and-boxes', 'reversi', 'memory-match', 'reaction-battle', 'math-duel', 'number-race', 'battleship', 'mancala', 'ultimate-ttt', 'checkers', 'hex', 'word-duel', 'monopoly', 'ludo', 'werewolf', 'solo-arena'].includes(effectiveType)),
   );
+
+  const isSoloArena = effectiveType === 'solo-arena';
+  const soloPhase = isSoloArena && typeof gameState?.state?.phase === 'string'
+    ? gameState.state.phase
+    : null;
+  const isSoloTheater = Boolean(isSoloArena && gameState?.status === 'PLAYING');
 
   return (
     <MotionConfig reducedMotion="user">
       <main
-        className="caro-arena"
+        ref={soloShellRef}
+        className={`caro-arena${isSoloTheater ? ' caro-arena--solo-theater' : ''}`}
         data-game-theme={effectiveType}
         style={{ '--arena-accent': meta.accentColor } as CSSProperties}
         id="room-main"
@@ -545,6 +616,35 @@ export function GameRoomPage() {
               </button>
             )}
 
+            {isSoloTheater && (
+              <>
+                <button
+                  type="button"
+                  className="caro-top-btn"
+                  aria-expanded={soloDrawerOpen}
+                  aria-controls="solo-room-drawer"
+                  onClick={() => setSoloDrawerOpen((v) => !v)}
+                >
+                  <MessageSquare size={15} aria-hidden="true" />
+                  <span>Phòng</span>
+                  {soloUnreadChat > 0 && (
+                    <span className="caro-unread-pill" aria-label={`${soloUnreadChat} tin nhắn chưa đọc`}>
+                      {soloUnreadChat > 9 ? '9+' : soloUnreadChat}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="caro-icon-btn"
+                  onClick={toggleFullscreen}
+                  aria-label={isFullscreen ? 'Thu nhỏ màn hình' : 'Phóng to toàn màn hình'}
+                  title={isFullscreen ? 'Thu nhỏ màn hình' : 'Phóng to toàn màn hình'}
+                >
+                  {isFullscreen ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+                </button>
+              </>
+            )}
+
             <button
               type="button"
               className="caro-icon-btn"
@@ -570,19 +670,21 @@ export function GameRoomPage() {
 
         <div className="caro-layout">
           <section className="caro-stage" aria-label={`Khu vực bàn chơi ${meta.name}`}>
-            <div className={`caro-banner caro-banner--${bannerTone}`} role="status" aria-live="polite">
-              <span>{bannerText}</span>
-              {gameState?.status === 'FINISHED' && mySeat && (
-                <button
-                  type="button"
-                  className="caro-banner-btn"
-                  onClick={() => clientRef.current?.requestRematch()}
-                >
-                  <RotateCcw size={14} aria-hidden="true" />
-                  <span>{mySeat.rematchRequested ? 'Đã mời chơi lại' : 'Chơi lại'}</span>
-                </button>
-              )}
-            </div>
+            {!isSoloTheater && (
+              <div className={`caro-banner caro-banner--${bannerTone}`} role="status" aria-live="polite">
+                <span>{bannerText}</span>
+                {gameState?.status === 'FINISHED' && mySeat && (
+                  <button
+                    type="button"
+                    className="caro-banner-btn"
+                    onClick={() => clientRef.current?.requestRematch()}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    <span>{mySeat.rematchRequested ? 'Đã mời chơi lại' : 'Chơi lại'}</span>
+                  </button>
+                )}
+              </div>
+            )}
 
             {wsSnapshot.error && (
               <div className="caro-inline-alert" role="alert">
@@ -593,7 +695,7 @@ export function GameRoomPage() {
 
             {gameState ? (
               <div className="game-board-stage">
-                {!['monopoly', 'ludo', 'werewolf', 'number-race'].includes(effectiveType) && (
+                {!['monopoly', 'ludo', 'werewolf', 'number-race', 'solo-arena'].includes(effectiveType) && (
                   <GameDuelStage3D
                     gameState={gameState}
                     mode={
@@ -615,8 +717,12 @@ export function GameRoomPage() {
                   onAction={(actionType, payload) => clientRef.current?.sendAction(actionType, payload) ?? false}
                 />
 
-                {mySlot && wsSnapshot.connection === 'connected' && (
-                  <div className="game-emote-bar" role="group" aria-label="Thả biểu cảm nhanh">
+                {mySlot && wsSnapshot.connection === 'connected' && !(isSoloArena && soloPhase === 'SELECT') && (
+                  <div
+                    className={`game-emote-bar${isSoloTheater ? ' game-emote-bar--compact' : ''}`}
+                    role="group"
+                    aria-label="Thả biểu cảm nhanh"
+                  >
                     {GAME_EMOTE_CODES.map((code) => (
                       <button
                         key={code}
@@ -650,7 +756,34 @@ export function GameRoomPage() {
             )}
           </section>
 
-          <aside className="caro-sidebar" aria-label="Thông tin ván đấu và trò chuyện">
+          {isSoloTheater && soloDrawerOpen && (
+            <button
+              type="button"
+              className="caro-drawer-backdrop"
+              aria-label="Đóng bảng thông tin phòng"
+              onClick={() => setSoloDrawerOpen(false)}
+            />
+          )}
+
+          <aside
+            id="solo-room-drawer"
+            className={`caro-sidebar${isSoloTheater ? ` caro-sidebar--drawer${soloDrawerOpen ? ' is-open' : ''}` : ''}`}
+            aria-label="Thông tin ván đấu và trò chuyện"
+            aria-hidden={isSoloTheater && !soloDrawerOpen ? true : undefined}
+          >
+            {isSoloTheater && (
+              <div className="caro-drawer-head">
+                <strong>Thông tin phòng &amp; Trò chuyện</strong>
+                <button
+                  type="button"
+                  className="caro-drawer-close"
+                  aria-label="Đóng"
+                  onClick={() => setSoloDrawerOpen(false)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <section className="caro-match-panel">
               <div
                 className="caro-scoreboard"

@@ -7,6 +7,7 @@ import com.lofi.studyroombackend.game.bot.strategies.GridBoardBotStrategies;
 import com.lofi.studyroombackend.game.bot.strategies.LudoBotStrategy;
 import com.lofi.studyroombackend.game.bot.strategies.MonopolyBotStrategy;
 import com.lofi.studyroombackend.game.bot.strategies.SpeedBotStrategies;
+import com.lofi.studyroombackend.game.bot.strategies.SoloArenaBotStrategy;
 import com.lofi.studyroombackend.game.bot.strategies.WerewolfBotStrategy;
 import com.lofi.studyroombackend.game.engine.ActionResult;
 import com.lofi.studyroombackend.game.engine.GameEngine;
@@ -34,6 +35,7 @@ import com.lofi.studyroombackend.game.games.MonopolyGameEngine;
 import com.lofi.studyroombackend.game.games.NumberRaceGameEngine;
 import com.lofi.studyroombackend.game.games.ReactionBattleGameEngine;
 import com.lofi.studyroombackend.game.games.ReversiGameEngine;
+import com.lofi.studyroombackend.game.games.SoloArenaGameEngine;
 import com.lofi.studyroombackend.game.games.UltimateTttGameEngine;
 import com.lofi.studyroombackend.game.games.WerewolfGameEngine;
 import com.lofi.studyroombackend.game.games.WordDuelGameEngine;
@@ -84,6 +86,7 @@ class GameBotSystemTest {
                 new MonopolyBotStrategy(),
                 new LudoBotStrategy(),
                 new WerewolfBotStrategy(),
+                new SoloArenaBotStrategy(),
                 grid.gomokuBotStrategy(),
                 grid.connectFourBotStrategy(),
                 grid.reversiBotStrategy(),
@@ -121,7 +124,8 @@ class GameBotSystemTest {
                 new WordDuelGameEngine(),
                 new MonopolyGameEngine(),
                 new LudoGameEngine(),
-                new WerewolfGameEngine()
+                new WerewolfGameEngine(),
+                new SoloArenaGameEngine()
         ));
     }
 

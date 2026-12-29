@@ -870,5 +870,72 @@ export function GameThumbnail({ gameType }: { gameType: GameType }) {
           <ellipse cx="176" cy="70" rx="5" ry="2.6" fill="#ef4444" transform="rotate(-14 176 70)" />
         </svg>
       );
+
+    case 'solo-arena':
+      return (
+        <svg viewBox="0 0 320 200" className="gcard-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="gt-sa-sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#172554" />
+              <stop offset="55%" stopColor="#312e81" />
+              <stop offset="100%" stopColor="#7c2d12" />
+            </linearGradient>
+            <linearGradient id="gt-sa-floor" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#3b2618" />
+              <stop offset="100%" stopColor="#140c08" />
+            </linearGradient>
+            <linearGradient id="gt-sa-hp-l" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#ef4444" />
+              <stop offset="55%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#fde047" />
+            </linearGradient>
+            <linearGradient id="gt-sa-hp-r" x1="1" y1="0" x2="0" y2="0">
+              <stop offset="0%" stopColor="#ef4444" />
+              <stop offset="55%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#fde047" />
+            </linearGradient>
+            <linearGradient id="gt-sa-en" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#0284c7" />
+              <stop offset="100%" stopColor="#7dd3fc" />
+            </linearGradient>
+            <radialGradient id="gt-sa-clash" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="35%" stopColor="#fde047" stopOpacity="0.9" />
+              <stop offset="70%" stopColor="#f97316" stopOpacity="0.4" />
+              <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <rect width="320" height="200" fill="url(#gt-sa-sky)" />
+          <rect x="0" y="140" width="320" height="60" fill="url(#gt-sa-floor)" />
+          <line x1="0" y1="140" x2="320" y2="140" stroke="#fbbf24" strokeOpacity="0.55" strokeWidth="2" />
+          {/* Top Arcade HP HUD */}
+          <rect x="14" y="14" width="26" height="26" rx="6" fill="#0f172a" stroke="#60a5fa" strokeWidth="2" />
+          <circle cx="27" cy="27" r="7" fill="#38bdf8" />
+          <rect x="44" y="19" width="96" height="12" rx="4" fill="#0f172a" stroke="#94a3b8" strokeOpacity="0.4" />
+          <rect x="46" y="21" width="76" height="8" rx="3" fill="url(#gt-sa-hp-l)" />
+          <rect x="144" y="13" width="32" height="24" rx="6" fill="#0f172a" stroke="#fbbf24" strokeWidth="1.5" />
+          <text x="160" y="30" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fef3c7">52</text>
+          <rect x="180" y="19" width="96" height="12" rx="4" fill="#0f172a" stroke="#94a3b8" strokeOpacity="0.4" />
+          <rect x="206" y="21" width="68" height="8" rx="3" fill="url(#gt-sa-hp-r)" />
+          <rect x="280" y="14" width="26" height="26" rx="6" fill="#0f172a" stroke="#fb7185" strokeWidth="2" />
+          <circle cx="293" cy="27" r="7" fill="#fb7185" />
+          {/* Central energy clash geometry */}
+          <line x1="68" y1="108" x2="160" y2="102" stroke="#38bdf8" strokeWidth="6" strokeLinecap="round" opacity="0.85" />
+          <line x1="252" y1="108" x2="160" y2="102" stroke="#fb7185" strokeWidth="6" strokeLinecap="round" opacity="0.85" />
+          <circle cx="160" cy="102" r="38" fill="url(#gt-sa-clash)" />
+          <polygon points="160,68 168,94 194,102 168,110 160,136 152,110 126,102 152,94" fill="#ffffff" opacity="0.92" />
+          <circle cx="76" cy="112" r="20" fill="#1e3a8a" stroke="#7dd3fc" strokeWidth="2.5" />
+          <circle cx="244" cy="112" r="20" fill="#881337" stroke="#fda4af" strokeWidth="2.5" />
+          {/* Bottom 3-Segment Energy Bars */}
+          <rect x="16" y="170" width="22" height="18" rx="4" fill="#0c4a6e" stroke="#38bdf8" strokeWidth="1.5" />
+          <text x="27" y="183" textAnchor="middle" fontSize="11" fontWeight="800" fill="#e0f2fe">2</text>
+          <rect x="42" y="173" width="84" height="11" rx="3" fill="#0f172a" stroke="#38bdf8" strokeOpacity="0.45" />
+          <rect x="44" y="175" width="60" height="7" rx="2" fill="url(#gt-sa-en)" />
+          <rect x="282" y="170" width="22" height="18" rx="4" fill="#0c4a6e" stroke="#38bdf8" strokeWidth="1.5" />
+          <text x="293" y="183" textAnchor="middle" fontSize="11" fontWeight="800" fill="#e0f2fe">1</text>
+          <rect x="194" y="173" width="84" height="11" rx="3" fill="#0f172a" stroke="#38bdf8" strokeOpacity="0.45" />
+          <rect x="234" y="175" width="42" height="7" rx="2" fill="url(#gt-sa-en)" />
+        </svg>
+      );
   }
 }

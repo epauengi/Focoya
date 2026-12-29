@@ -706,6 +706,24 @@ function captureBoneRest(model: THREE.Object3D) {
   return { headBone, spineBone, restRotations };
 }
 
+function applyPresetRestPoseFixes(model: THREE.Object3D, code: string) {
+  if (code === "skin_pikachu") {
+    // pikachu.glb bakes +90deg X on GLTF_created_0 and only applies -90deg X on Pikachu_46 inside Impactrueno.
+    const rootBone = model.getObjectByName("Pikachu_46");
+    if (rootBone) {
+      rootBone.quaternion.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2);
+      model.updateMatrixWorld(true);
+      model.traverse((node) => {
+        if ((node as THREE.SkinnedMesh).isSkinnedMesh) {
+          const skinned = node as THREE.SkinnedMesh;
+          skinned.skeleton.update();
+          skinned.computeBoundingBox();
+        }
+      });
+    }
+  }
+}
+
 function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAssets): CharacterRig {
   const { spec, sceneGltf } = assets;
   const root = new THREE.Group();
@@ -737,6 +755,7 @@ function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAss
     }
   });
 
+  applyPresetRestPoseFixes(model, spec.code);
   normalizeModelToGround(model, spec.targetHeight, spec.yawOffset);
   root.add(model);
 

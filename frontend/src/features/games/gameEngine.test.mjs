@@ -201,8 +201,9 @@ function waitFor(predicate, message, timeoutMs = 800) {
 }
 
 describe("shared gameTypes & catalog", () => {
-  it("contains all 18 games and resolves caro alias to gomoku", () => {
-    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 18);
+  it("contains all 19 games and resolves caro alias to gomoku", () => {
+    assert.equal(gameCatalog.ORDERED_GAME_LIST.length, 19);
+    assert.equal(gameCatalog.resolveGameSlug("solo-arena"), "solo-arena");
     assert.equal(gameCatalog.resolveGameSlug("caro"), "gomoku");
     assert.equal(gameCatalog.resolveGameSlug("connect-four"), "connect-four");
     assert.equal(gameCatalog.resolveGameSlug("mancala"), "mancala");
@@ -277,6 +278,17 @@ describe("shared gameTypes & catalog", () => {
       winReason: "BANKRUPTCY",
     })));
     assert.equal(monoWin.winReason, "BANKRUPTCY");
+
+    const arenaWin = gameTypes.parseGameServerEvent(JSON.stringify(makeStateEvent({
+      gameType: "solo-arena",
+      hiddenState: false,
+      mode: "SIMULTANEOUS",
+      status: "FINISHED",
+      winner: "P1",
+      winReason: "KO",
+    })));
+    assert.equal(arenaWin.gameType, "solo-arena");
+    assert.equal(arenaWin.winReason, "KO");
 
     assert.throws(() => gameTypes.parseGameServerEvent(JSON.stringify(makeStateEvent({ gameType: "bad" }))));
     assert.throws(() => gameTypes.parseGameCatalogEntry({ id: "gomoku", name: 123 }));

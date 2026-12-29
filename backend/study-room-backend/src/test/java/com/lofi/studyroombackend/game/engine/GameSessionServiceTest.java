@@ -21,6 +21,7 @@ import com.lofi.studyroombackend.game.games.MonopolyGameEngine;
 import com.lofi.studyroombackend.game.games.NumberRaceGameEngine;
 import com.lofi.studyroombackend.game.games.ReactionBattleGameEngine;
 import com.lofi.studyroombackend.game.games.ReversiGameEngine;
+import com.lofi.studyroombackend.game.games.SoloArenaGameEngine;
 import com.lofi.studyroombackend.game.games.UltimateTttGameEngine;
 import com.lofi.studyroombackend.game.games.WordDuelGameEngine;
 import com.lofi.studyroombackend.realtime.PresenceRegistry;
@@ -96,7 +97,8 @@ class GameSessionServiceTest {
                 new CheckersGameEngine(),
                 new HexGameEngine(),
                 new WordDuelGameEngine(),
-                new MonopolyGameEngine()
+                new MonopolyGameEngine(),
+                new SoloArenaGameEngine()
         ));
         userRepository = mock(UserRepository.class);
         users = new HashMap<>();
@@ -165,7 +167,7 @@ class GameSessionServiceTest {
 
     @Test
     void catalogListsAllFifteenGamesAndLobbyFiltersByGameType() {
-        assertThat(service.listCatalog()).hasSize(16);
+        assertThat(service.listCatalog()).hasSize(17);
         UserEntity host = createUser("Host");
 
         GameRoomSummaryResponse c4 = service.createRoom(roomReq("connect-four", "C4 Room", "PUBLIC"), host.getId());
