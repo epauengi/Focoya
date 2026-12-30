@@ -35,8 +35,8 @@ const SKILL1_DEADLINE_RUSH: readonly PoseKeyframe[] = [
 
 const SKILL2_PEN_THROW: readonly PoseKeyframe[] = [
   { t: 0.0, bodyYaw: 0.2, propSwingPitch: 0 },
-  { t: 0.18, ease: 'easeInBack', bodyYaw: -0.84, propSwingPitch: -0.95, rot: { hips: [0, -0.32, 0] }, aim: { rArm: [-0.55, 0.26, -0.79], lArm: [0.3, 0.1, 0.95] } },
-  { t: 0.34, ease: 'easeOutQuint', bodyYaw: 0.72, bodyOffsetZ: 0.26, propSwingPitch: 1.48, rot: { hips: [0, 0.34, 0] }, aim: { rArm: [0, 0.14, 0.99], lArm: [0.48, -0.22, -0.85] } },
+  { t: 0.18, ease: 'easeInBack', bodyYaw: -0.84, propSwingPitch: -0.65, rot: { hips: [0, -0.32, 0] }, aim: { rArm: [-0.55, 0.26, -0.79], lArm: [0.3, 0.1, 0.95] } },
+  { t: 0.34, ease: 'easeOutQuint', bodyYaw: 0.72, bodyOffsetZ: 0.26, propSwingPitch: 0.72, rot: { hips: [0, 0.34, 0] }, aim: { rArm: [0, 0.14, 0.99], lArm: [0.48, -0.22, -0.85] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyYaw: 0.22, bodyOffsetZ: 0, propSwingPitch: 0 },
 ];
 

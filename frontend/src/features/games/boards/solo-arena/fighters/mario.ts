@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   applyGuardCrouch,
   applyIdleBase,
@@ -9,9 +10,11 @@ import {
   sampleKeyframeTrack,
   setExtraSlash,
   setHands,
+  setOffhandProp,
   setProp,
   setSlash,
   setTrailing,
+  slerpVec3,
   v,
 } from './keyframeEngine';
 import type { CharacterMoveset, PoseKeyframe } from './types';
@@ -78,13 +81,15 @@ export const marioMoveset: CharacterMoveset = {
     pose.blendRate = 32;
   },
   jump(ctx, pose) {
+    const vyNorm = THREE.MathUtils.clamp(ctx.vy * 2.5, -1, 1);
+    const u = (vyNorm + 1) * 0.5;
     pose.aimDirs.rArm = v(-0.22, 0.96, 0.16);
     pose.aimDirs.rForeArm = v(-0.1, 0.99, 0.1);
     pose.aimDirs.lArm = v(0.55, -0.3, -0.78);
-    pose.aimDirs.lThigh = v(0.18, -0.3, 0.94);
-    pose.aimDirs.lShin = v(0.05, -0.7, -0.71);
-    pose.aimDirs.rThigh = v(-0.18, -0.82, -0.54);
-    pose.bodyPitch = ctx.vy > 0 ? -0.08 : 0.14;
+    pose.aimDirs.lThigh = slerpVec3([0.18, -0.74, 0.65], [0.18, -0.26, 0.95], u);
+    pose.aimDirs.lShin = slerpVec3([0.05, -0.9, -0.43], [0.05, -0.64, -0.76], u);
+    pose.aimDirs.rThigh = slerpVec3([-0.18, -0.88, -0.44], [-0.18, -0.78, -0.6], u);
+    pose.bodyPitch = THREE.MathUtils.lerp(0.16, -0.08, u);
     setHands(pose, 'fist', 'fist');
     pose.blendRate = 22;
   },
@@ -135,7 +140,8 @@ export const marioMoveset: CharacterMoveset = {
     pose.blendRate = 44;
   },
   ultimate(ctx, pose) {
-    setProp(pose, 'fire_orb', 'right', { scale: 1.55 });
+    setProp(pose, 'fire_orb', 'right', { scale: 1.48 });
+    setOffhandProp(pose, 'fire_orb', 'left', { scale: 1.48 });
     setHands(pose, 'open', 'open');
     sampleKeyframeTrack(ULTIMATE_FINALE, ctx.p, pose);
     setSlash(pose, 'thrust', { radius: 2.15, yOffset: 1.08, triggerAt: 0.26 });

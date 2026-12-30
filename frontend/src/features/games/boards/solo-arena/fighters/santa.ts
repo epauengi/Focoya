@@ -89,7 +89,7 @@ export const santaMoveset: CharacterMoveset = {
     pose.blendRate = 34;
   },
   combo3(ctx, pose) {
-    setProp(pose, 'gift_sack', 'right', { scale: 1.44 });
+    setProp(pose, 'gift_sack', 'right', { scale: 1.32 });
     sampleKeyframeTrack(COMBO3_SACK_SLAM, ctx.p, pose);
     setSlash(pose, 'vert', { radius: 1.76, yOffset: 1.12, triggerAt: 0.24 });
     setTrailing(pose, ctx, 'prop_tip', 0.5);
@@ -108,8 +108,8 @@ export const santaMoveset: CharacterMoveset = {
     pose.blendRate = 24;
   },
   ultimate(ctx, pose) {
-    setProp(pose, 'snow_bell', 'right', { scale: 1.56 });
-    setOffhandProp(pose, 'gift_sack', 'left', { scale: 1.38 });
+    setProp(pose, 'snow_bell', 'right', { scale: 1.42 });
+    setOffhandProp(pose, 'snow_bell', 'left', { scale: 1.38 });
     sampleKeyframeTrack(ULTIMATE_BLIZZARD, ctx.p, pose);
     setSlash(pose, 'spin', { radius: 2.25, yOffset: 1.0, triggerAt: 0.28 });
     setExtraSlash(pose, 'vert', { radius: 1.9, yOffset: 1.12, triggerAt: 0.28 });

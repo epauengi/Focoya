@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   buildDropkickTrack,
   buildFrontSnapKickTrack,
@@ -11,9 +12,9 @@ import type { CharacterMoveset, PoseKeyframe } from './types';
 
 const COMBO1_SLASH: readonly PoseKeyframe[] = [
   { t: 0.0, bodyOffsetZ: 0, bodyPitch: 0, kirbyWandAngle: 0, kirbyStarScale: 1 },
-  { t: 0.14, ease: 'easeInBack', bodyOffsetZ: -0.08, bodyPitch: -0.2, kirbyWandAngle: -1.15, kirbyStarScale: 1.25, scale: [1.12, 0.88, 1.06], aim: { rArm: [-0.7, 0.6, -0.3] } },
-  { t: 0.32, ease: 'easeOutQuint', bodyOffsetZ: 0.34, bodyPitch: 0.3, kirbyWandAngle: 1.7, kirbyStarScale: 1.55, scale: [0.92, 0.94, 1.2], aim: { rArm: [0, 0.1, 0.99] } },
-  { t: 0.68, ease: 'easeOutQuad', bodyOffsetZ: 0.14, kirbyWandAngle: 1.0, kirbyStarScale: 1.2 },
+  { t: 0.14, ease: 'easeInBack', bodyOffsetZ: -0.08, bodyPitch: -0.2, kirbyWandAngle: -0.85, kirbyStarScale: 1.08, scale: [1.12, 0.88, 1.06], aim: { rArm: [-0.7, 0.6, -0.3] } },
+  { t: 0.32, ease: 'easeOutQuint', bodyOffsetZ: 0.34, bodyPitch: 0.3, kirbyWandAngle: 1.15, kirbyStarScale: 1.18, scale: [0.92, 0.94, 1.2], aim: { rArm: [0, 0.1, 0.99] } },
+  { t: 0.68, ease: 'easeOutQuad', bodyOffsetZ: 0.14, kirbyWandAngle: 0.72, kirbyStarScale: 1.08 },
   { t: 1.0, ease: 'easeInOutCubic', bodyOffsetZ: 0, bodyPitch: 0, kirbyWandAngle: 0, kirbyStarScale: 1, scale: [1, 1, 1] },
 ];
 
@@ -22,29 +23,31 @@ const AERIAL_DROPKICK = buildDropkickTrack(0.18, 0.38);
 
 const COMBO3_SPIN_SLAM: readonly PoseKeyframe[] = [
   { t: 0.0, bodyYaw: 0, bodyOffsetY: 0, kirbyWandAngle: 0, kirbyStarScale: 1 },
-  { t: 0.14, ease: 'easeInBack', bodyOffsetY: -0.08, scale: [1.2, 0.8, 1.12], kirbyWandAngle: -1.3, kirbyStarScale: 1.45 },
-  { t: 0.38, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.4, bodyOffsetY: 0.4, scale: [0.9, 1.18, 0.94], kirbyWandAngle: 1.9, kirbyStarScale: 1.95 },
-  { t: 0.72, ease: 'easeInQuad', bodyYaw: Math.PI * 2.0, bodyOffsetY: 0, scale: [1.24, 0.76, 1.18], kirbyWandAngle: 1.5, kirbyStarScale: 1.65 },
+  { t: 0.14, ease: 'easeInBack', bodyOffsetY: -0.08, scale: [1.2, 0.8, 1.12], kirbyWandAngle: -0.9, kirbyStarScale: 1.12 },
+  { t: 0.38, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.4, bodyOffsetY: 0.4, scale: [0.9, 1.18, 0.94], kirbyWandAngle: 1.2, kirbyStarScale: 1.25 },
+  { t: 0.72, ease: 'easeInQuad', bodyYaw: Math.PI * 2.0, bodyOffsetY: 0, scale: [1.24, 0.76, 1.18], kirbyWandAngle: 0.9, kirbyStarScale: 1.16 },
   { t: 1.0, ease: 'easeInOutCubic', bodyYaw: Math.PI * 2.0, bodyOffsetY: 0, scale: [1, 1, 1], kirbyWandAngle: 0, kirbyStarScale: 1 },
 ];
 
 const SKILL1_STAR_SPIT: readonly PoseKeyframe[] = [
-  { t: 0.0, scale: [1, 1, 1], bodyOffsetZ: 0, jawOpen: 0 },
-  { t: 0.24, ease: 'easeOutBack', scale: [1.4, 1.3, 1.38], bodyOffsetZ: -0.1, jawOpen: 1.0, kirbyStarScale: 1.7, aim: { lArm: [0.88, 0.2, 0.4], rArm: [-0.88, 0.2, 0.4] } },
-  { t: 0.38, ease: 'easeOutQuint', scale: [0.92, 0.94, 1.28], bodyOffsetZ: 0.28, jawOpen: 0.45, kirbyStarScale: 1.9, aim: { lArm: [0.2, 0.1, 0.97], rArm: [-0.2, 0.1, 0.97] } },
+  { t: 0.0, scale: [1, 1, 1], bodyOffsetZ: 0, jawOpen: 0, kirbyStarScale: 1 },
+  { t: 0.24, ease: 'easeOutBack', scale: [1.34, 1.24, 1.32], bodyOffsetZ: -0.1, jawOpen: 1.0, kirbyStarScale: 0, aim: { lArm: [0.88, 0.2, 0.4], rArm: [-0.88, 0.2, 0.4] } },
+  { t: 0.38, ease: 'easeOutQuint', scale: [0.92, 0.94, 1.24], bodyOffsetZ: 0.28, jawOpen: 0.45, kirbyStarScale: 1.24, aim: { lArm: [0.2, 0.1, 0.97], rArm: [-0.2, 0.1, 0.97] } },
   { t: 1.0, ease: 'easeInOutCubic', scale: [1, 1, 1], bodyOffsetZ: 0, jawOpen: 0, kirbyStarScale: 1 },
 ];
 
 const SKILL2_TORNADO: readonly PoseKeyframe[] = [
   { t: 0.0, bodyYaw: 0, bodyOffsetY: 0, kirbyWandAngle: 0, kirbyStarScale: 1 },
-  { t: 0.5, ease: 'linear', bodyYaw: Math.PI * 2.0, bodyOffsetY: 0.32, scale: [1.2, 0.86, 1.2], kirbyWandAngle: 1.3, kirbyStarScale: 1.75, aim: { lArm: [0.96, 0.1, 0], rArm: [-0.96, 0.1, 0] } },
+  { t: 0.2, ease: 'easeOutQuad', kirbyStarScale: 0 },
+  { t: 0.5, ease: 'linear', bodyYaw: Math.PI * 2.0, bodyOffsetY: 0.32, scale: [1.2, 0.86, 1.2], kirbyWandAngle: 1.0, kirbyStarScale: 0, aim: { lArm: [0.96, 0.1, 0], rArm: [-0.96, 0.1, 0] } },
+  { t: 0.82, ease: 'linear', kirbyStarScale: 0 },
   { t: 1.0, ease: 'easeOutQuad', bodyYaw: Math.PI * 4.0, bodyOffsetY: 0, scale: [1, 1, 1], kirbyWandAngle: 0, kirbyStarScale: 1 },
 ];
 
 const ULTIMATE_STAR_STORM: readonly PoseKeyframe[] = [
   { t: 0.0, bodyOffsetY: 0, bodyYaw: 0, kirbyWandAngle: 0, kirbyStarScale: 1 },
-  { t: 0.28, ease: 'easeInOutCubic', bodyOffsetY: 0.52, bodyYaw: Math.PI * 1.5, jawOpen: 0.8, kirbyWandAngle: -1.5, kirbyStarScale: 2.1 },
-  { t: 0.48, ease: 'easeOutQuint', bodyOffsetY: 0.6, bodyYaw: Math.PI * 2.0, jawOpen: 1.0, kirbyWandAngle: 1.7, kirbyStarScale: 2.45 },
+  { t: 0.28, ease: 'easeInOutCubic', bodyOffsetY: 0.52, bodyYaw: Math.PI * 1.5, jawOpen: 0.8, kirbyWandAngle: -1.1, kirbyStarScale: 1.25 },
+  { t: 0.48, ease: 'easeOutQuint', bodyOffsetY: 0.6, bodyYaw: Math.PI * 2.0, jawOpen: 1.0, kirbyWandAngle: 1.2, kirbyStarScale: 1.32 },
   { t: 1.0, ease: 'easeInOutCubic', bodyOffsetY: 0, bodyYaw: Math.PI * 2.0, jawOpen: 0, kirbyWandAngle: 0, kirbyStarScale: 1 },
 ];
 
@@ -94,11 +97,12 @@ export const kirbyMoveset: CharacterMoveset = {
     pose.blendRate = 32;
   },
   jump(ctx, pose) {
-    // Puff-flap float jump!
+    // Smooth puff-flap float jump!
+    const u = (THREE.MathUtils.clamp(ctx.vy * 2.5, -1, 1) + 1) * 0.5;
     const flap = Math.sin(ctx.t * 14);
-    pose.scaleX = ctx.vy > 0 ? 1.2 : 0.94;
-    pose.scaleY = ctx.vy > 0 ? 0.88 : 1.08;
-    pose.scaleZ = ctx.vy > 0 ? 1.16 : 0.94;
+    pose.scaleX = THREE.MathUtils.lerp(0.94, 1.2, u);
+    pose.scaleY = THREE.MathUtils.lerp(1.08, 0.88, u);
+    pose.scaleZ = THREE.MathUtils.lerp(0.94, 1.16, u);
     pose.aimDirs.lArm = v(0.88, flap * 0.48, 0.15);
     pose.aimDirs.rArm = v(-0.88, flap * 0.48, 0.15);
     pose.blendRate = 22;
@@ -155,8 +159,8 @@ export const kirbyMoveset: CharacterMoveset = {
     pose.aimDirs.lArm = v(0.75, 0.65, 0.1);
     pose.aimDirs.rArm = v(-0.75, 0.65, 0.1);
     pose.aimDirs.rThigh = v(-0.22, -0.45, Math.max(0, Math.sin(ctx.t * 6.5)) * 0.82);
-    pose.kirbyWandAngle = Math.sin(ctx.t * 8) * 0.8;
-    pose.kirbyStarScale = 1.4;
+    pose.kirbyWandAngle = Math.sin(ctx.t * 8) * 0.65;
+    pose.kirbyStarScale = 1.2;
     pose.blendRate = 18;
   },
 };

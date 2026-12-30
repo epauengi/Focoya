@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import type { CharacterRig } from '../../../character/characterBuilder3D';
 import { autoRigStaticFighter } from './soloArenaAutoRig';
 import {
+  applyAerialComboPose,
+  applyArchetypeIntroFlourish,
+} from './fighters/keyframeEngine';
+import {
   getCharacterMoveset,
   type CharacterMoveset,
   type CombatBoneSlot,
@@ -41,6 +45,7 @@ type SubmeshRest = {
   obj: THREE.Object3D;
   restPos: THREE.Vector3;
   restQuat: THREE.Quaternion;
+  restScale: THREE.Vector3;
 };
 
 export type FighterAnimatorUpdateInput = {
@@ -87,6 +92,7 @@ export type FingerBoneEntry = {
   isIndex: boolean;
   segment: number;
   restLocalQuat: THREE.Quaternion;
+  curlAxisLocal: THREE.Vector3;
   curCurl: number;
 };
 
@@ -375,10 +381,10 @@ export function computeAimBoneLocalQuat(
       if (currentTwistVec.lengthSq() > 1e-4) {
         currentTwistVec.normalize();
         const twistAngle = Math.acos(THREE.MathUtils.clamp(currentTwistVec.dot(projectedRef), -1, 1));
-        if (twistAngle > 0.08 && twistAngle < 2.2) {
+        if (twistAngle > 0.04 && twistAngle < 2.8) {
           const cross = _tmpVecA.crossVectors(currentTwistVec, projectedRef);
           const sign = cross.dot(desired) >= 0 ? 1 : -1;
-          _tmpQuatD.setFromAxisAngle(desired, sign * Math.min(twistAngle, 0.55) * 0.35);
+          _tmpQuatD.setFromAxisAngle(desired, sign * Math.min(twistAngle, 1.35) * 0.72);
           outTotalCharDelta.premultiply(_tmpQuatD);
         }
       }
@@ -602,7 +608,14 @@ export function discoverFacialBones(root: THREE.Object3D): FacialMicroBone[] {
 
 /** Discover articulated finger joints across Mixamo, Doraemon, Nintendo, and Pokemon rigs. */
 export function discoverFingerBones(root: THREE.Object3D): FingerBoneEntry[] {
+  root.updateMatrixWorld(true);
+  const rootWorldQuatInv = new THREE.Quaternion();
+  root.getWorldQuaternion(rootWorldQuatInv).invert();
   const list: FingerBoneEntry[] = [];
+  const pSelf = new THREE.Vector3();
+  const pChild = new THREE.Vector3();
+  const boneWorldQuat = new THREE.Quaternion();
+
   root.traverse((obj) => {
     const raw = (obj.name || '').trim();
     if (!raw) return;
@@ -623,6 +636,30 @@ export function discoverFingerBones(root: THREE.Object3D): FingerBoneEntry[] {
     const segMatch = lower.match(/(\d)$/);
     const segment = segMatch ? Number(segMatch[1]) : 1;
 
+    // Auto-detect anatomical finger flexion axis in bone-local space so fingers curl
+    // inward toward the palm instead of splaying sideways across Mixamo / Nintendo rigs.
+    obj.getWorldPosition(pSelf);
+    obj.getWorldQuaternion(boneWorldQuat);
+    const childBone = obj.children.find((c) => (c as THREE.Bone).isBone) ?? obj.children[0] ?? null;
+    const fingerDirChar = new THREE.Vector3(side === 'left' ? 1 : -1, 0, 0);
+    if (childBone) {
+      childBone.getWorldPosition(pChild);
+      const d = pChild.sub(pSelf);
+      if (d.lengthSq() > 1e-6) {
+        fingerDirChar.copy(d).applyQuaternion(rootWorldQuatInv).normalize();
+      }
+    }
+    const inwardPalmChar = isThumb
+      ? new THREE.Vector3(side === 'left' ? -0.5 : 0.5, -0.7, 0.5).normalize()
+      : new THREE.Vector3(0, -0.85, 0.52).normalize();
+    const axisChar = new THREE.Vector3().crossVectors(fingerDirChar, inwardPalmChar);
+    const curlAxisLocal = new THREE.Vector3(0, 0, side === 'left' ? 1 : -1);
+    if (axisChar.lengthSq() > 1e-5) {
+      axisChar.normalize();
+      const boneCharQuatInv = rootWorldQuatInv.clone().multiply(boneWorldQuat).invert();
+      curlAxisLocal.copy(axisChar).applyQuaternion(boneCharQuatInv).normalize();
+    }
+
     list.push({
       bone: obj,
       side,
@@ -630,6 +667,7 @@ export function discoverFingerBones(root: THREE.Object3D): FingerBoneEntry[] {
       isIndex,
       segment,
       restLocalQuat: obj.quaternion.clone(),
+      curlAxisLocal,
       curCurl: 0,
     });
   });
@@ -649,27 +687,54 @@ function ensureVirtualTipSockets(root: THREE.Object3D, bones: Map<CombatBoneSlot
   root.getWorldScale(rootScale);
   const invScale = 1 / Math.max(0.001, (Math.abs(rootScale.x) + Math.abs(rootScale.y) + Math.abs(rootScale.z)) / 3);
 
+  const rootWorldQuatInv = new THREE.Quaternion();
+  root.getWorldQuaternion(rootWorldQuatInv).invert();
+
   const injectSocket = (parentSlot: CombatBoneSlot, socketName: string, defaultWorldDir: THREE.Vector3, defaultDistMeters: number) => {
     const parentData = bones.get(parentSlot);
     if (!parentData) return;
     const parentBone = parentData.bone;
 
-    // Infer limb length from grandparent if available, else sensible default
+    // Infer limb length & true bind direction from grandparent if it's a limb bone,
+    // else inspect single-bone arm's bind-pose Y axis (fixes Sakura's downward Arm1/Arm-1).
     let dist = defaultDistMeters * invScale;
+    const dirChar = defaultWorldDir.clone().normalize();
     const gp = parentBone.parent;
-    if (gp && gp !== root) {
+    const isLimbChain =
+      parentSlot === 'lForeArm' ||
+      parentSlot === 'rForeArm' ||
+      parentSlot === 'lShin' ||
+      parentSlot === 'rShin';
+    if (gp && gp !== root && isLimbChain) {
       const pPos = new THREE.Vector3();
       const gpPos = new THREE.Vector3();
       parentBone.getWorldPosition(pPos);
       gp.getWorldPosition(gpPos);
       const segLen = pPos.distanceTo(gpPos);
-      if (segLen > 1e-4) dist = segLen * 0.72 * invScale;
+      if (segLen > 1e-4) {
+        dist = segLen * 0.72 * invScale;
+        const pChar = pPos.clone().applyMatrix4(rootInv);
+        const gpChar = gpPos.clone().applyMatrix4(rootInv);
+        const delta = pChar.sub(gpChar);
+        if (delta.lengthSq() > 1e-5) {
+          dirChar.copy(delta).normalize();
+        }
+      }
+    } else if (!isLimbChain) {
+      const bq = new THREE.Quaternion();
+      parentBone.getWorldQuaternion(bq);
+      const boneYChar = new THREE.Vector3(0, 1, 0)
+        .applyQuaternion(rootWorldQuatInv.clone().multiply(bq))
+        .normalize();
+      if (boneYChar.y < -0.5) {
+        dirChar.copy(boneYChar);
+      }
     }
 
     const parentWorldPos = new THREE.Vector3();
     parentBone.getWorldPosition(parentWorldPos);
     const parentCharPos = parentWorldPos.applyMatrix4(rootInv);
-    const targetCharPos = parentCharPos.clone().addScaledVector(defaultWorldDir, dist);
+    const targetCharPos = parentCharPos.clone().addScaledVector(dirChar, dist);
     const targetWorldPos = targetCharPos.applyMatrix4(root.matrixWorld);
 
     const parentWorldInv = new THREE.Matrix4().copy(parentBone.matrixWorld).invert();
@@ -749,6 +814,124 @@ function wrapAngleRad(a: number): number {
   return r;
 }
 
+/**
+ * Unconditionally stable implicit damped harmonic spring (never explodes at large dt).
+ */
+function stepImplicitSpring(
+  cur: number,
+  vel: number,
+  target: number,
+  omega: number,
+  zeta: number,
+  dt: number,
+): [number, number] {
+  const denom = 1 + 2 * zeta * omega * dt + omega * omega * dt * dt;
+  const nextVel = (vel + omega * omega * dt * (target - cur)) / denom;
+  const nextCur = cur + dt * nextVel;
+  return [nextCur, nextVel];
+}
+
+// Proximal-to-distal kinetic chain multipliers: core leads, extremities whip last!
+const SLOT_CHAIN_SPEED: Record<CombatBoneSlot, number> = {
+  hips: 1.24,
+  spine: 1.16,
+  chest: 1.1,
+  head: 0.96,
+  lEar: 0.78,
+  rEar: 0.78,
+  lShoulder: 1.06,
+  rShoulder: 1.06,
+  lArm: 1.0,
+  rArm: 1.0,
+  lForeArm: 0.9,
+  rForeArm: 0.9,
+  lHand: 0.84,
+  rHand: 0.84,
+  lThigh: 1.04,
+  rThigh: 1.04,
+  lShin: 0.92,
+  rShin: 0.92,
+  lFoot: 0.86,
+  rFoot: 0.86,
+  tail1: 0.84,
+  tail2: 0.78,
+  tail3: 0.74,
+};
+
+const DISTAL_WHIP_SLOTS = new Set<CombatBoneSlot>([
+  'lForeArm',
+  'rForeArm',
+  'lHand',
+  'rHand',
+  'lShin',
+  'rShin',
+  'lFoot',
+  'rFoot',
+  'tail1',
+  'tail2',
+  'tail3',
+]);
+
+function blendPoses(idlePose: PoseTarget, runPose: PoseTarget, w: number, out: PoseTarget): void {
+  out.bodyOffsetY = THREE.MathUtils.lerp(idlePose.bodyOffsetY, runPose.bodyOffsetY, w);
+  out.bodyOffsetZ = THREE.MathUtils.lerp(idlePose.bodyOffsetZ, runPose.bodyOffsetZ, w);
+  out.bodyPitch = THREE.MathUtils.lerp(idlePose.bodyPitch, runPose.bodyPitch, w);
+  out.bodyRoll = THREE.MathUtils.lerp(idlePose.bodyRoll, runPose.bodyRoll, w);
+  out.bodyYaw = THREE.MathUtils.lerp(idlePose.bodyYaw, runPose.bodyYaw, w);
+  out.scaleX = THREE.MathUtils.lerp(idlePose.scaleX, runPose.scaleX, w);
+  out.scaleY = THREE.MathUtils.lerp(idlePose.scaleY, runPose.scaleY, w);
+  out.scaleZ = THREE.MathUtils.lerp(idlePose.scaleZ, runPose.scaleZ, w);
+  out.blendRate = THREE.MathUtils.lerp(idlePose.blendRate, runPose.blendRate, w);
+  out.jawOpen = THREE.MathUtils.lerp(idlePose.jawOpen ?? 0, runPose.jawOpen ?? 0, w);
+  out.kirbyWandAngle = THREE.MathUtils.lerp(idlePose.kirbyWandAngle, runPose.kirbyWandAngle, w);
+  out.kirbyWandTilt = THREE.MathUtils.lerp(idlePose.kirbyWandTilt, runPose.kirbyWandTilt, w);
+  out.kirbyStarScale = THREE.MathUtils.lerp(idlePose.kirbyStarScale, runPose.kirbyStarScale, w);
+
+  // Adopt props once running past gentle threshold
+  const srcProp = w >= 0.35 ? runPose : idlePose;
+  out.propKind = srcProp.propKind;
+  out.propHand = srcProp.propHand;
+  out.propTint = srcProp.propTint;
+  out.propScale = THREE.MathUtils.lerp(idlePose.propScale, runPose.propScale, w);
+  out.propSwingPitch = THREE.MathUtils.lerp(idlePose.propSwingPitch, runPose.propSwingPitch, w);
+  out.propSwingYaw = THREE.MathUtils.lerp(idlePose.propSwingYaw, runPose.propSwingYaw, w);
+  out.offhandPropKind = srcProp.offhandPropKind;
+  out.offhandPropHand = srcProp.offhandPropHand;
+  out.offhandPropTint = srcProp.offhandPropTint;
+  out.offhandPropScale = THREE.MathUtils.lerp(idlePose.offhandPropScale ?? 1, runPose.offhandPropScale ?? 1, w);
+  out.offhandPropSwingPitch = THREE.MathUtils.lerp(idlePose.offhandPropSwingPitch ?? 0, runPose.offhandPropSwingPitch ?? 0, w);
+  out.offhandPropSwingYaw = THREE.MathUtils.lerp(idlePose.offhandPropSwingYaw ?? 0, runPose.offhandPropSwingYaw ?? 0, w);
+  out.lHandPose = srcProp.lHandPose;
+  out.rHandPose = srcProp.rHandPose;
+  out.allowNativeRunClip = runPose.allowNativeRunClip && w > 0.65;
+
+  const aimKeys = new Set<CombatBoneSlot>([
+    ...(Object.keys(idlePose.aimDirs) as CombatBoneSlot[]),
+    ...(Object.keys(runPose.aimDirs) as CombatBoneSlot[]),
+  ]);
+  for (const k of aimKeys) {
+    const a = idlePose.aimDirs[k];
+    const b = runPose.aimDirs[k];
+    if (a && b) {
+      out.aimDirs[k] = a.clone().lerp(b, w).normalize();
+    } else if (a) {
+      out.aimDirs[k] = a.clone();
+    } else if (b) {
+      out.aimDirs[k] = b.clone();
+    }
+  }
+
+  const rotKeys = new Set<CombatBoneSlot>([
+    ...(Object.keys(idlePose.rotDeltas) as CombatBoneSlot[]),
+    ...(Object.keys(runPose.rotDeltas) as CombatBoneSlot[]),
+  ]);
+  for (const k of rotKeys) {
+    const a = idlePose.rotDeltas[k] ?? IDENTITY_QUAT;
+    const b = runPose.rotDeltas[k] ?? IDENTITY_QUAT;
+    out.rotDeltas[k] = a.clone().slerp(b, w);
+  }
+}
+
 function estimateActionDurationMs(
   action: string,
   actionTicks: number,
@@ -794,6 +977,10 @@ export class SoloArenaFighterAnimator {
   private prevAction = 'IDLE';
   private prevComboStep = 0;
   private prevActionTicks = 0;
+  private prevActionSeq = -1;
+  private prevFacing = 1;
+  private turnBankUntilMs = 0;
+  private turnDir = 1;
   private prevY = 0;
   private prevVx = 0;
   private prevVy = 0;
@@ -822,6 +1009,15 @@ export class SoloArenaFighterAnimator {
   private curScaleX = 1;
   private curScaleY = 1;
   private curScaleZ = 1;
+
+  private velOffsetY = 0;
+  private velOffsetZ = 0;
+  private velPitch = 0;
+  private velRoll = 0;
+  private velYaw = 0;
+  private velScaleX = 0;
+  private velScaleY = 0;
+  private velScaleZ = 0;
 
   private lastStrikeSlot: PoseTarget['strikeSlot'] = null;
   private lastTrailActive = false;
@@ -925,12 +1121,14 @@ export class SoloArenaFighterAnimator {
             obj,
             restPos: obj.position.clone(),
             restQuat: obj.quaternion.clone(),
+            restScale: obj.scale.clone(),
           };
         } else if (obj.name === '柱体') {
           this.kirbyWand = {
             obj,
             restPos: obj.position.clone(),
             restQuat: obj.quaternion.clone(),
+            restScale: obj.scale.clone(),
           };
         } else if (!this.kirbyEyes && obj.name === 'Object_5') {
           this.kirbyEyes = { obj, restScale: obj.scale.clone() };
@@ -940,7 +1138,13 @@ export class SoloArenaFighterAnimator {
       });
     }
 
+    // Hide baked static hand attachments (student, witch, astronaut, cat_kid, santa)
+    // so they never clip through sculpted 3D combat props or punching fists.
+    // Keep attach-hands-mesh (gloves) and attach-back-mesh (oxygen pack) visible.
     rig.model.traverse((obj) => {
+      if (obj.name === 'attach-lefthand-mesh' || obj.name === 'attach-righthand-mesh') {
+        obj.visible = false;
+      }
       if (!(obj as THREE.Mesh).isMesh) return;
       const mesh = obj as THREE.Mesh;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -1100,20 +1304,26 @@ export class SoloArenaFighterAnimator {
     const h = this.rig.boundsHeight;
     const t = reducedMotion ? 0 : elapsedSec;
 
-    const actionChanged =
-      f.action !== this.prevAction ||
-      (f.action === 'ATTACK' && f.comboStep !== this.prevComboStep) ||
-      (f.action !== 'IDLE' && f.actionTicks > this.prevActionTicks + 1);
+    const fSeq = f.actionSeq ?? 0;
+    const actionChanged = fSeq > 0
+      ? fSeq !== this.prevActionSeq || f.action !== this.prevAction
+      : (
+          f.action !== this.prevAction ||
+          (f.action === 'ATTACK' && f.comboStep !== this.prevComboStep) ||
+          (f.action !== 'IDLE' && f.actionTicks > this.prevActionTicks + 1)
+        );
 
     if (actionChanged) {
       // Prevent multi-revolution spins (Rollout, Iron Tail, Tornado) from unwinding backward!
       this.curPitch = wrapAngleRad(this.curPitch);
       this.curYaw = wrapAngleRad(this.curYaw);
+      this.curRoll = wrapAngleRad(this.curRoll);
       this.actionStartMs = nowMs;
       this.actionSeqId += 1;
       this.pendingSlashCue = null;
       this.pendingExtraSlashCue = null;
-      this.actionDurationMs = estimateActionDurationMs(f.action, f.actionTicks, f.comboStep);
+      const totalTicks = f.actionTotalTicks && f.actionTotalTicks > 0 ? f.actionTotalTicks : f.actionTicks;
+      this.actionDurationMs = estimateActionDurationMs(f.action, totalTicks, f.comboStep);
       if (f.action === 'KO') {
         this.koStartMs = nowMs;
       }
@@ -1126,9 +1336,16 @@ export class SoloArenaFighterAnimator {
       this.landingUntilMs = nowMs + 145;
     }
 
+    if (f.facing !== this.prevFacing && !reducedMotion && f.action === 'IDLE' && f.y <= 0.05) {
+      this.turnBankUntilMs = nowMs + 190;
+      this.turnDir = f.facing > this.prevFacing ? 1 : -1;
+    }
+
     this.prevAction = f.action;
     this.prevComboStep = f.comboStep;
     this.prevActionTicks = f.actionTicks;
+    this.prevActionSeq = fSeq;
+    this.prevFacing = f.facing;
     this.prevY = f.y;
 
     const p = THREE.MathUtils.clamp((nowMs - this.actionStartMs) / Math.max(120, this.actionDurationMs), 0, 1);
@@ -1168,60 +1385,98 @@ export class SoloArenaFighterAnimator {
       hasReliableRunClip: this.hasReliableRunClip,
     };
 
-    // 1. KO Knockdown
+    // 1. 3-Stage KO Knockdown: launch arch -> ground bounce -> relaxed settle
     if (f.action === 'KO' || (isLoser && f.hp <= 0)) {
-      const koP = reducedMotion ? 1 : THREE.MathUtils.clamp((nowMs - this.koStartMs) / 480, 0, 1);
-      const ease = koP < 0.7 ? Math.pow(koP / 0.7, 2) : 1 - Math.sin(((koP - 0.7) / 0.3) * Math.PI) * 0.09;
-      pose.bodyPitch = -1.48 * ease;
-      pose.bodyOffsetY = h * 0.16 * ease;
-      pose.bodyOffsetZ = -0.35 * ease;
-      pose.aimDirs.lArm = V_WIDE_L;
-      pose.aimDirs.rArm = V_WIDE_R;
-      pose.aimDirs.lForeArm = V_WIDE_L;
-      pose.aimDirs.rForeArm = V_WIDE_R;
-      pose.aimDirs.lThigh = dir(0.24, -0.95, 0.2);
-      pose.aimDirs.rThigh = dir(-0.24, -0.95, -0.1);
-      pose.blendRate = 18;
+      const koP = reducedMotion ? 1 : THREE.MathUtils.clamp((nowMs - this.koStartMs) / 620, 0, 1);
+      if (koP < 0.46) {
+        const u = koP / 0.46;
+        const arch = Math.sin(u * Math.PI);
+        pose.bodyPitch = -1.46 * (u * u);
+        pose.bodyOffsetY = h * 0.24 * arch + h * 0.16 * u;
+        pose.bodyOffsetZ = -0.34 * u;
+        pose.aimDirs.lArm = V_UP_OUT_L;
+        pose.aimDirs.rArm = V_UP_OUT_R;
+        pose.aimDirs.lThigh = dir(0.24, -0.58, 0.78);
+        pose.aimDirs.rThigh = dir(-0.24, -0.78, 0.58);
+      } else if (koP < 0.74) {
+        const u = (koP - 0.46) / 0.28;
+        const hop = Math.sin(u * Math.PI);
+        const sq = Math.max(0, 1 - u * 1.45);
+        pose.bodyPitch = -1.46 + hop * 0.16;
+        pose.bodyOffsetY = h * 0.16 + h * 0.1 * hop;
+        pose.bodyOffsetZ = -0.34 - 0.08 * u;
+        pose.scaleY = 1 - 0.14 * sq;
+        pose.scaleX = 1 + 0.12 * sq;
+        pose.scaleZ = 1 + 0.08 * sq;
+        pose.aimDirs.lArm = V_WIDE_L;
+        pose.aimDirs.rArm = V_WIDE_R;
+        pose.aimDirs.lThigh = dir(0.24, -0.92, 0.28);
+        pose.aimDirs.rThigh = dir(-0.24, -0.92, 0.1);
+      } else {
+        pose.bodyPitch = -1.5;
+        pose.bodyOffsetY = h * 0.15;
+        pose.bodyOffsetZ = -0.42;
+        pose.aimDirs.lArm = V_WIDE_L;
+        pose.aimDirs.rArm = V_WIDE_R;
+        pose.aimDirs.lForeArm = V_WIDE_L;
+        pose.aimDirs.rForeArm = V_WIDE_R;
+        pose.aimDirs.lThigh = dir(0.24, -0.95, 0.2);
+        pose.aimDirs.rThigh = dir(-0.24, -0.95, -0.1);
+      }
+      pose.blendRate = 20;
       return { pose, useMixerRun: false };
     }
 
-    // 2. Victory celebration
+    // 2. Round Intro battle-ready flourish
+    if (isIntro && f.action === 'IDLE' && !isAirborne) {
+      if (this.moveset.intro) {
+        this.moveset.intro(ctx, pose);
+      } else {
+        // Equip signature idle prop first so swordsmen/mages flourish with their real weapon
+        this.moveset.idle(ctx, pose);
+        applyArchetypeIntroFlourish(input.spec.archetype, ctx, pose);
+      }
+      return { pose, useMixerRun: false };
+    }
+
+    // 3. Victory celebration
     if (isWinner && f.action === 'IDLE' && !isAirborne) {
       this.moveset.victory(ctx, pose);
       return { pose, useMixerRun: false };
     }
 
-    // 3. Stun / Multi-tier directional Hit Recoil
+    // 4. Stun / 3-Phase Multi-Tier Hit Recoil (impact snap -> stagger -> recovery brace)
     if (f.action === 'STUN') {
-      const flutter = reducedMotion ? 0 : Math.sin(t * 36) * 0.1;
+      const flutter = reducedMotion ? 0 : Math.sin(t * 36) * 0.08;
       const tier = isAirborne ? 'launch' : this.lastHitTier;
+      const impactW = p < 0.22 ? Math.sin((p / 0.22) * Math.PI * 0.5) : 1;
+      const recU = p >= 0.62 ? THREE.MathUtils.smoothstep(p, 0.62, 1.0) : 0;
+      const brace = 1 - recU * 0.62;
       if (tier === 'launch' || tier === 'crit') {
-        // Dramatic blown-back tumble pose for crits / launchers / airborne hits
-        pose.bodyPitch = -0.82 + flutter * 0.6;
-        pose.bodyOffsetZ = -0.32;
-        pose.bodyOffsetY = 0.08 * h;
-        pose.bodyYaw = Math.sin(t * 22) * 0.24;
-        pose.scaleY = 0.9;
-        pose.scaleX = 1.09;
-        pose.scaleZ = 1.09;
-        pose.jawOpen = 0.85;
-        pose.rotDeltas.spine = charEuler(-0.34, 0, 0, new THREE.Quaternion());
-        pose.rotDeltas.head = charEuler(-0.46, 0, 0, new THREE.Quaternion());
+        pose.bodyPitch = (-0.84 * impactW + flutter * 0.6) * brace;
+        pose.bodyOffsetZ = -0.34 * impactW * brace;
+        pose.bodyOffsetY = 0.09 * h * impactW * brace;
+        pose.bodyYaw = (Math.sin(t * 22) * 0.24) * brace;
+        pose.scaleY = THREE.MathUtils.lerp(1, 0.9, impactW * brace);
+        pose.scaleX = THREE.MathUtils.lerp(1, 1.09, impactW * brace);
+        pose.scaleZ = THREE.MathUtils.lerp(1, 1.09, impactW * brace);
+        pose.jawOpen = 0.85 * brace;
+        pose.rotDeltas.spine = charEuler(-0.36 * impactW * brace, 0, 0, new THREE.Quaternion());
+        pose.rotDeltas.head = charEuler(-0.48 * impactW * brace, 0, 0, new THREE.Quaternion());
         pose.aimDirs.lArm = V_UP_OUT_L;
         pose.aimDirs.rArm = V_UP_OUT_R;
         pose.aimDirs.lThigh = dir(0.24, -0.45, 0.86);
         pose.aimDirs.rThigh = dir(-0.24, -0.78, 0.58);
       } else if (tier === 'heavy') {
-        // Deep heavy stagger double-over / recoil back
-        pose.bodyPitch = -0.48 + flutter;
-        pose.bodyOffsetZ = -0.26;
-        pose.bodyYaw = -0.18 + Math.sin(t * 28) * 0.1;
-        pose.scaleY = 0.92;
-        pose.scaleX = 1.07;
-        pose.scaleZ = 1.07;
-        pose.jawOpen = 0.62;
-        pose.rotDeltas.spine = charEuler(-0.32, 0.12, 0, new THREE.Quaternion());
-        pose.rotDeltas.head = charEuler(-0.42, -0.1, 0, new THREE.Quaternion());
+        pose.bodyPitch = (-0.5 * impactW + flutter) * brace;
+        pose.bodyOffsetZ = -0.26 * impactW * brace;
+        pose.bodyYaw = (-0.18 + Math.sin(t * 28) * 0.1) * brace;
+        pose.scaleY = THREE.MathUtils.lerp(1, 0.92, impactW * brace);
+        pose.scaleX = THREE.MathUtils.lerp(1, 1.07, impactW * brace);
+        pose.scaleZ = THREE.MathUtils.lerp(1, 1.07, impactW * brace);
+        pose.jawOpen = 0.62 * brace;
+        pose.rotDeltas.spine = charEuler(-0.32 * impactW * brace, 0.12 * brace, 0, new THREE.Quaternion());
+        pose.rotDeltas.head = charEuler(-0.42 * impactW * brace, -0.1 * brace, 0, new THREE.Quaternion());
         pose.aimDirs.lArm = V_WIDE_L;
         pose.aimDirs.rArm = V_WIDE_R;
         pose.aimDirs.lForeArm = V_UP_OUT_L;
@@ -1229,14 +1484,13 @@ export class SoloArenaFighterAnimator {
         pose.aimDirs.lThigh = dir(0.18, -0.76, 0.62);
         pose.aimDirs.rThigh = dir(-0.18, -0.82, -0.46);
       } else {
-        // Crisp light hit head/torso snap-back
-        const recoil = reducedMotion ? 0.78 : 0.7 + flutter;
+        const recoil = (reducedMotion ? 0.78 : 0.74 * impactW + flutter) * brace;
         pose.bodyPitch = -0.28 * recoil;
         pose.bodyOffsetZ = -0.14 * recoil;
         pose.bodyYaw = 0.14 * recoil;
-        pose.scaleY = 0.96;
-        pose.scaleX = 1.03;
-        pose.jawOpen = 0.3;
+        pose.scaleY = 1 - 0.04 * recoil;
+        pose.scaleX = 1 + 0.03 * recoil;
+        pose.jawOpen = 0.3 * brace;
         pose.rotDeltas.spine = charEuler(-0.18 * recoil, 0, 0, new THREE.Quaternion());
         pose.rotDeltas.head = charEuler(-0.32 * recoil, 0, 0, new THREE.Quaternion());
         pose.aimDirs.lArm = V_WIDE_L;
@@ -1264,12 +1518,15 @@ export class SoloArenaFighterAnimator {
       return { pose, useMixerRun: false };
     }
 
-    // 6. Normal 3-hit Combo
+    // 6. Normal 3-hit Combo (with universal Smash-style 3-hit aerial combos!)
     if (f.action === 'ATTACK') {
       const step = f.comboStep >= 3 ? 3 : f.comboStep === 2 ? 2 : 1;
       if (step === 1) this.moveset.combo1(ctx, pose);
       else if (step === 2) this.moveset.combo2(ctx, pose);
       else this.moveset.combo3(ctx, pose);
+      if (isAirborne && step >= 2) {
+        applyAerialComboPose(ctx, pose, step, input.spec.archetype);
+      }
       return { pose, useMixerRun: false };
     }
 
@@ -1291,14 +1548,33 @@ export class SoloArenaFighterAnimator {
       return { pose, useMixerRun: false };
     }
 
-    // 10. Bespoke per-character Run / Walk locomotion!
-    if (isMoving) {
+    // 10. Continuous IDLE <-> RUN Pose Cross-Blending + Turn-Around Pivot Banking
+    const locoWeight = THREE.MathUtils.smoothstep(moveSpeedRatio, 0.02, 0.48);
+    let useMixerRun = false;
+    if (locoWeight >= 0.999) {
       this.moveset.run(ctx, pose);
-      return { pose, useMixerRun: pose.allowNativeRunClip && this.hasReliableRunClip };
+      useMixerRun = pose.allowNativeRunClip && this.hasReliableRunClip;
+    } else if (locoWeight <= 0.001) {
+      this.moveset.idle(ctx, pose);
+    } else {
+      const idlePose = emptyPose();
+      const runPose = emptyPose();
+      this.moveset.idle(ctx, idlePose);
+      this.moveset.run(ctx, runPose);
+      blendPoses(idlePose, runPose, locoWeight, pose);
+      useMixerRun = pose.allowNativeRunClip && this.hasReliableRunClip;
     }
 
-    // 11. Character-specific Idle Stance + landing squash
-    this.moveset.idle(ctx, pose);
+    // Direction-flip pivot bank so reversals feel grounded & snappy
+    if (nowMs < this.turnBankUntilMs && !reducedMotion) {
+      const tp = 1 - (this.turnBankUntilMs - nowMs) / 190;
+      const turnSin = Math.sin(tp * Math.PI);
+      pose.bodyOffsetY -= 0.035 * h * turnSin;
+      pose.bodyRoll += 0.11 * turnSin * this.turnDir;
+      pose.bodyYaw += 0.18 * turnSin * this.turnDir;
+    }
+
+    // Landing squash overlay
     if (nowMs < this.landingUntilMs && !reducedMotion) {
       const lp = 1 - (this.landingUntilMs - nowMs) / 145;
       const squash = Math.sin(lp * Math.PI);
@@ -1307,7 +1583,7 @@ export class SoloArenaFighterAnimator {
       pose.scaleZ *= 1 + 0.1 * squash;
       pose.bodyOffsetY -= 0.06 * h * squash;
     }
-    return { pose, useMixerRun: false };
+    return { pose, useMixerRun };
   }
 
   update(input: FighterAnimatorUpdateInput) {
@@ -1332,8 +1608,9 @@ export class SoloArenaFighterAnimator {
 
     if (hitstopFrozen) {
       if (this.lastHitstopShake > 0.002 && !reducedMotion) {
-        this.rig.model.position.z += (Math.random() - 0.5) * this.lastHitstopShake * 2;
-        this.lastHitstopShake *= 0.78;
+        this.rig.model.position.z = this.curOffsetZ + Math.sin(nowMs * 1.35) * this.lastHitstopShake;
+        this.rig.model.rotation.y = this.rig.baseModelYaw + this.curYaw + Math.cos(nowMs * 1.7) * this.lastHitstopShake * 0.8;
+        this.lastHitstopShake *= 0.84;
       }
       return;
     }
@@ -1392,11 +1669,11 @@ export class SoloArenaFighterAnimator {
       f.action === 'SKILL_1' ||
       f.action === 'SKILL_2' ||
       f.action === 'ULTIMATE';
-    if (isStrikeAction && pose.snapWindow) {
-      const [sStart, sEnd] = pose.snapWindow;
-      if (actionP >= sStart && actionP <= sEnd) {
-        effectiveBlendRate = Math.max(effectiveBlendRate * 2.15, 62);
-      }
+    const inSnapWindow = Boolean(
+      isStrikeAction && pose.snapWindow && actionP >= pose.snapWindow[0] && actionP <= pose.snapWindow[1],
+    );
+    if (inSnapWindow) {
+      effectiveBlendRate = Math.max(effectiveBlendRate * 2.15, 62);
     }
     const alpha = reducedMotion
       ? 0.85
@@ -1408,14 +1685,17 @@ export class SoloArenaFighterAnimator {
         ? Math.max(-0.22 * this.rig.boundsHeight, pose.bodyOffsetY)
         : pose.bodyOffsetY;
 
-    this.curOffsetY += (clampedTargetOffsetY - this.curOffsetY) * alpha;
-    this.curOffsetZ += (pose.bodyOffsetZ - this.curOffsetZ) * alpha;
-    this.curPitch += (pose.bodyPitch + this.velTiltPitch - this.curPitch) * alpha;
-    this.curRoll += (pose.bodyRoll - this.curRoll) * alpha;
-    this.curYaw += (pose.bodyYaw - this.curYaw) * alpha;
-    this.curScaleX += (pose.scaleX - this.curScaleX) * alpha;
-    this.curScaleY += (pose.scaleY - this.curScaleY) * alpha;
-    this.curScaleZ += (pose.scaleZ - this.curScaleZ) * alpha;
+    // Unconditionally stable implicit spring-damper body dynamics
+    const omega = reducedMotion ? 90 : Math.max(28, effectiveBlendRate * 1.45);
+    const zeta = reducedMotion ? 1.0 : (isStrikeAction ? 0.76 : 0.88);
+    [this.curOffsetY, this.velOffsetY] = stepImplicitSpring(this.curOffsetY, this.velOffsetY, clampedTargetOffsetY, omega, zeta, clampedDt);
+    [this.curOffsetZ, this.velOffsetZ] = stepImplicitSpring(this.curOffsetZ, this.velOffsetZ, pose.bodyOffsetZ, omega, zeta, clampedDt);
+    [this.curPitch, this.velPitch] = stepImplicitSpring(this.curPitch, this.velPitch, pose.bodyPitch + this.velTiltPitch, omega, zeta, clampedDt);
+    [this.curRoll, this.velRoll] = stepImplicitSpring(this.curRoll, this.velRoll, pose.bodyRoll, omega, zeta, clampedDt);
+    [this.curYaw, this.velYaw] = stepImplicitSpring(this.curYaw, this.velYaw, pose.bodyYaw, omega, zeta, clampedDt);
+    [this.curScaleX, this.velScaleX] = stepImplicitSpring(this.curScaleX, this.velScaleX, pose.scaleX, omega * 1.08, zeta, clampedDt);
+    [this.curScaleY, this.velScaleY] = stepImplicitSpring(this.curScaleY, this.velScaleY, pose.scaleY, omega * 1.08, zeta, clampedDt);
+    [this.curScaleZ, this.velScaleZ] = stepImplicitSpring(this.curScaleZ, this.velScaleZ, pose.scaleZ, omega * 1.08, zeta, clampedDt);
 
     this.rig.model.position.y = this.rig.baseModelY + this.curOffsetY;
     this.rig.model.position.z = this.curOffsetZ;
@@ -1466,24 +1746,58 @@ export class SoloArenaFighterAnimator {
       }
     }
 
-    if (this.kirbyStar) {
-      const targetS = this.kirbyStar.restPos.clone();
-      targetS.y += Math.sin(pose.kirbyWandAngle) * 0.14;
-      targetS.z += Math.sin(pose.kirbyWandAngle) * 0.34;
-      this.kirbyStar.obj.position.lerp(targetS, alpha);
-      const qSwing = charEuler(pose.kirbyWandAngle, pose.kirbyWandTilt, 0, _tmpQuatA);
-      this.kirbyStar.obj.quaternion.slerp(
-        _tmpQuatB.copy(this.kirbyStar.restQuat).multiply(qSwing),
-        alpha,
-      );
-      this.kirbyStar.obj.scale.setScalar(pose.kirbyStarScale);
-    }
+    // Pivot Kirby's Star head strictly around the wand shaft base and multiply restScale
+    // (fixes the 5.4x-13.2x Star mesh explosion where restScale = 0.1854 was overwritten with 1.0..2.45).
+    const qWandSwing = charEuler(pose.kirbyWandAngle, pose.kirbyWandTilt, 0, _tmpQuatA);
     if (this.kirbyWand) {
-      const qSwing = charEuler(pose.kirbyWandAngle, pose.kirbyWandTilt, 0, _tmpQuatA);
       this.kirbyWand.obj.quaternion.slerp(
-        _tmpQuatB.copy(this.kirbyWand.restQuat).multiply(qSwing),
+        _tmpQuatB.copy(this.kirbyWand.restQuat).multiply(qWandSwing),
         alpha,
       );
+      this.kirbyWand.obj.scale.copy(this.kirbyWand.restScale);
+      this.kirbyWand.obj.visible = pose.kirbyStarScale > 0.05;
+    }
+    if (this.kirbyStar) {
+      const starMul = THREE.MathUtils.clamp(pose.kirbyStarScale, 0.001, 1.35);
+      const starVisible = pose.kirbyStarScale > 0.05;
+      this.kirbyStar.obj.visible = starVisible;
+      const targetS = this.kirbyStar.restPos.clone();
+      if (this.kirbyWand) {
+        const relOffset = _tmpVecA.copy(this.kirbyStar.restPos).sub(this.kirbyWand.restPos);
+        relOffset.applyQuaternion(qWandSwing);
+        targetS.copy(this.kirbyWand.restPos).add(relOffset);
+      }
+      this.kirbyStar.obj.position.lerp(targetS, alpha);
+      this.kirbyStar.obj.quaternion.slerp(
+        _tmpQuatB.copy(this.kirbyStar.restQuat).multiply(qWandSwing),
+        alpha,
+      );
+      _tmpVecB.copy(this.kirbyStar.restScale).multiplyScalar(starMul);
+      this.kirbyStar.obj.scale.lerp(_tmpVecB, alpha);
+    }
+
+    // Automatic Clavicle (Shoulder), Wrist (Hand), & Ankle (Foot) coupling
+    if (this.bones.has('lShoulder') && pose.aimDirs.lArm && !pose.rotDeltas.lShoulder && !pose.aimDirs.lShoulder) {
+      const lift = THREE.MathUtils.clamp((pose.aimDirs.lArm.y + 0.25) * 0.22, -0.08, 0.24);
+      const protract = THREE.MathUtils.clamp((pose.aimDirs.lArm.z - 0.35) * 0.24, -0.14, 0.22);
+      pose.rotDeltas.lShoulder = charEuler(0, -protract, lift, new THREE.Quaternion());
+    }
+    if (this.bones.has('rShoulder') && pose.aimDirs.rArm && !pose.rotDeltas.rShoulder && !pose.aimDirs.rShoulder) {
+      const lift = THREE.MathUtils.clamp((pose.aimDirs.rArm.y + 0.25) * 0.22, -0.08, 0.24);
+      const protract = THREE.MathUtils.clamp((pose.aimDirs.rArm.z - 0.35) * 0.24, -0.14, 0.22);
+      pose.rotDeltas.rShoulder = charEuler(0, protract, -lift, new THREE.Quaternion());
+    }
+    if (this.bones.has('lFoot') && !pose.rotDeltas.lFoot && !pose.aimDirs.lFoot && (f.y > 0.12 || isStrikeAction)) {
+      pose.rotDeltas.lFoot = charEuler(0.22, 0, 0, new THREE.Quaternion());
+    }
+    if (this.bones.has('rFoot') && !pose.rotDeltas.rFoot && !pose.aimDirs.rFoot && (f.y > 0.12 || isStrikeAction)) {
+      pose.rotDeltas.rFoot = charEuler(0.22, 0, 0, new THREE.Quaternion());
+    }
+    if (this.bones.has('lHand') && !pose.rotDeltas.lHand && !pose.aimDirs.lHand && pose.aimDirs.lForeArm) {
+      pose.rotDeltas.lHand = charEuler(isStrikeAction ? 0.12 : -0.06, 0, 0, new THREE.Quaternion());
+    }
+    if (this.bones.has('rHand') && !pose.rotDeltas.rHand && !pose.aimDirs.rHand && pose.aimDirs.rForeArm) {
+      pose.rotDeltas.rHand = charEuler(isStrikeAction ? 0.12 : -0.06, 0, 0, new THREE.Quaternion());
     }
 
     const accumCharDeltas = new Map<CombatBoneSlot, THREE.Quaternion>();
@@ -1518,9 +1832,17 @@ export class SoloArenaFighterAnimator {
 
       accumCharDeltas.set(slot, totalCharDelta.clone());
 
+      // Proximal-to-distal kinetic chain lag (whip-boosted during active snap window!)
+      const chainMul = inSnapWindow && DISTAL_WHIP_SLOTS.has(slot)
+        ? 1.28
+        : SLOT_CHAIN_SPEED[slot];
+      const slotAlpha = reducedMotion
+        ? 0.85
+        : THREE.MathUtils.clamp(1 - Math.exp(-effectiveBlendRate * chainMul * clampedDt), 0.05, 0.94);
+
       const cur = this.currentBoneQuats.get(slot);
       if (cur) {
-        cur.slerp(targetLocal, alpha);
+        cur.slerp(targetLocal, slotAlpha);
         data.bone.quaternion.copy(cur);
       } else {
         this.currentBoneQuats.set(slot, targetLocal.clone());
@@ -1539,6 +1861,7 @@ export class SoloArenaFighterAnimator {
 
   private syncProps(pose: PoseTarget, dt: number) {
     const fallbackY = this.rig.boundsHeight * 0.56;
+    const modelQuat = _tmpQuatC.copy(this.rig.model.quaternion);
     this.propController.setDesired(
       pose.propKind,
       pose.propTint,
@@ -1558,6 +1881,8 @@ export class SoloArenaFighterAnimator {
       fallbackY,
       dt,
       pose.propHand,
+      this.rig.boundsHeight,
+      modelQuat,
     );
 
     const offKind = pose.offhandPropKind ?? null;
@@ -1583,7 +1908,15 @@ export class SoloArenaFighterAnimator {
       offAnchor = this.bones.get(oHand)?.bone ?? this.bones.get(oArm)?.bone ?? null;
       offProx = this.bones.get(oFa)?.bone ?? this.bones.get(oArm)?.bone ?? null;
     }
-    this.propController.updateOffhand(this.rig.root, offAnchor, offProx, fallbackY, dt);
+    this.propController.updateOffhand(
+      this.rig.root,
+      offAnchor,
+      offProx,
+      fallbackY,
+      dt,
+      this.rig.boundsHeight,
+      modelQuat,
+    );
   }
 
   private resolveHandPose(pose: PoseTarget, side: 'left' | 'right', action: string): HandPoseMode {
@@ -1627,9 +1960,8 @@ export class SoloArenaFighterAnimator {
           break;
       }
       fb.curCurl += (target - fb.curCurl) * blend;
-      const sign = fb.side === 'left' ? 1 : -1;
-      _euler.set(0, 0, fb.curCurl * 0.72 * sign, 'YXZ');
-      fb.bone.quaternion.copy(fb.restLocalQuat).multiply(_tmpQuatA.setFromEuler(_euler));
+      _tmpQuatA.setFromAxisAngle(fb.curlAxisLocal, fb.curCurl * 0.68);
+      fb.bone.quaternion.copy(fb.restLocalQuat).multiply(_tmpQuatA);
     }
   }
 

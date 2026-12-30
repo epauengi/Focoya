@@ -9,6 +9,7 @@ import {
   sampleKeyframeTrack,
   setExtraSlash,
   setHands,
+  setOffhandProp,
   setProp,
   setSlash,
   setTrailing,
@@ -18,8 +19,8 @@ import type { CharacterMoveset, PoseKeyframe } from './types';
 
 const COMBO1_FENCING_THRUST: readonly PoseKeyframe[] = [
   { t: 0.0, bodyOffsetZ: 0, bodyYaw: 0.35, propSwingPitch: 0 },
-  { t: 0.14, ease: 'easeInBack', bodyOffsetZ: -0.08, bodyYaw: 0.72, propSwingPitch: 0.2, aim: { rArm: [-0.46, -0.1, -0.88], lArm: [0.58, 0.2, -0.78] } },
-  { t: 0.3, ease: 'easeOutQuint', bodyOffsetZ: 0.38, bodyPitch: 0.24, bodyYaw: -0.48, propSwingPitch: 1.52, scale: [0.94, 0.96, 1.16], aim: { rArm: [0, 0.08, 0.99], lArm: [0.68, 0.22, -0.7] } },
+  { t: 0.14, ease: 'easeInBack', bodyOffsetZ: -0.08, bodyYaw: 0.72, propSwingPitch: 0.12, aim: { rArm: [-0.46, -0.1, -0.88], lArm: [0.58, 0.2, -0.78] } },
+  { t: 0.3, ease: 'easeOutQuint', bodyOffsetZ: 0.38, bodyPitch: 0.24, bodyYaw: -0.48, propSwingPitch: 0.92, scale: [0.94, 0.96, 1.16], aim: { rArm: [0, 0.08, 0.99], lArm: [0.68, 0.22, -0.7] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyOffsetZ: 0, bodyPitch: 0.08, bodyYaw: 0.36, propSwingPitch: 0, scale: [1, 1, 1] },
 ];
 
@@ -27,15 +28,15 @@ const COMBO2_GEOMETRIC_CLEAVE = buildHorizSlashTrack(1, 0.34);
 
 const COMBO3_PRECISION_IAI: readonly PoseKeyframe[] = [
   { t: 0.0, bodyYaw: 0, bodyOffsetY: 0 },
-  { t: 0.16, ease: 'easeInBack', bodyOffsetY: -0.08, propSwingPitch: -0.95 },
-  { t: 0.4, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.45, bodyOffsetZ: 0.36, bodyOffsetY: 0.2, propSwingPitch: 1.58, aim: { rArm: [0, 0.08, 0.99], rThigh: [-0.36, 0.42, 0.83] } },
+  { t: 0.16, ease: 'easeInBack', bodyOffsetY: -0.08, propSwingPitch: -0.68 },
+  { t: 0.4, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.45, bodyOffsetZ: 0.36, bodyOffsetY: 0.2, propSwingPitch: 0.65, aim: { rArm: [0, 0.08, 0.99], rThigh: [-0.36, 0.42, 0.83] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyYaw: Math.PI * 2.0, bodyOffsetZ: 0, bodyOffsetY: 0, propSwingPitch: 0 },
 ];
 
 const SKILL1_DIAGONAL_CUT: readonly PoseKeyframe[] = [
-  { t: 0.0, bodyPitch: 0.1, bodyOffsetZ: 0, propSwingPitch: -0.4 },
-  { t: 0.14, ease: 'easeInBack', bodyPitch: 0.38, bodyOffsetY: -0.1, bodyOffsetZ: -0.12, propSwingPitch: -0.98 },
-  { t: 0.32, ease: 'easeOutQuint', bodyPitch: 0.58, bodyOffsetZ: 0.5, propSwingPitch: 1.66, scale: [0.92, 0.94, 1.22], aim: { rArm: [0, 0.08, 0.99], lArm: [0.46, -0.22, -0.86] } },
+  { t: 0.0, bodyPitch: 0.1, bodyOffsetZ: 0, propSwingPitch: -0.25 },
+  { t: 0.14, ease: 'easeInBack', bodyPitch: 0.38, bodyOffsetY: -0.1, bodyOffsetZ: -0.12, propSwingPitch: -0.7 },
+  { t: 0.32, ease: 'easeOutQuint', bodyPitch: 0.58, bodyOffsetZ: 0.5, propSwingPitch: 0.68, scale: [0.92, 0.94, 1.22], aim: { rArm: [0, 0.08, 0.99], lArm: [0.46, -0.22, -0.86] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyPitch: 0.08, bodyOffsetZ: 0, bodyOffsetY: 0, propSwingPitch: 0, scale: [1, 1, 1] },
 ];
 
@@ -106,13 +107,15 @@ export const dekisugiMoveset: CharacterMoveset = {
   },
   skill2(ctx, pose) {
     setProp(pose, 'ruler_blade', 'right', { scale: 1.18 });
-    setHands(pose, 'point', 'grip');
+    setOffhandProp(pose, 'book', 'left', { scale: 1.16 });
+    setHands(pose, 'grip', 'grip');
     sampleKeyframeTrack(SKILL2_ORBIT_ORB, ctx.p, pose);
     setTrailing(pose, ctx, 'prop_tip', 0.36);
     pose.blendRate = 34;
   },
   ultimate(ctx, pose) {
-    setProp(pose, 'ruler_blade', 'right', { scale: 1.6 });
+    setProp(pose, 'ruler_blade', 'right', { scale: 1.46 });
+    setOffhandProp(pose, 'book', 'left', { scale: 1.24 });
     sampleKeyframeTrack(ULTIMATE_THEOREM_BEAM, ctx.p, pose);
     setSlash(pose, 'thrust', { radius: 2.15, yOffset: 1.12, triggerAt: 0.28 });
     setExtraSlash(pose, 'claw_x', { radius: 1.85, yOffset: 1.12, triggerAt: 0.28 });

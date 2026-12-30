@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   buildDropkickTrack,
   buildFrontSnapKickTrack,
@@ -42,8 +43,8 @@ const ULTIMATE_PUFF_REST: readonly PoseKeyframe[] = [
 ];
 
 export const jigglypuffMoveset: CharacterMoveset = {
-  sourceRef: 'Super Smash Bros. Ultimate',
-  styleSummary: 'Khiên bóng bay khổng lồ, Back-Air Wall of Pain, hát Sing & lăn Rollout',
+  sourceRef: 'Pokémon Anime (Purin) / Super Smash Bros. Ultimate',
+  styleSummary: 'Micro bút lông xanh ngọc, hát ru ngủ, lăn tròn siêu tốc & phồng má sóng âm',
   vfxSignature: 'soundwave',
   idle(ctx, pose) {
     pose.bodyOffsetY = ctx.reducedMotion ? 0 : Math.abs(Math.sin(ctx.t * 3.4)) * 0.065;
@@ -80,10 +81,11 @@ export const jigglypuffMoveset: CharacterMoveset = {
     pose.blendRate = 28;
   },
   jump(ctx, pose) {
-    const puff = ctx.vy > 0 ? 1.14 : 0.96;
+    const u = (THREE.MathUtils.clamp(ctx.vy * 2.5, -1, 1) + 1) * 0.5;
+    const puff = THREE.MathUtils.lerp(0.96, 1.14, u);
     pose.scaleX = puff;
     pose.scaleZ = puff;
-    pose.scaleY = ctx.vy > 0 ? 0.94 : 1.06;
+    pose.scaleY = THREE.MathUtils.lerp(1.06, 0.94, u);
     pose.blendRate = 18;
   },
   combo1(ctx, pose) {
@@ -106,17 +108,24 @@ export const jigglypuffMoveset: CharacterMoveset = {
     pose.blendRate = 40;
   },
   combo3(ctx, pose) {
-    setProp(pose, 'microphone', 'right', { tint: '#f472b6', scale: 1.3 });
+    setProp(pose, 'marker_mic', 'right', { scale: 1.28 });
     sampleKeyframeTrack(COMBO3_MIC_BOP, ctx.p, pose);
     setSlash(pose, 'vert', { radius: 1.52, yOffset: 0.88, triggerAt: 0.24 });
     setTrailing(pose, ctx, 'prop_tip', 0.4);
     pose.blendRate = 40;
   },
   skill1(ctx, pose) {
-    setProp(pose, 'microphone', 'right', { tint: '#f9a8d4', scale: 1.24 });
+    setProp(pose, 'marker_mic', 'right', { scale: 1.24 });
     pose.bodyOffsetY = 0.08;
     pose.bodyRoll = Math.sin(ctx.t * 9) * 0.22;
     pose.bodyYaw = Math.sin(ctx.t * 5) * 0.36;
+    if (ctx.p > 0.72) {
+      // Cute frustrated cheek puff after singing!
+      const puff = 1 + Math.sin(((ctx.p - 0.72) / 0.28) * Math.PI) * 0.28;
+      pose.scaleX = puff;
+      pose.scaleY = puff * 0.96;
+      pose.scaleZ = puff;
+    }
     pose.aimDirs.rArm = v(-0.22, 0.42, 0.88);
     pose.aimDirs.lArm = v(0.94, 0.2, -0.25);
     setSlash(pose, 'spin', { radius: 1.82, yOffset: 0.86, triggerAt: 0.22 });
@@ -138,7 +147,7 @@ export const jigglypuffMoveset: CharacterMoveset = {
   },
   victory(ctx, pose) {
     pose.bodyOffsetY = ctx.reducedMotion ? 0 : Math.abs(Math.sin(ctx.t * 6)) * 0.18;
-    setProp(pose, 'microphone', 'right', { tint: '#f9a8d4', scale: 1.12, swingYaw: Math.sin(ctx.t * 8) * 0.45 });
+    setProp(pose, 'marker_mic', 'right', { scale: 1.18, swingYaw: Math.sin(ctx.t * 8) * 0.45 });
     pose.aimDirs.rArm = v(-0.75, 0.65, 0.1);
     pose.aimDirs.lArm = v(0.75, 0.65, 0.1);
     pose.blendRate = 16;

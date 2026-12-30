@@ -103,6 +103,14 @@ type UltCutIn = {
   empowered: boolean;
 };
 
+type TechToast = {
+  id: number;
+  slot: 'P1' | 'P2';
+  skillName: string;
+  accentHex: string;
+  expiresAt: number;
+};
+
 function isEditableElement(el: EventTarget | null): boolean {
   if (!(el instanceof HTMLElement)) return false;
   const tag = el.tagName;
@@ -130,6 +138,7 @@ export function SoloArenaBoard({ gameState, mySlot, canAct, soundEnabled, onActi
   const [selfHurtTier, setSelfHurtTier] = useState<'light' | 'heavy' | 'crit' | null>(null);
   const [selfHurtSeq, setSelfHurtSeq] = useState(0);
   const [ultCutIn, setUltCutIn] = useState<UltCutIn | null>(null);
+  const [techToasts, setTechToasts] = useState<TechToast[]>([]);
 
   const lastSeqRef = useRef(0);
   const prevHpRef = useRef({ P1: 100, P2: 100 });
@@ -269,6 +278,7 @@ export function SoloArenaBoard({ gameState, mySlot, canAct, soundEnabled, onActi
 
     const newPopups: FloatingText[] = [];
     const newCallouts: HitCallout[] = [];
+    const newTechToasts: TechToast[] = [];
     let latestSelfHurt: 'light' | 'heavy' | 'crit' | null = null;
     const now = Date.now();
 
@@ -308,6 +318,15 @@ export function SoloArenaBoard({ gameState, mySlot, canAct, soundEnabled, onActi
         playDashWhoosh(soundEnabled);
       } else if (ev.kind === 'SKILL_CAST') {
         playSkillRelease(soundEnabled, actorVfx);
+        if (ev.actor && ev.label) {
+          newTechToasts.push({
+            id: ev.seq,
+            slot: ev.actor,
+            skillName: ev.label,
+            accentHex: ev.colorHex || '#60a5fa',
+            expiresAt: now + 1050,
+          });
+        }
       } else if (ev.kind === 'ROUND_KO') {
         playKoBell(soundEnabled);
         const loserSlot = ev.target ?? (ev.actor === 'P1' ? 'P2' : ev.actor === 'P2' ? 'P1' : null);
@@ -350,6 +369,12 @@ export function SoloArenaBoard({ gameState, mySlot, canAct, soundEnabled, onActi
     if (newCallouts.length > 0) {
       setHitCallouts((prev) => [...prev.filter((c) => c.expiresAt > now), ...newCallouts].slice(-4));
     }
+    if (newTechToasts.length > 0) {
+      setTechToasts((prev) => [
+        ...prev.filter((t) => t.expiresAt > now && !newTechToasts.some((n) => n.slot === t.slot)),
+        ...newTechToasts,
+      ].slice(-2));
+    }
     if (latestSelfHurt) {
       setSelfHurtTier(latestSelfHurt);
       setSelfHurtSeq((s) => s + 1);
@@ -387,6 +412,17 @@ export function SoloArenaBoard({ gameState, mySlot, canAct, soundEnabled, onActi
     const id = setTimeout(() => setUltCutIn(null), 1150);
     return () => clearTimeout(id);
   }, [ultCutIn]);
+
+  useEffect(() => {
+    if (techToasts.length === 0) return;
+    const nextExpiry = Math.min(...techToasts.map((t) => t.expiresAt));
+    const delay = Math.max(40, nextExpiry - Date.now());
+    const id = setTimeout(() => {
+      const tNow = Date.now();
+      setTechToasts((prev) => prev.filter((item) => item.expiresAt > tNow));
+    }, delay);
+    return () => clearTimeout(id);
+  }, [techToasts]);
 
   const emitInputState = useCallback(() => {
     if (!myArenaSlot || !canAct || arena?.phase !== 'FIGHTING') return;
@@ -732,7 +768,17 @@ export function SoloArenaBoard({ gameState, mySlot, canAct, soundEnabled, onActi
         </div>
       )}
 
-      {/* Dedicated Dynamic Arcade Combo Counters */}
+      {/* Dedicated Dynamic Arcade Combo Counters + Live Canon Technique Toasts */}
+      {techToasts.map((tt) => (
+        <div
+          key={`tt-${tt.id}`}
+          className={`sa-tech-toast is-${tt.slot.toLowerCase()}`}
+          style={{ '--tech-color': tt.accentHex } as React.CSSProperties}
+          aria-live="polite"
+        >
+          {tt.skillName}
+        </div>
+      ))}
       {p1State.comboCount >= 2 && (
         <div
           className={`sa-combo-stage is-p1${p1State.comboCount >= 8 ? ' is-ultra' : p1State.comboCount >= 5 ? ' is-hot' : ''}`}
@@ -915,27 +961,63 @@ export function SoloArenaBoard({ gameState, mySlot, canAct, soundEnabled, onActi
             >
               <Swords size={15} aria-hidden="true" />
               <span className="sa-sk-label">Đánh</span>
+              <span className="sa-combo-pips" aria-hidden="true">
+                {[1, 2, 3].map((step) => (
+                  <span
+                    key={step}
+                    className={`sa-combo-pip${myState.action === 'ATTACK' && myState.comboStep >= step ? ' is-lit' : ''}`}
+                  />
+                ))}
+              </span>
               <kbd>J</kbd>
             </button>
 
             <button
               type="button"
-              className={`sa-skill-btn${myState.cd1Ms > 0 && myState.cd2Ms > 0 ? ' is-cooling' : ''}`}
-              disabled={!canFight || (myState.cd1Ms > 0 && myState.cd2Ms > 0)}
-              title={myState.cd1Ms <= 0 ? mySpec.skill1.name : mySpec.skill2.name}
-              onClick={() => onAction('SKILL_NORMAL', {})}
+              className={`sa-skill-btn${myState.cd1Ms > 0 ? ' is-cooling' : ''}`}
+              disabled={!canFight || myState.cd1Ms > 0}
+              title={mySpec.skill1.name}
+              onClick={() => onAction('SKILL_1', {})}
             >
               <Flame size={15} aria-hidden="true" />
               <span className="sa-sk-label">
-                {myState.cd1Ms > 0 && myState.cd2Ms > 0
-                  ? `${(Math.min(myState.cd1Ms, myState.cd2Ms) / 1000).toFixed(1)}s`
-                  : 'Kỹ năng'}
+                {myState.cd1Ms > 0 ? `${(myState.cd1Ms / 1000).toFixed(1)}s` : 'Chiêu 1'}
               </span>
               <span className="sa-skill-pips" aria-hidden="true">
                 <span className={`sa-sk-pip${myState.cd1Ms <= 0 ? ' is-ready' : ''}`} />
+              </span>
+              {myState.cd1Ms > 0 && mySpec.skill1.cooldownMs > 0 && (
+                <span
+                  className="sa-cd-bar"
+                  aria-hidden="true"
+                  style={{ width: `${Math.min(100, (myState.cd1Ms / mySpec.skill1.cooldownMs) * 100)}%` }}
+                />
+              )}
+              <kbd>U</kbd>
+            </button>
+
+            <button
+              type="button"
+              className={`sa-skill-btn${myState.cd2Ms > 0 ? ' is-cooling' : ''}`}
+              disabled={!canFight || myState.cd2Ms > 0}
+              title={mySpec.skill2.name}
+              onClick={() => onAction('SKILL_2', {})}
+            >
+              <Flame size={15} aria-hidden="true" />
+              <span className="sa-sk-label">
+                {myState.cd2Ms > 0 ? `${(myState.cd2Ms / 1000).toFixed(1)}s` : 'Chiêu 2'}
+              </span>
+              <span className="sa-skill-pips" aria-hidden="true">
                 <span className={`sa-sk-pip${myState.cd2Ms <= 0 ? ' is-ready' : ''}`} />
               </span>
-              <kbd>K</kbd>
+              {myState.cd2Ms > 0 && mySpec.skill2.cooldownMs > 0 && (
+                <span
+                  className="sa-cd-bar"
+                  aria-hidden="true"
+                  style={{ width: `${Math.min(100, (myState.cd2Ms / mySpec.skill2.cooldownMs) * 100)}%` }}
+                />
+              )}
+              <kbd>I</kbd>
             </button>
 
             <button

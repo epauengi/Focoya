@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   applyGuardCrouch,
   applyIdleBase,
@@ -10,6 +11,7 @@ import {
   sampleKeyframeTrack,
   setExtraSlash,
   setHands,
+  setOffhandProp,
   setProp,
   setSlash,
   setTrailing,
@@ -44,7 +46,7 @@ const SKILL2_KARAOKE: readonly PoseKeyframe[] = [
 
 export const gianMoveset: CharacterMoveset = {
   sourceRef: 'Doraemon Anime (Takeshi Goda / Chaien)',
-  styleSummary: 'Dáng đầu gấu rộng vai, móc tay thép, đá Spartan, húc rugby & rockstar Liveshow',
+  styleSummary: 'Móc tay thép, gậy bóng chày Home-Run, loa megaphone & Siêu Liveshow Chaien',
   vfxSignature: 'soundwave',
   heavyFootsteps: true,
   idle(ctx, pose) {
@@ -78,11 +80,12 @@ export const gianMoveset: CharacterMoveset = {
     pose.blendRate = 38;
   },
   combo3(ctx, pose) {
+    setProp(pose, 'baseball_bat', 'right', { scale: 1.24 });
     sampleKeyframeTrack(COMBO3_HAYMAKER, ctx.p, pose);
-    setHands(pose, 'fist', 'fist');
-    setSlash(pose, 'vert', { radius: 1.76, yOffset: 1.1, triggerAt: 0.24 });
-    setExtraSlash(pose, 'spin', { radius: 1.68, yOffset: 0.6, triggerAt: 0.26 });
-    setTrailing(pose, ctx, 'rHand', 0.48);
+    setHands(pose, 'fist', 'grip');
+    setSlash(pose, 'horiz', { radius: 1.84, yOffset: 1.1, triggerAt: 0.24 });
+    setExtraSlash(pose, 'spin', { radius: 1.68, yOffset: 0.72, triggerAt: 0.26 });
+    setTrailing(pose, ctx, 'prop_tip', 0.48);
     pose.blendRate = 40;
   },
   skill1(ctx, pose) {
@@ -101,12 +104,14 @@ export const gianMoveset: CharacterMoveset = {
     pose.blendRate = 32;
   },
   ultimate(ctx, pose) {
-    setProp(pose, 'microphone', 'right', { tint: '#a855f7', scale: 1.58 });
-    pose.bodyPitch = ctx.p < 0.26 ? 0.22 : -0.42;
-    pose.bodyOffsetY = ctx.p < 0.26 ? -0.1 * ctx.h : 0.18;
-    pose.jawOpen = ctx.p < 0.26 ? 0.2 : 1.0;
+    setProp(pose, 'microphone', 'right', { tint: '#a855f7', scale: 1.48 });
+    setOffhandProp(pose, 'megaphone', 'left', { tint: '#fb923c', scale: 1.38 });
+    const beltW = THREE.MathUtils.smoothstep(ctx.p, 0.16, 0.34);
+    pose.bodyPitch = THREE.MathUtils.lerp(0.24, -0.42, beltW);
+    pose.bodyOffsetY = THREE.MathUtils.lerp(-0.1 * ctx.h, 0.18, beltW);
+    pose.jawOpen = THREE.MathUtils.lerp(0.2, 1.0, beltW);
     pose.aimDirs.rArm = v(-0.16, 0.45, 0.88);
-    pose.aimDirs.lArm = v(0.28, 0.95, 0.14);
+    pose.aimDirs.lArm = v(0.24, 0.48, 0.84);
     setSlash(pose, 'spin', { radius: 2.34, yOffset: 1.1, triggerAt: 0.28 });
     setExtraSlash(pose, 'claw_x', { radius: 2.0, yOffset: 1.15, triggerAt: 0.28 });
     setTrailing(pose, ctx, 'prop_tip', 0.56);

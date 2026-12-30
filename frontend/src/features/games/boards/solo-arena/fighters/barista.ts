@@ -22,9 +22,9 @@ const COMBO3_CAPOEIRA_KICK = buildCapoeiraCartwheelKickTrack(0.38, 0.38);
 
 const SKILL1_STEAM_BLAST: readonly PoseKeyframe[] = [
   { t: 0.0, bodyOffsetZ: 0, bodyYaw: 0.24, propSwingPitch: 0 },
-  { t: 0.16, ease: 'easeInBack', bodyOffsetZ: -0.08, bodyYaw: 0.62, propSwingPitch: -0.65, aim: { rArm: [-0.42, -0.18, -0.88] } },
-  { t: 0.34, ease: 'easeOutQuint', bodyOffsetZ: 0.3, bodyPitch: 0.22, bodyYaw: -0.45, propSwingPitch: 1.38, aim: { rArm: [0, 0.12, 0.99], lArm: [0.46, -0.22, -0.86] } },
-  { t: 0.68, ease: 'easeOutQuad', bodyOffsetZ: 0.14, propSwingPitch: 0.7 },
+  { t: 0.16, ease: 'easeInBack', bodyOffsetZ: -0.08, bodyYaw: 0.62, propSwingPitch: -0.35, aim: { rArm: [-0.42, -0.18, -0.88] } },
+  { t: 0.34, ease: 'easeOutQuint', bodyOffsetZ: 0.3, bodyPitch: 0.22, bodyYaw: -0.45, propSwingPitch: 0.68, aim: { rArm: [0, 0.12, 0.99], lArm: [0.46, -0.22, -0.86] } },
+  { t: 0.68, ease: 'easeOutQuad', bodyOffsetZ: 0.14, propSwingPitch: 0.35 },
   { t: 1.0, ease: 'easeInOutCubic', bodyOffsetZ: 0, bodyPitch: 0.08, bodyYaw: 0.22, propSwingPitch: 0 },
 ];
 

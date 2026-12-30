@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   applyGuardCrouch,
   applyIdleBase,
@@ -12,28 +13,29 @@ import {
   setProp,
   setSlash,
   setTrailing,
+  slerpVec3,
   v,
 } from './keyframeEngine';
 import type { CharacterMoveset, PoseKeyframe } from './types';
 
 const COMBO1_HAMMER: readonly PoseKeyframe[] = [
   { t: 0.0, bodyPitch: 0.08, propSwingPitch: 0 },
-  { t: 0.14, ease: 'easeInBack', bodyPitch: -0.26, propSwingPitch: -1.24, aim: { rArm: [-0.28, 0.95, 0.14], lArm: [0.42, -0.25, -0.87] } },
-  { t: 0.32, ease: 'easeOutQuint', bodyPitch: 0.36, bodyOffsetZ: 0.3, propSwingPitch: 1.5, scale: [1.1, 0.9, 1.1], aim: { rArm: [0, -0.44, 0.9], rForeArm: [0, -0.42, 0.91] } },
+  { t: 0.14, ease: 'easeInBack', bodyPitch: -0.26, propSwingPitch: -0.68, aim: { rArm: [-0.28, 0.95, 0.14], lArm: [0.42, -0.25, -0.87] } },
+  { t: 0.32, ease: 'easeOutQuint', bodyPitch: 0.36, bodyOffsetZ: 0.3, propSwingPitch: 0.62, scale: [1.1, 0.9, 1.1], aim: { rArm: [0, -0.44, 0.9], rForeArm: [0, -0.42, 0.91] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyPitch: 0.08, bodyOffsetZ: 0, propSwingPitch: 0, scale: [1, 1, 1] },
 ];
 
 const COMBO2_SWIPE: readonly PoseKeyframe[] = [
-  { t: 0.0, propSwingPitch: 0.35, propSwingYaw: 0 },
-  { t: 0.14, ease: 'easeInBack', propSwingYaw: 1.32, rot: { hips: [0, 0.24, 0], chest: [0.06, 0.6, 0] }, aim: { rArm: [-0.94, 0.2, -0.25] } },
-  { t: 0.32, ease: 'easeOutQuint', propSwingYaw: -1.48, bodyOffsetZ: 0.34, rot: { hips: [0, -0.3, 0], chest: [0.12, -0.8, 0] }, aim: { rArm: [0, 0.08, 0.99], rForeArm: [0, 0.08, 0.99] } },
+  { t: 0.0, propSwingPitch: 0.15, propSwingYaw: 0 },
+  { t: 0.14, ease: 'easeInBack', propSwingYaw: 0.85, rot: { hips: [0, 0.24, 0], chest: [0.06, 0.6, 0] }, aim: { rArm: [-0.94, 0.2, -0.25] } },
+  { t: 0.32, ease: 'easeOutQuint', propSwingYaw: -0.95, bodyOffsetZ: 0.34, rot: { hips: [0, -0.3, 0], chest: [0.12, -0.8, 0] }, aim: { rArm: [0, 0.08, 0.99], rForeArm: [0, 0.08, 0.99] } },
   { t: 1.0, ease: 'easeInOutCubic', propSwingYaw: 0, bodyOffsetZ: 0, rot: { hips: [0, 0, 0], chest: [0, 0, 0] } },
 ];
 
 const COMBO3_SPIN_BONK: readonly PoseKeyframe[] = [
   { t: 0.0, bodyYaw: 0, bodyOffsetY: 0, propSwingPitch: 0 },
-  { t: 0.16, ease: 'easeInBack', bodyOffsetY: -0.08, propSwingPitch: -0.95, scale: [1.12, 0.88, 1.08] },
-  { t: 0.38, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.5, bodyOffsetY: 0.34, propSwingPitch: 1.52, aim: { rArm: [0, 0.08, 0.99] } },
+  { t: 0.16, ease: 'easeInBack', bodyOffsetY: -0.08, propSwingPitch: -0.65, scale: [1.12, 0.88, 1.08] },
+  { t: 0.38, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.5, bodyOffsetY: 0.34, propSwingPitch: 0.68, aim: { rArm: [0, 0.08, 0.99] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyYaw: Math.PI * 2.0, bodyOffsetY: 0, propSwingPitch: 0, scale: [1, 1, 1] },
 ];
 
@@ -107,6 +109,7 @@ export const doraemonMoveset: CharacterMoveset = {
   },
   combo3(ctx, pose) {
     setProp(pose, 'piko_hammer', 'right', { scale: 1.38 });
+    setOffhandProp(pose, 'take_copter', 'head', { scale: 1.1 });
     sampleKeyframeTrack(COMBO3_SPIN_BONK, ctx.p, pose);
     setSlash(pose, 'spin', { radius: 1.82, yOffset: 1.06, triggerAt: 0.24 });
     setExtraSlash(pose, 'vert', { radius: 1.65, yOffset: 1.1, triggerAt: 0.28 });
@@ -124,15 +127,25 @@ export const doraemonMoveset: CharacterMoveset = {
   skill2(ctx, pose) {
     setProp(pose, 'dorayaki', 'right', { scale: 1.18 });
     setOffhandProp(pose, 'dorayaki', 'left', { scale: 1.16 });
-    const osc = Math.sin(ctx.t * 28);
-    pose.aimDirs.rArm = osc > 0 ? v(0, 0.44, 0.9) : v(-0.26, -0.5, 0.82);
-    pose.aimDirs.lArm = osc <= 0 ? v(0, 0.44, 0.9) : v(0.26, -0.5, 0.82);
+    const tossW = THREE.MathUtils.smoothstep(ctx.p, 0.14, 0.28);
+    const osc = Math.sin(ctx.t * 26) * 0.5 + 0.5;
+    pose.bodyPitch = THREE.MathUtils.lerp(0.24, 0.06, tossW);
+    pose.aimDirs.rArm = slerpVec3(
+      [-0.26, -0.58, 0.77],
+      [THREE.MathUtils.lerp(-0.26, 0, osc), THREE.MathUtils.lerp(-0.48, 0.44, osc), 0.88],
+      tossW,
+    );
+    pose.aimDirs.lArm = slerpVec3(
+      [0.26, -0.58, 0.77],
+      [THREE.MathUtils.lerp(0.26, 0, 1 - osc), THREE.MathUtils.lerp(-0.48, 0.44, 1 - osc), 0.88],
+      tossW,
+    );
     setTrailing(pose, ctx, 'prop_tip', 0.32);
     pose.blendRate = 36;
   },
   ultimate(ctx, pose) {
     setProp(pose, 'air_cannon', 'right', { tint: '#0ea5e9', scale: 1.66 });
-    setOffhandProp(pose, 'take_copter', 'head', { scale: 1.2 });
+    setOffhandProp(pose, 'anywhere_door', 'back', { scale: 1.22 });
     sampleKeyframeTrack(ULTIMATE_FUTURE_BEAM, ctx.p, pose);
     applyStanceLegs(pose);
     setSlash(pose, 'thrust', { radius: 2.2, yOffset: 1.18, triggerAt: 0.28 });

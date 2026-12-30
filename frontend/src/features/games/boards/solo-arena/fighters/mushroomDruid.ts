@@ -23,8 +23,8 @@ const COMBO3_ROOT_SLAM = buildOverheadSlamTrack(0.26, 0.36);
 
 const SKILL1_ROOT_SPIKES: readonly PoseKeyframe[] = [
   { t: 0.0, bodyOffsetY: 0, propSwingPitch: 0 },
-  { t: 0.2, ease: 'easeInBack', bodyOffsetY: 0.32, bodyPitch: -0.2, propSwingPitch: -0.85, aim: { rArm: [-0.28, 0.95, 0.14], lArm: [0.34, 0.85, 0.38] } },
-  { t: 0.38, ease: 'easeOutQuint', bodyOffsetY: -0.06, bodyPitch: 0.38, propSwingPitch: 1.94, jawOpen: 0.68, scale: [1.14, 0.86, 1.12], aim: { rArm: [0, -0.44, 0.9] } },
+  { t: 0.2, ease: 'easeInBack', bodyOffsetY: 0.32, bodyPitch: -0.2, propSwingPitch: -0.68, aim: { rArm: [-0.28, 0.95, 0.14], lArm: [0.34, 0.85, 0.38] } },
+  { t: 0.38, ease: 'easeOutQuint', bodyOffsetY: -0.06, bodyPitch: 0.38, propSwingPitch: 0.72, jawOpen: 0.68, scale: [1.14, 0.86, 1.12], aim: { rArm: [0, -0.44, 0.9] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyOffsetY: 0, bodyPitch: 0.08, propSwingPitch: 0, jawOpen: 0, scale: [1, 1, 1] },
 ];
 
