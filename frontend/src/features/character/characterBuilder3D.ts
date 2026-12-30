@@ -743,6 +743,18 @@ function buildPresetRig(appearance: CharacterAppearance, assets: LoadedPresetAss
           const copy = m.clone();
           if (copy instanceof THREE.MeshStandardMaterial) {
             copy.envMapIntensity = Math.min(copy.envMapIntensity ?? 1, 0.9);
+            // Strip redundant full-albedo self-emissive baked into chiikawa_usagi.glb so fur never blows out under scene lights
+            if (
+              spec.code === "skin_chiikawa" ||
+              (copy.emissiveMap && copy.map && copy.emissiveMap === copy.map)
+            ) {
+              copy.emissiveMap = null;
+              copy.emissive.setHex(0x000000);
+              copy.emissiveIntensity = 0;
+              copy.roughness = Math.max(copy.roughness, 0.78);
+              copy.envMapIntensity = Math.min(copy.envMapIntensity ?? 1, 0.35);
+              copy.needsUpdate = true;
+            }
             if (spec.tintOverrides && copy.name && spec.tintOverrides[copy.name]) {
               copy.color.set(spec.tintOverrides[copy.name]);
             }
