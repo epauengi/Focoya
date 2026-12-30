@@ -11,11 +11,29 @@ import {
   createSwirlBeamShader,
 } from './soloArenaShaders';
 
-const TRAIL_SEGMENTS = 12;
+const RAW_KNOTS = 10;
+const TRAIL_SEGMENTS = 28;
+
+/** Zero-allocation Catmull-Rom cubic spline evaluator. */
+function catmullRomVec3(
+  p0: THREE.Vector3,
+  p1: THREE.Vector3,
+  p2: THREE.Vector3,
+  p3: THREE.Vector3,
+  t: number,
+  out: THREE.Vector3,
+): THREE.Vector3 {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  out.x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+  out.y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+  out.z = 0.5 * ((2 * p1.z) + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3);
+  return out;
+}
 
 /**
- * Dynamic world-space plasma ribbon trail using custom GLSL Energy Slash shader.
- * Blooms softly under UnrealBloomPass with zero floating rings.
+ * Dynamic world-space plasma ribbon trail using custom GLSL Energy Slash shader
+ * subdivided smoothly via zero-allocation 28-segment Catmull-Rom cubic splines.
  */
 export class CombatRibbonTrail {
   readonly mesh: THREE.Mesh;
@@ -24,6 +42,8 @@ export class CombatRibbonTrail {
   private positions: Float32Array;
   private uvs: Float32Array;
   private fades: Float32Array;
+  private rawTips: THREE.Vector3[] = [];
+  private rawBases: THREE.Vector3[] = [];
   private points: THREE.Vector3[] = [];
   private basePoints: THREE.Vector3[] = [];
   private dualMode = false;
@@ -38,6 +58,10 @@ export class CombatRibbonTrail {
     this.positions = new Float32Array(vertCount * 3);
     this.uvs = new Float32Array(vertCount * 2);
     this.fades = new Float32Array(vertCount);
+    for (let i = 0; i < TRAIL_SEGMENTS; i++) {
+      this.points.push(new THREE.Vector3());
+      this.basePoints.push(new THREE.Vector3());
+    }
     const indices: number[] = [];
     for (let i = 0; i < TRAIL_SEGMENTS - 1; i++) {
       const a = i * 2;
@@ -70,6 +94,20 @@ export class CombatRibbonTrail {
     scene.add(this.mesh);
   }
 
+  private subdivideKnots(knots: THREE.Vector3[], out: THREE.Vector3[]) {
+    const n = knots.length;
+    for (let i = 0; i < TRAIL_SEGMENTS; i++) {
+      const s = (i / (TRAIL_SEGMENTS - 1)) * (n - 1);
+      const idx = Math.min(n - 2, Math.floor(s));
+      const u = s - idx;
+      const p0 = knots[Math.max(0, idx - 1)];
+      const p1 = knots[idx];
+      const p2 = knots[idx + 1];
+      const p3 = knots[Math.min(n - 1, idx + 2)];
+      catmullRomVec3(p0, p1, p2, p3, u, out[i]);
+    }
+  }
+
   update(worldPos: THREE.Vector3, active: boolean, accentHex: string, width: number, timeSec = 0) {
     this.dualMode = false;
     this.width = width;
@@ -78,33 +116,34 @@ export class CombatRibbonTrail {
     this.material.uniforms.uTime.value = timeSec;
 
     if (active) {
-      if (!this.active) {
-        this.points = [];
-        for (let i = 0; i < TRAIL_SEGMENTS; i++) {
-          this.points.push(worldPos.clone());
+      if (!this.active || this.rawTips.length !== RAW_KNOTS) {
+        this.rawTips = [];
+        for (let i = 0; i < RAW_KNOTS; i++) {
+          this.rawTips.push(worldPos.clone());
         }
       } else {
-        this.points.pop();
-        this.points.unshift(worldPos.clone());
+        const tail = this.rawTips.pop()!;
+        tail.copy(worldPos);
+        this.rawTips.unshift(tail);
       }
       this.active = true;
-    } else if (this.points.length > 0) {
-      const head = this.points[0];
-      for (let i = 1; i < this.points.length; i++) {
-        this.points[i].lerp(head, 0.35);
+    } else if (this.rawTips.length > 0) {
+      const head = this.rawTips[0];
+      for (let i = 1; i < this.rawTips.length; i++) {
+        this.rawTips[i].lerp(head, 0.35);
       }
-      const tailDist = this.points[this.points.length - 1].distanceToSquared(head);
-      if (tailDist < 0.0004) {
-        this.points = [];
+      if (this.rawTips[this.rawTips.length - 1].distanceToSquared(head) < 0.0004) {
+        this.rawTips = [];
       }
       this.active = false;
     }
 
-    if (this.points.length < 2) {
+    if (this.rawTips.length < 2) {
       this.mesh.visible = false;
       return;
     }
 
+    this.subdivideKnots(this.rawTips, this.points);
     this.mesh.visible = true;
     for (let i = 0; i < TRAIL_SEGMENTS; i++) {
       const p = this.points[i];
@@ -135,7 +174,7 @@ export class CombatRibbonTrail {
   }
 
   /**
-   * Paired tip+base weapon/limb ribbon smear that traces exact sweeping blade/fist geometry.
+   * Paired tip+base weapon/limb ribbon smear subdivided via Catmull-Rom cubic splines.
    */
   updateDual(
     tipWorldPos: THREE.Vector3,
@@ -151,39 +190,43 @@ export class CombatRibbonTrail {
     this.material.uniforms.uTime.value = timeSec;
 
     if (active) {
-      if (!this.active || this.basePoints.length !== TRAIL_SEGMENTS) {
-        this.points = [];
-        this.basePoints = [];
-        for (let i = 0; i < TRAIL_SEGMENTS; i++) {
-          this.points.push(tipWorldPos.clone());
-          this.basePoints.push(baseWorldPos.clone());
+      if (!this.active || this.rawTips.length !== RAW_KNOTS || this.rawBases.length !== RAW_KNOTS) {
+        this.rawTips = [];
+        this.rawBases = [];
+        for (let i = 0; i < RAW_KNOTS; i++) {
+          this.rawTips.push(tipWorldPos.clone());
+          this.rawBases.push(baseWorldPos.clone());
         }
       } else {
-        this.points.pop();
-        this.points.unshift(tipWorldPos.clone());
-        this.basePoints.pop();
-        this.basePoints.unshift(baseWorldPos.clone());
+        const tailTip = this.rawTips.pop()!;
+        tailTip.copy(tipWorldPos);
+        this.rawTips.unshift(tailTip);
+        const tailBase = this.rawBases.pop()!;
+        tailBase.copy(baseWorldPos);
+        this.rawBases.unshift(tailBase);
       }
       this.active = true;
-    } else if (this.points.length > 0 && this.dualMode) {
-      const headTip = this.points[0];
-      const headBase = this.basePoints[0] ?? headTip;
-      for (let i = 1; i < this.points.length; i++) {
-        this.points[i].lerp(headTip, 0.36);
-        this.basePoints[i]?.lerp(headBase, 0.36);
+    } else if (this.rawTips.length > 0 && this.dualMode) {
+      const headTip = this.rawTips[0];
+      const headBase = this.rawBases[0] ?? headTip;
+      for (let i = 1; i < this.rawTips.length; i++) {
+        this.rawTips[i].lerp(headTip, 0.36);
+        this.rawBases[i]?.lerp(headBase, 0.36);
       }
-      if (this.points[this.points.length - 1].distanceToSquared(headTip) < 0.0004) {
-        this.points = [];
-        this.basePoints = [];
+      if (this.rawTips[this.rawTips.length - 1].distanceToSquared(headTip) < 0.0004) {
+        this.rawTips = [];
+        this.rawBases = [];
       }
       this.active = false;
     }
 
-    if (this.points.length < 2 || this.basePoints.length < 2) {
+    if (this.rawTips.length < 2 || this.rawBases.length < 2) {
       this.mesh.visible = false;
       return;
     }
 
+    this.subdivideKnots(this.rawTips, this.points);
+    this.subdivideKnots(this.rawBases, this.basePoints);
     this.mesh.visible = true;
     for (let i = 0; i < TRAIL_SEGMENTS; i++) {
       const tip = this.points[i];
@@ -656,12 +699,34 @@ export class SoloArenaVfxManager {
       halo = add(new THREE.Mesh(ringGeo, trackMat(new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }))));
       add(tail);
     } else if (vfxKey === 'LIGHTNING') {
-      // Crackling electric orb with jagged cross-spikes
-      const orbGeo = trackGeo(new THREE.OctahedronGeometry(r * 0.78, 1));
-      core = add(new THREE.Mesh(orbGeo, trackMat(new THREE.MeshBasicMaterial({ color: '#ffffff' }))));
-      const haloGeo = trackGeo(new THREE.TorusKnotGeometry(r * 0.85, r * 0.1, 32, 6, 2, 3));
-      const haloMat = trackMat(new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+      // Crackling golden-amber Electro Ball plasma core + dual counter-rotating electric arcs
+      const orbGeo = trackGeo(new THREE.SphereGeometry(r * 0.66, 16, 16));
+      core = add(new THREE.Mesh(orbGeo, trackMat(new THREE.MeshBasicMaterial({ color: '#fef9c3' }))));
+      const plasmaGeo = trackGeo(new THREE.SphereGeometry(r * 1.05, 16, 16));
+      const plasmaMat = trackMat(createEnergyCoreShader('#facc15', '#ffffff'));
+      plasmaMat.uniforms.uIntensity.value = empowered ? 2.4 : 1.95;
+      add(new THREE.Mesh(plasmaGeo, plasmaMat));
+      const haloGeo = trackGeo(new THREE.TorusKnotGeometry(r * 0.92, r * 0.09, 36, 6, 2, 3));
+      const haloMat = trackMat(new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
       halo = add(new THREE.Mesh(haloGeo, haloMat));
+      const outerArcGeo = trackGeo(new THREE.TorusGeometry(r * 1.28, r * 0.06, 8, 20));
+      const outerArc = new THREE.Mesh(outerArcGeo, trackMat(new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })));
+      outerArc.rotation.x = Math.PI / 3;
+      halo.add(outerArc);
+      dummyTailMat.color.set('#facc15');
+      add(tail);
+    } else if (vfxKey === 'FIRE_RED') {
+      // Blazing swirling Mario Fireball with crimson-gold plasma shell & ember ring
+      const coreGeo = trackGeo(new THREE.SphereGeometry(r * 0.64, 14, 14));
+      core = add(new THREE.Mesh(coreGeo, trackMat(new THREE.MeshBasicMaterial({ color: '#fef08a' }))));
+      const shellGeo = trackGeo(new THREE.SphereGeometry(r * 1.12, 16, 16));
+      const shellMat = trackMat(createEnergyCoreShader('#ef4444', '#f97316'));
+      shellMat.uniforms.uIntensity.value = empowered ? 2.3 : 1.9;
+      add(new THREE.Mesh(shellGeo, shellMat));
+      const haloGeo = trackGeo(new THREE.TorusGeometry(r * 1.32, r * 0.1, 8, 20));
+      halo = add(new THREE.Mesh(haloGeo, trackMat(new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }))));
+      halo.rotation.x = Math.PI / 4;
+      dummyTailMat.color.set('#f97316');
       add(tail);
     } else if (vfxKey === 'TEAL_DRONE' || vfxKey === 'ENERGY') {
       // Sleek sharp dart / ink-energy spear lance
@@ -2029,8 +2094,12 @@ export class SoloArenaVfxManager {
     } else if (flavor === 'shadow') {
       this.spawnGroundRune(x, colorHex, '#1e1b4b', 1, 2.1);
       this.spawnShockRing(x, y, colorHex, 1.5, false);
-    } else if (flavor === 'water' || flavor === 'spore') {
-      this.spawnHitImpact(x + facing * 0.45, y, colorHex, 'light');
+    } else if (flavor === 'water') {
+      this.spawnTechRings(x, y, facing, '#38bdf8');
+      this.spawnShockRing(x, 0.1, '#7dd3fc', 1.8, true);
+    } else if (flavor === 'spore') {
+      this.spawnSteamPuffs(x, y, colorHex);
+      this.spawnShockRing(x, 0.12, '#fb7185', 1.75, true);
     }
   }
 

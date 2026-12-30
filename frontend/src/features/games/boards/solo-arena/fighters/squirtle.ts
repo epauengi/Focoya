@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {
   applyIdleBase,
   applyStandardJump,
@@ -6,6 +7,7 @@ import {
   buildFrontSnapKickTrack,
   qe,
   sampleKeyframeTrack,
+  setOffhandProp,
   setSlash,
   setTrailing,
   v,
@@ -31,8 +33,8 @@ const SKILL2_BEYBLADE: readonly PoseKeyframe[] = [
 ];
 
 export const squirtleMoveset: CharacterMoveset = {
-  sourceRef: 'Super Smash Bros. Ultimate',
-  styleSummary: 'Trượt mai Shell Slide, đá nước backflip, xoay mai Withdraw & Đại Thủy Pháo',
+  sourceRef: 'Pokémon Anime (Squirtle Squad) / Super Smash Bros. Ultimate',
+  styleSummary: 'Trượt mai, đá nước backflip, Rút Mai Xoay Tốc & đeo kính râm bắn Đại Thủy Pháo',
   vfxSignature: 'water',
   idle(ctx, pose) {
     applyIdleBase(ctx, pose, 5.0, 0.032, 0.22);
@@ -119,14 +121,19 @@ export const squirtleMoveset: CharacterMoveset = {
     pose.blendRate = 40;
   },
   ultimate(ctx, pose) {
-    pose.bodyPitch = ctx.p < 0.26 ? 0.26 : -0.22;
-    pose.bodyOffsetZ = ctx.p < 0.26 ? 0 : -0.22;
-    pose.jawOpen = ctx.p < 0.26 ? 0.3 : 1.0;
+    setOffhandProp(pose, 'squirtle_shades', 'head', { scale: 1.05 });
+    const blastW = THREE.MathUtils.smoothstep(ctx.p, 0.18, 0.34);
+    pose.bodyPitch = THREE.MathUtils.lerp(0.26, -0.22, blastW);
+    pose.bodyOffsetZ = THREE.MathUtils.lerp(0, -0.22, blastW);
+    pose.jawOpen = THREE.MathUtils.lerp(0.3, 1.0, blastW);
     pose.aimDirs.lArm = v(0.94, 0.2, -0.25);
     pose.aimDirs.rArm = v(-0.94, 0.2, -0.25);
     setSlash(pose, 'thrust', { radius: 2.1, yOffset: 0.95, triggerAt: 0.26 });
     setTrailing(pose, ctx, 'head', 0.5);
     pose.blendRate = 30;
   },
-  victory: applyStandardVictory,
+  victory(ctx, pose) {
+    setOffhandProp(pose, 'squirtle_shades', 'head', { scale: 1.05 });
+    applyStandardVictory(ctx, pose);
+  },
 };

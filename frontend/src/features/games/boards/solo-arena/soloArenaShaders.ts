@@ -231,6 +231,13 @@ export function enhanceFighterMaterial(
   mat: THREE.MeshStandardMaterial,
   accentHex: string,
 ): StylizedFighterUniforms {
+  // Defensive guard: strip redundant full-albedo self-emissive (e.g. chiikawa_usagi.glb)
+  if (mat.emissiveMap && mat.map && mat.emissiveMap === mat.map) {
+    mat.emissiveMap = null;
+    mat.emissive.setHex(0x000000);
+    mat.emissiveIntensity = 0;
+    mat.roughness = Math.max(mat.roughness, 0.78);
+  }
   mat.envMapIntensity = Math.min(mat.envMapIntensity ?? 1, 0.42);
   if (mat.metalness < 0.4) {
     mat.roughness = Math.max(mat.roughness, 0.62);

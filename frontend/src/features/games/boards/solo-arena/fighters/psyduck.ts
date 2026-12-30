@@ -29,8 +29,8 @@ const SKILL2_HEADACHE_BURST: readonly PoseKeyframe[] = [
 
 const ULTIMATE_PSYCHIC_STORM: readonly PoseKeyframe[] = [
   { t: 0.0, bodyOffsetY: 0 },
-  { t: 0.24, ease: 'easeOutBack', bodyOffsetY: 0.56, jawOpen: 0.85, aim: { lArm: [0.24, 0.76, 0.6], rArm: [-0.24, 0.76, 0.6] } },
-  { t: 0.58, ease: 'easeInOutCubic', bodyOffsetY: 0.62, jawOpen: 1.0, scale: [1.14, 1.08, 1.14], aim: { lArm: [0.92, 0.35, 0.1], rArm: [-0.92, 0.35, 0.1] } },
+  { t: 0.24, ease: 'easeOutBack', bodyOffsetY: 0.56, jawOpen: 0.85, aim: { lArm: [0.24, 0.76, 0.6], rArm: [-0.24, 0.76, 0.6], lThigh: [0.42, -0.25, 0.87], rThigh: [-0.42, -0.25, 0.87], lShin: [-0.55, -0.82, 0.12], rShin: [0.55, -0.82, 0.12] } },
+  { t: 0.58, ease: 'easeInOutCubic', bodyOffsetY: 0.64, jawOpen: 1.0, scale: [1.14, 1.08, 1.14], aim: { lArm: [0.92, 0.35, 0.1], rArm: [-0.92, 0.35, 0.1], lThigh: [0.45, -0.22, 0.86], rThigh: [-0.45, -0.22, 0.86], lShin: [-0.58, -0.8, 0.12], rShin: [0.58, -0.8, 0.12] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyOffsetY: 0, jawOpen: 0, scale: [1, 1, 1] },
 ];
 

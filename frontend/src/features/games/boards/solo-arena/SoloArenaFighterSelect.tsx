@@ -9,13 +9,25 @@ import {
   getFighterSpec,
   getStageSpec,
   type FighterArchetype,
+  type SkillDelivery,
   type SoloArenaFighterRosterEntry,
   type SoloArenaStageSpec,
   type SoloArenaState,
 } from './soloArenaTypes';
 
+const DELIVERY_LABELS: Record<SkillDelivery, string> = {
+  MELEE_STRIKE: 'Cận chiến 3 nhịp',
+  DASH_STRIKE: 'Lướt đột kích',
+  PROJECTILE: 'Đạn tầm xa',
+  MULTI_SHOT: 'Chùm 3 đạn',
+  AOE_BURST: 'Xung kích vùng',
+  BEAM: 'Tia xuyên sân',
+  METEOR: 'Giáng thiên thạch',
+  HEAL_SHOCKWAVE: 'Hồi phục & xung kích',
+};
+
 type PreviewMoveKey = 'ATTACK' | 'SKILL_1' | 'SKILL_2' | 'ULTIMATE';
-type PreviewMotionKey = 'IDLE' | 'RUN' | 'DASH' | 'JUMP' | 'CROUCH' | 'VICTORY';
+type PreviewMotionKey = 'IDLE' | 'RUN' | 'DASH' | 'JUMP' | 'CROUCH' | 'INTRO' | 'AIR_ATTACK' | 'VICTORY';
 
 const PREVIEW_MOTION_TABS: readonly { key: PreviewMotionKey; label: string }[] = [
   { key: 'IDLE', label: 'Đứng' },
@@ -23,6 +35,8 @@ const PREVIEW_MOTION_TABS: readonly { key: PreviewMotionKey; label: string }[] =
   { key: 'DASH', label: 'Lướt' },
   { key: 'JUMP', label: 'Nhảy' },
   { key: 'CROUCH', label: 'Đỡ' },
+  { key: 'INTRO', label: 'Chào sân' },
+  { key: 'AIR_ATTACK', label: 'Không chiến' },
   { key: 'VICTORY', label: 'Thắng' },
 ];
 
@@ -56,6 +70,7 @@ export function SoloArenaFighterSelect({
   const [previewMove, setPreviewMove] = useState<PreviewMoveCommand | null>(null);
   const [previewedMoveKey, setPreviewedMoveKey] = useState<PreviewMoveKey>('ATTACK');
   const [activeMotion, setActiveMotion] = useState<PreviewMotionKey>('IDLE');
+  const [slowMo, setSlowMo] = useState(false);
   const reducedMotion = useMemo(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     [],
@@ -108,22 +123,25 @@ export function SoloArenaFighterSelect({
         kbd: 'J',
         name: s.normalCombo.name,
         meta: `${s.normalCombo.damage}×3`,
+        deliveryLabel: DELIVERY_LABELS[s.normalCombo.delivery],
         description: s.normalCombo.description,
         isUlt: false,
       },
       {
         key: 'SKILL_1' as const,
-        kbd: 'K',
+        kbd: 'U',
         name: s.skill1.name,
         meta: `${(s.skill1.cooldownMs / 1000).toFixed(1)}s`,
+        deliveryLabel: DELIVERY_LABELS[s.skill1.delivery],
         description: s.skill1.description,
         isUlt: false,
       },
       {
         key: 'SKILL_2' as const,
-        kbd: 'K',
+        kbd: 'I',
         name: s.skill2.name,
         meta: `${(s.skill2.cooldownMs / 1000).toFixed(1)}s`,
+        deliveryLabel: DELIVERY_LABELS[s.skill2.delivery],
         description: s.skill2.description,
         isUlt: false,
       },
@@ -132,6 +150,7 @@ export function SoloArenaFighterSelect({
         kbd: 'L',
         name: s.ultimate.name,
         meta: '1–2 vạch',
+        deliveryLabel: DELIVERY_LABELS[s.ultimate.delivery],
         description: s.ultimate.description,
         isUlt: true,
       },
@@ -294,7 +313,18 @@ export function SoloArenaFighterSelect({
                 spec={activeEntry.spec}
                 previewMove={previewMove}
                 reducedMotion={reducedMotion}
+                slowMo={slowMo}
               />
+              {!reducedMotion && (
+                <button
+                  type="button"
+                  className={`sa-slowmo-toggle${slowMo ? ' is-active' : ''}`}
+                  aria-pressed={slowMo}
+                  onClick={() => setSlowMo((v) => !v)}
+                >
+                  Chậm 0.35×
+                </button>
+              )}
               <span className="sa-preview-hint">Kéo để xoay 3D</span>
               {!reducedMotion && (
                 <div className="sa-preview-motions" role="group" aria-label="Xem thử hoạt ảnh di chuyển">
@@ -324,6 +354,7 @@ export function SoloArenaFighterSelect({
                   </span>
                 )}
               </div>
+              <p className="sa-inspector-epithet">{activeEntry.spec.title}</p>
             </div>
 
             <dl className="sa-stat-strip" aria-label="Chỉ số nhân vật">
@@ -369,7 +400,8 @@ export function SoloArenaFighterSelect({
 
             {activeMove && (
               <p className="sa-move-detail" aria-live="polite">
-                {activeMove.description}
+                <span className="sa-move-delivery">{activeMove.deliveryLabel}</span>
+                <span>{activeMove.description}</span>
               </p>
             )}
 

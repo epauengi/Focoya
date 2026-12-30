@@ -48,6 +48,7 @@ for (const entry of fs.readdirSync(fightersDir)) {
   compileFile(path.join(fightersDir, entry), path.join(testDirectory, "fighters", entry.replace(/\.ts$/, ".mjs")));
 }
 compileFile(path.join(here, "soloArenaMovesets.ts"), path.join(testDirectory, "soloArenaMovesets.mjs"));
+compileFile(path.join(here, "soloArenaVfx.ts"), path.join(testDirectory, "soloArenaVfx.mjs"));
 compileFile(path.join(here, "soloArenaAnimator.ts"), path.join(testDirectory, "soloArenaAnimator.mjs"));
 
 const charModel = await import(pathToFileURL(path.join(testDirectory, "characterModel.mjs")));
@@ -56,6 +57,7 @@ const soloProps = await import(pathToFileURL(path.join(testDirectory, "soloArena
 const soloShaders = await import(pathToFileURL(path.join(testDirectory, "soloArenaShaders.mjs")));
 const soloAutoRig = await import(pathToFileURL(path.join(testDirectory, "soloArenaAutoRig.mjs")));
 const soloMovesets = await import(pathToFileURL(path.join(testDirectory, "soloArenaMovesets.mjs")));
+const soloVfx = await import(pathToFileURL(path.join(testDirectory, "soloArenaVfx.mjs")));
 const soloAnim = await import(pathToFileURL(path.join(testDirectory, "soloArenaAnimator.mjs")));
 
 after(() => fs.rmSync(testDirectory, { recursive: true, force: true }));
@@ -276,7 +278,7 @@ describe("Solo Arena keyframe engine, GLSL shaders, sculpted props & 24-fighter 
     }
   });
 
-  it("builds, updates, and disposes all 28 sculpted 3D combat props cleanly (main + offhand)", () => {
+  it("builds, updates, and disposes all 38 sculpted 3D combat props cleanly (main + offhand)", () => {
     const root = new THREE.Group();
     const hand = new THREE.Bone();
     hand.position.set(0.3, 1.0, 0.2);
@@ -288,7 +290,7 @@ describe("Solo Arena keyframe engine, GLSL shaders, sculpted props & 24-fighter 
     root.updateMatrixWorld(true);
 
     const ctrl = new soloProps.FighterPropController(root);
-    assert.equal(soloProps.ALL_COMBAT_PROP_KINDS.length, 28);
+    assert.equal(soloProps.ALL_COMBAT_PROP_KINDS.length, 38);
     for (const kind of soloProps.ALL_COMBAT_PROP_KINDS) {
       ctrl.setDesired(kind, "#38bdf8", 1.1, 0.4, 0.2);
       ctrl.update(root, hand, foreArm, 1.0, 0.016);
@@ -511,6 +513,23 @@ describe("Solo Arena keyframe engine, GLSL shaders, sculpted props & 24-fighter 
     assert.equal(typeof std.customProgramCacheKey, "function");
     assert.equal(std.customProgramCacheKey(), "focoya-cel-rim-v2");
     std.dispose();
+
+    // Regression check: strip redundant full-albedo emissiveMap (Chiikawa Usagi overexposure fix)
+    const tex = new THREE.Texture();
+    const usagiMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: "#ffffff",
+      emissiveIntensity: 1,
+      roughness: 0.4,
+    });
+    soloShaders.enhanceFighterMaterial(usagiMat, "#fde047");
+    assert.equal(usagiMat.emissiveMap, null);
+    assert.equal(usagiMat.emissive.getHex(), 0x000000);
+    assert.equal(usagiMat.emissiveIntensity, 0);
+    assert.ok(usagiMat.roughness >= 0.78);
+    usagiMat.dispose();
+    tex.dispose();
   });
 
   it("keeps pole-vector computeAimBoneLocalQuat finite even on 180-degree opposite vectors", () => {
@@ -726,5 +745,214 @@ describe("Solo Arena keyframe engine, GLSL shaders, sculpted props & 24-fighter 
     }
 
     anim.dispose();
+  });
+
+  it("prevents mid-animation T-pose collapse via per-channel bracketing on sparse keyframes", () => {
+    const sparseTrack = [
+      { t: 0.0, bodyOffsetZ: 0 },
+      { t: 0.14, ease: "easeInBack", bodyOffsetZ: -0.06, aim: { lArm: [0.58, -0.12, -0.8] } },
+      { t: 0.32, ease: "easeOutQuint", bodyOffsetZ: 0.3, aim: { lArm: [-0.06, 0.1, 0.99] } },
+      { t: 0.6, ease: "easeOutQuad", bodyOffsetZ: 0.15 },
+      { t: 1.0, ease: "easeInOutCubic", bodyOffsetZ: 0 },
+    ];
+    for (const p of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+      const pose = {
+        bodyOffsetY: 0, bodyOffsetZ: 0, bodyPitch: 0, bodyRoll: 0, bodyYaw: 0,
+        scaleX: 1, scaleY: 1, scaleZ: 1, blendRate: 14, rotDeltas: {}, aimDirs: {},
+        kirbyWandAngle: 0, kirbyWandTilt: 0, kirbyStarScale: 1, strikeSlot: null,
+        trailActive: false, trailWidth: 0.28, propKind: null, propHand: "right",
+        propScale: 1, propSwingPitch: 0, propSwingYaw: 0, allowNativeRunClip: false,
+      };
+      soloMovesets.sampleKeyframeTrack(sparseTrack, p, pose);
+      assert.ok(pose.aimDirs.lArm, `lArm must stay populated at p=${p}`);
+      assert.ok(Math.abs(pose.aimDirs.lArm.length() - 1) < 1e-3, `lArm must stay normalized at p=${p}`);
+      assert.ok(pose.aimDirs.rArm && pose.aimDirs.lThigh && pose.aimDirs.rThigh, `stance limbs must stay populated at p=${p}`);
+    }
+  });
+
+  it("keeps Kirby Star Rod scale bounded by restScale and hides conflicting baked hand attachments", () => {
+    // 1. Kirby Star restScale regression test (0.1854 must never blow up to 1.0..2.45)
+    const kRoot = new THREE.Group();
+    const kModel = new THREE.Group();
+    kRoot.add(kModel);
+    const kBody = new THREE.Mesh(new THREE.SphereGeometry(0.5, 6, 6), new THREE.MeshStandardMaterial({ name: "body" }));
+    kBody.name = "Object_10";
+    const kWand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.45), new THREE.MeshStandardMaterial({ name: "foot" }));
+    kWand.name = "柱体";
+    kWand.position.set(-0.55, 0.57, 0.03);
+    kWand.scale.setScalar(0.7019);
+    const kStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), new THREE.MeshStandardMaterial({ name: "star" }));
+    kStar.name = "Star";
+    kStar.position.set(-0.58, 0.81, 0.02);
+    kStar.scale.setScalar(0.1854);
+    kModel.add(kBody, kWand, kStar);
+
+    const kRig = {
+      root: kRoot, model: kModel, mixer: null, clips: new Map(), activeAction: null,
+      boundsHeight: 1.22, baseModelY: 0, baseModelYaw: 0, hasDedicatedRunClip: false,
+      ownedGeometries: [], disposeSkeletons: [],
+    };
+    const kAnim = new soloAnim.SoloArenaFighterAnimator(kRig, "skin_kirby");
+    const kSpec = soloTypes.getFighterSpec("skin_kirby");
+    for (const st of [
+      { action: "IDLE" },
+      { action: "ATTACK", comboStep: 3, actionTicks: 8 },
+      { action: "SKILL_1", actionSkillSlot: "SKILL_1", actionTicks: 10 },
+      { action: "ULTIMATE", actionSkillSlot: "ULTIMATE", actionTicks: 18 },
+    ]) {
+      for (let dt = 0; dt <= 400; dt += 40) {
+        kAnim.update({
+          fighter: makeFighter({ fighterCode: "skin_kirby", ...st }),
+          spec: kSpec, dt: 0.04, nowMs: 200 + dt, elapsedSec: 0.2 + dt * 0.001,
+          isWinner: false, isLoser: false, isIntro: false, reducedMotion: false, hitstopFrozen: false,
+        });
+        assert.ok(kStar.scale.x >= 0 && kStar.scale.x <= 0.26, `Kirby Star scale exploded to ${kStar.scale.x}`);
+      }
+    }
+    kAnim.dispose();
+
+    // 2. Baked hand attachment hiding regression test (must hide attach-lefthand/righthand, keep hands/back)
+    const aRig = createSyntheticHumanoidRig(1.7, 1.0);
+    const lHandProp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial());
+    lHandProp.name = "attach-lefthand-mesh";
+    const rHandProp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial());
+    rHandProp.name = "attach-righthand-mesh";
+    const gloves = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial());
+    gloves.name = "attach-hands-mesh";
+    const oxygenPack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial());
+    oxygenPack.name = "attach-back-mesh";
+    aRig.model.add(lHandProp, rHandProp, gloves, oxygenPack);
+
+    const aAnim = new soloAnim.SoloArenaFighterAnimator(aRig, "skin_astro");
+    assert.equal(lHandProp.visible, false, "attach-lefthand-mesh must be hidden in Solo Arena");
+    assert.equal(rHandProp.visible, false, "attach-righthand-mesh must be hidden in Solo Arena");
+    assert.equal(gloves.visible, true, "attach-hands-mesh gloves must remain visible");
+    assert.equal(oxygenPack.visible, true, "attach-back-mesh oxygen pack must remain visible");
+    aAnim.dispose();
+  });
+
+  it("smoothly cross-blends IDLE<->RUN, engages clavicles, and handles intro, 3-phase stun/KO, and 3-hit air combos", () => {
+    // 1. IDLE <-> RUN smooth ramp continuity + clavicle engagement
+    const rig = createSyntheticHumanoidRig(1.65, 0.015);
+    const lShoulder = rig.model.getObjectByName("LeftShoulder");
+    const rShoulder = rig.model.getObjectByName("RightShoulder");
+    const lShoulderRest = lShoulder.quaternion.clone();
+    const rShoulderRest = rShoulder.quaternion.clone();
+    const anim = new soloAnim.SoloArenaFighterAnimator(rig, "skin_student");
+    const spec = soloTypes.getFighterSpec("skin_student");
+
+    const vxRamp = [0, 0.03, 0.09, 0.18, 0.25];
+    let prevArmQ = null;
+    for (let i = 0; i < vxRamp.length; i++) {
+      anim.update({
+        fighter: makeFighter({ fighterCode: "skin_student", action: "IDLE", vx: vxRamp[i] }),
+        spec, dt: 0.016, nowMs: 100 + i * 16, elapsedSec: 0.1 + i * 0.016,
+        isWinner: false, isLoser: false, isIntro: false, reducedMotion: false, hitstopFrozen: false,
+      });
+      const curArmQ = rig.bones.rArm.quaternion.clone();
+      if (prevArmQ) {
+        assert.ok(curArmQ.angleTo(prevArmQ) < 0.45, `discontinuous jump at vx=${vxRamp[i]}: ${curArmQ.angleTo(prevArmQ)}`);
+      }
+      prevArmQ = curArmQ;
+    }
+
+    // Punch frame should automatically engage clavicles away from restLocalQuat
+    for (let t = 0; t <= 220; t += 20) {
+      anim.update({
+        fighter: makeFighter({ fighterCode: "skin_student", action: "ATTACK", comboStep: 2, actionTicks: 7, actionTotalTicks: 7, actionSeq: 2 }),
+        spec, dt: 0.02, nowMs: 500 + t, elapsedSec: 0.5 + t * 0.001,
+        isWinner: false, isLoser: false, isIntro: false, reducedMotion: false, hitstopFrozen: false,
+      });
+    }
+    assert.ok(
+      lShoulder.quaternion.angleTo(lShoulderRest) > 0.01 || rShoulder.quaternion.angleTo(rShoulderRest) > 0.01,
+      "clavicle bones should engage automatically during combat strikes",
+    );
+    anim.dispose();
+
+    // 2. All 24 fighters: ROUND_INTRO, 3-phase STUN, 3-stage KO, and 3-hit airborne combos
+    for (const fSpec of soloTypes.STATIC_SOLO_FIGHTERS) {
+      const fRig = createSyntheticHumanoidRig(1.6, 0.015);
+      fRig.ownedGeometries = [];
+      fRig.disposeSkeletons = [];
+      const fAnim = new soloAnim.SoloArenaFighterAnimator(fRig, fSpec.code);
+      const scenarios = [
+        { label: "intro", fighter: { action: "IDLE" }, isIntro: true, steps: [0, 300, 600] },
+        { label: "stun", fighter: { action: "STUN", stunTicks: 6, actionTotalTicks: 8, actionSeq: 3 }, isIntro: false, steps: [0, 120, 320] },
+        { label: "ko", fighter: { action: "KO", hp: 0, actionSeq: 4 }, isIntro: false, steps: [0, 220, 380, 640] },
+        { label: "air1", fighter: { action: "ATTACK", comboStep: 1, y: 0.85, vy: 0.1, actionTotalTicks: 7, actionSeq: 5 }, isIntro: false, steps: [80, 160] },
+        { label: "air2", fighter: { action: "ATTACK", comboStep: 2, y: 0.85, vy: 0.0, actionTotalTicks: 7, actionSeq: 6 }, isIntro: false, steps: [80, 160] },
+        { label: "air3", fighter: { action: "ATTACK", comboStep: 3, y: 0.85, vy: -0.15, actionTotalTicks: 8, actionSeq: 7 }, isIntro: false, steps: [80, 180] },
+      ];
+      let airPitch2 = 0;
+      let airPitch3 = 0;
+      for (const sc of scenarios) {
+        for (const dtMs of sc.steps) {
+          fAnim.update({
+            fighter: makeFighter({ fighterCode: fSpec.code, ...sc.fighter }),
+            spec: fSpec, dt: 0.032, nowMs: 1000 + dtMs, elapsedSec: 1 + dtMs * 0.001,
+            isWinner: false, isLoser: sc.label === "ko", isIntro: sc.isIntro,
+            reducedMotion: false, hitstopFrozen: false,
+          });
+          assert.ok(Number.isFinite(fRig.model.position.y), `${fSpec.code} ${sc.label} NaN pos.y`);
+          assert.ok(Number.isFinite(fRig.model.rotation.x), `${fSpec.code} ${sc.label} NaN rot.x`);
+          assert.ok(Number.isFinite(fRig.root.scale.y), `${fSpec.code} ${sc.label} NaN scale.y`);
+        }
+        if (sc.label === "air2") airPitch2 = fRig.model.rotation.x;
+        if (sc.label === "air3") airPitch3 = fRig.model.rotation.x;
+      }
+      assert.ok(Math.abs(airPitch3 - airPitch2) > 0.05, `${fSpec.code} air combo steps 2 and 3 should be distinct`);
+      fAnim.dispose();
+    }
+  });
+
+  it("updates 28-segment Catmull-Rom CombatRibbonTrail cleanly and parses projectile vy / moveDir / canCancel", () => {
+    const scene = new THREE.Scene();
+    const trail = new soloVfx.CombatRibbonTrail(scene);
+    assert.equal(trail.mesh.geometry.getAttribute("position").count, 56, "28 segments * 2 vertices = 56");
+
+    for (let i = 0; i < 12; i++) {
+      trail.update(new THREE.Vector3(Math.cos(i * 0.3), Math.sin(i * 0.3) + 1, 0), true, "#38bdf8", 0.35, i * 0.016);
+    }
+    assert.equal(trail.mesh.visible, true);
+    const posArr = trail.mesh.geometry.getAttribute("position").array;
+    for (let i = 0; i < posArr.length; i++) {
+      assert.ok(Number.isFinite(posArr[i]), "ribbon vertex must be finite");
+    }
+
+    for (let i = 0; i < 12; i++) {
+      trail.updateDual(
+        new THREE.Vector3(Math.cos(i * 0.35) * 1.4, Math.sin(i * 0.35) * 1.4 + 1, 0),
+        new THREE.Vector3(Math.cos(i * 0.35) * 0.7, Math.sin(i * 0.35) * 0.7 + 1, 0),
+        true, "#facc15", "#ffffff", i * 0.016,
+      );
+    }
+    assert.equal(trail.mesh.visible, true);
+    trail.dispose();
+
+    const parsed = soloTypes.parseSoloArenaState({
+      phase: "FIGHTING",
+      round: 1,
+      maxRounds: 3,
+      roundsToWin: 2,
+      roundsP1: 0,
+      roundsP2: 0,
+      stage: "autumn",
+      roundSeconds: 60,
+      roundRemainingMs: 55000,
+      fighters: {
+        P1: { fighterCode: "skin_pikachu", maxHp: 900, hp: 900, moveDir: 1, canCancel: true },
+        P2: { fighterCode: "skin_doraemon", maxHp: 1000, hp: 1000, moveDir: -1, canCancel: false },
+      },
+      projectiles: [
+        { id: 1, owner: "P1", vfx: "LIGHTNING", x: 0, y: 1.0, vx: 0.45, vy: 0.04, radius: 0.35, empowered: false },
+      ],
+      events: [],
+    });
+    assert.ok(parsed);
+    assert.equal(parsed.fighters.P1.moveDir, 1);
+    assert.equal(parsed.fighters.P1.canCancel, true);
+    assert.equal(parsed.fighters.P2.moveDir, -1);
+    assert.equal(parsed.projectiles[0].vy, 0.04);
   });
 });

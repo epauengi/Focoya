@@ -55,6 +55,11 @@ type FighterVisual = {
   displayY: number;
   targetX: number;
   targetY: number;
+  serverX: number;
+  serverY: number;
+  serverVx: number;
+  serverVy: number;
+  lastSyncMs: number;
   prevY: number;
   prevVx: number;
   lastDashStreakMs: number;
@@ -101,7 +106,14 @@ export class SoloArenaSceneController {
 
   private vfx: SoloArenaVfxManager;
   private fighters: Record<'P1' | 'P2', FighterVisual>;
-  private projMeshes = new Map<number, ProjectileVisualEntry>();
+  private projMeshes = new Map<number, {
+    entry: ProjectileVisualEntry;
+    serverX: number;
+    serverY: number;
+    vx: number;
+    vy: number;
+    lastSyncMs: number;
+  }>();
 
   private latestState: SoloArenaState | null = null;
   private roster: SoloArenaFighterRosterEntry[] = [];
@@ -335,6 +347,11 @@ export class SoloArenaSceneController {
       displayY: 0,
       targetX: startX,
       targetY: 0,
+      serverX: startX,
+      serverY: 0,
+      serverVx: 0,
+      serverVy: 0,
+      lastSyncMs: performance.now(),
       prevY: 0,
       prevVx: 0,
       lastDashStreakMs: 0,
@@ -465,8 +482,10 @@ export class SoloArenaSceneController {
   }
 
   syncState(state: SoloArenaState) {
-    if (state.phase === 'ROUND_INTRO' && this.lastPhase !== 'ROUND_INTRO') {
-      this.introStartMs = performance.now();
+    const now = performance.now();
+    const enteredIntro = state.phase === 'ROUND_INTRO' && this.lastPhase !== 'ROUND_INTRO';
+    if (enteredIntro) {
+      this.introStartMs = now;
     }
     this.lastPhase = state.phase;
     this.latestState = state;
@@ -475,12 +494,21 @@ export class SoloArenaSceneController {
     for (const slot of ['P1', 'P2'] as const) {
       const f = state.fighters[slot];
       const vis = this.fighters[slot];
+      if (enteredIntro || Math.abs(f.x - vis.displayX) > 2.4) {
+        vis.displayX = f.x;
+        vis.displayY = f.y;
+      }
       vis.targetX = f.x;
       vis.targetY = f.y;
+      vis.serverX = f.x;
+      vis.serverY = f.y;
+      vis.serverVx = f.vx;
+      vis.serverVy = f.vy;
+      vis.lastSyncMs = now;
       void this.ensureFighterRig(vis, f.fighterCode);
     }
 
-    this.syncProjectiles(state.projectiles);
+    this.syncProjectiles(state.projectiles, now);
 
     // Trigger one-shot VFX for newly arrived combat events
     for (const ev of state.events) {
@@ -490,31 +518,36 @@ export class SoloArenaSceneController {
     }
   }
 
-  private syncProjectiles(projectiles: SoloArenaProjectile[]) {
+  private syncProjectiles(projectiles: SoloArenaProjectile[], nowMs: number) {
     const aliveIds = new Set<number>();
     for (const p of projectiles) {
       aliveIds.add(p.id);
-      let entry = this.projMeshes.get(p.id);
-      if (!entry) {
-        entry = this.vfx.createProjectileVisual(
+      let pm = this.projMeshes.get(p.id);
+      if (!pm) {
+        const entry = this.vfx.createProjectileVisual(
           p.accentHex,
           p.secondaryHex,
           p.radius,
           p.empowered,
           p.vfx,
         );
-        this.projMeshes.set(p.id, entry);
+        entry.group.position.set(p.x, p.y, 0.25);
+        pm = { entry, serverX: p.x, serverY: p.y, vx: p.vx, vy: p.vy ?? 0, lastSyncMs: nowMs };
+        this.projMeshes.set(p.id, pm);
+      } else {
+        pm.serverX = p.x;
+        pm.serverY = p.y;
+        pm.vx = p.vx;
+        pm.vy = p.vy ?? 0;
+        pm.lastSyncMs = nowMs;
       }
       const dirSign = p.vx >= 0 ? 1 : -1;
-      entry.group.position.set(p.x, p.y, 0.25);
-      entry.group.rotation.y = dirSign >= 0 ? 0 : Math.PI;
-      entry.halo.rotation.z += 0.34;
-      entry.halo.rotation.x += 0.16;
+      pm.entry.group.rotation.y = dirSign >= 0 ? 0 : Math.PI;
     }
 
-    for (const [id, entry] of this.projMeshes) {
+    for (const [id, pm] of this.projMeshes) {
       if (!aliveIds.has(id)) {
-        entry.dispose();
+        pm.entry.dispose();
         this.projMeshes.delete(id);
       }
     }
@@ -691,8 +724,17 @@ export class SoloArenaSceneController {
         const spec = getFighterSpec(f.fighterCode, this.roster);
 
         if (!hitstopFrozen) {
-          vis.displayX += (vis.targetX - vis.displayX) * Math.min(1, 22 * simDt);
-          vis.displayY += (vis.targetY - vis.displayY) * Math.min(1, 26 * simDt);
+          const subTicks = state.phase === 'FIGHTING'
+            ? THREE.MathUtils.clamp((now - vis.lastSyncMs) / 50, 0, 1.15)
+            : 0;
+          const predX = THREE.MathUtils.clamp(vis.serverX + vis.serverVx * subTicks, -6.2, 6.2);
+          const predY = (vis.serverY > 0.01 || vis.serverVy > 0.01)
+            ? Math.max(0, vis.serverY + vis.serverVy * subTicks - 0.032 * subTicks * subTicks * 0.5)
+            : 0;
+          const tx = 1 - Math.exp(-32 * simDt);
+          const ty = 1 - Math.exp(-36 * simDt);
+          vis.displayX += (predX - vis.displayX) * tx;
+          vis.displayY += (predY - vis.displayY) * ty;
         }
         vis.root.position.set(vis.displayX, vis.displayY, 0);
 
@@ -881,6 +923,20 @@ export class SoloArenaSceneController {
       maxY = Math.max(p1Y, p2Y, 0);
     }
 
+    // Smooth 60-144fps sub-tick extrapolation & spin for live projectiles
+    for (const [, pm] of this.projMeshes) {
+      const subTicks = hitstopFrozen
+        ? 0
+        : THREE.MathUtils.clamp((now - pm.lastSyncMs) / 50, 0, 1.2);
+      pm.entry.group.position.set(
+        pm.serverX + pm.vx * subTicks,
+        pm.serverY + pm.vy * subTicks,
+        0.25,
+      );
+      pm.entry.halo.rotation.z += 7.2 * simDt;
+      pm.entry.halo.rotation.x += 3.4 * simDt;
+    }
+
     // Update layered VFX particles, beams, meteors, dust puffs
     this.vfx.update(hitstopFrozen ? simDt * 0.2 : simDt, now);
 
@@ -917,22 +973,18 @@ export class SoloArenaSceneController {
       : framingZ;
     let targetRoll = 0;
 
-    // Cinematic Round Intro camera pan (P1 -> P2 -> wide 2.5D combat framing)
+    // Cinematic Round Intro smooth dolly pan (P1 -> whip-pan P2 -> wide 2.5D combat framing)
     if (!this.reducedMotion && state?.phase === 'ROUND_INTRO' && this.introStartMs > 0) {
       const ip = THREE.MathUtils.clamp((now - this.introStartMs) / 1600, 0, 1);
-      if (ip < 0.42) {
-        targetCamX = this.fighters.P1.displayX * 0.72;
-        targetCamY = 1.65;
-        targetZ = 7.4;
-      } else if (ip < 0.78) {
-        targetCamX = this.fighters.P2.displayX * 0.72;
-        targetCamY = 1.65;
-        targetZ = 7.4;
-      } else {
-        targetCamX = framedMidX;
-        targetCamY = 2.15;
-        targetZ = Math.max(11.4, framingZ);
-      }
+      const p1X = this.fighters.P1.displayX * 0.72;
+      const p2X = this.fighters.P2.displayX * 0.72;
+      const panToP2 = THREE.MathUtils.smoothstep(ip, 0.34, 0.56);
+      const pullOut = THREE.MathUtils.smoothstep(ip, 0.7, 0.98);
+      const closeX = THREE.MathUtils.lerp(p1X, p2X, panToP2);
+      const closeArcZ = 7.4 + Math.sin(panToP2 * Math.PI) * 1.15;
+      targetCamX = THREE.MathUtils.lerp(closeX, framedMidX, pullOut);
+      targetCamY = THREE.MathUtils.lerp(1.65, 2.15, pullOut);
+      targetZ = THREE.MathUtils.lerp(closeArcZ, Math.max(11.4, framingZ), pullOut);
     }
 
     if (inKoSlowMo) {
@@ -976,8 +1028,8 @@ export class SoloArenaSceneController {
       if (vis.rig) disposeCharacterRig(vis.rig);
     }
     this.stageEnv.dispose();
-    for (const [, entry] of this.projMeshes) {
-      entry.dispose();
+    for (const [, pm] of this.projMeshes) {
+      pm.entry.dispose();
     }
     this.projMeshes.clear();
     this.vfx.dispose();

@@ -21,6 +21,8 @@ export type PreviewMoveCommand = {
     | 'DASH'
     | 'JUMP'
     | 'CROUCH'
+    | 'INTRO'
+    | 'AIR_ATTACK'
     | 'VICTORY'
     | 'ATTACK'
     | 'SKILL_1'
@@ -34,6 +36,7 @@ interface SoloArenaPreview3DProps {
   spec: SoloArenaFighterSpec;
   previewMove: PreviewMoveCommand | null;
   reducedMotion: boolean;
+  slowMo?: boolean;
 }
 
 function makePreviewRuntime(fighterCode: string): SoloArenaFighterRuntime {
@@ -74,6 +77,7 @@ export function SoloArenaPreview3D({
   spec,
   previewMove,
   reducedMotion,
+  slowMo = false,
 }: SoloArenaPreview3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
@@ -81,43 +85,73 @@ export function SoloArenaPreview3D({
   const stateRef = useRef({
     spec,
     fighterCode,
+    slowMo,
     userYaw: 0.35,
     dragging: false,
     lastPointerX: 0,
     activeAction: 'IDLE' as PreviewMoveCommand['action'],
-    actionUntilMs: 0,
+    actionElapsedMs: 0,
+    actionDurationMs: 0,
     comboStep: 1,
     comboNextMs: 0,
+    actionSeq: 1,
+    actionTotalTicks: 7,
     pendingCastVfx: false,
+    simNowMs: performance.now(),
+    hitstopUntilSimMs: 0,
+    ringPulse: 0,
   });
   stateRef.current.spec = spec;
   stateRef.current.fighterCode = fighterCode;
+  stateRef.current.slowMo = slowMo;
 
   // Handle click-to-preview move triggers from Inspector buttons
   useEffect(() => {
-    if (!previewMove || previewMove.action === 'IDLE') return;
-    const now = performance.now();
+    if (!previewMove || previewMove.action === 'IDLE') {
+      stateRef.current.activeAction = 'IDLE';
+      stateRef.current.actionElapsedMs = 0;
+      stateRef.current.actionDurationMs = 0;
+      return;
+    }
     const s = stateRef.current;
     s.activeAction = previewMove.action;
+    s.actionElapsedMs = 0;
+    s.actionSeq += 1;
+    s.hitstopUntilSimMs = 0;
     if (previewMove.action === 'ATTACK') {
       s.comboStep = 1;
-      s.comboNextMs = now + 380;
-      s.actionUntilMs = now + 1180;
+      s.comboNextMs = 380;
+      s.actionTotalTicks = 7;
+      s.actionDurationMs = 1180;
+    } else if (previewMove.action === 'AIR_ATTACK') {
+      s.comboStep = 1;
+      s.comboNextMs = 380;
+      s.actionTotalTicks = 7;
+      s.actionDurationMs = 1220;
+    } else if (previewMove.action === 'INTRO') {
+      s.actionTotalTicks = 32;
+      s.actionDurationMs = 1600;
     } else if (previewMove.action === 'ULTIMATE') {
-      s.actionUntilMs = now + 1050;
+      s.actionTotalTicks = 20;
+      s.actionDurationMs = 1050;
       s.pendingCastVfx = true;
     } else if (previewMove.action === 'SKILL_1' || previewMove.action === 'SKILL_2') {
-      s.actionUntilMs = now + 720;
+      s.actionTotalTicks = 13;
+      s.actionDurationMs = 720;
       s.pendingCastVfx = true;
     } else if (previewMove.action === 'DASH') {
-      s.actionUntilMs = now + 420;
+      s.actionTotalTicks = 8;
+      s.actionDurationMs = 420;
     } else if (previewMove.action === 'JUMP') {
-      s.actionUntilMs = now + 760;
+      s.actionTotalTicks = 15;
+      s.actionDurationMs = 760;
     } else if (previewMove.action === 'RUN' || previewMove.action === 'CROUCH' || previewMove.action === 'VICTORY') {
       // Sustained state previews until the user clicks another pill or move tab
-      s.actionUntilMs = Number.POSITIVE_INFINITY;
+      s.actionTotalTicks = 12;
+      s.actionDurationMs = Number.POSITIVE_INFINITY;
     } else {
-      s.actionUntilMs = now;
+      s.actionTotalTicks = 0;
+      s.actionDurationMs = 0;
     }
   }, [previewMove]);
 
@@ -249,29 +283,58 @@ export function SoloArenaPreview3D({
       if (disposed) return;
       rafId = requestAnimationFrame(loop);
       const now = performance.now();
-      const dt = THREE.MathUtils.clamp((now - lastMs) * 0.001, 0.001, 0.05);
+      const rawDt = THREE.MathUtils.clamp((now - lastMs) * 0.001, 0.001, 0.05);
       lastMs = now;
-      const t = (now - startMs) * 0.001;
       const s = stateRef.current;
+      const timeScale = s.slowMo ? 0.35 : 1;
+      const dt = rawDt * timeScale;
+      s.simNowMs += dt * 1000;
+      const simNow = s.simNowMs;
+      const t = (simNow - startMs) * 0.001;
+      const hitstopFrozen = simNow < s.hitstopUntilSimMs;
 
       ringMat.color.set(s.spec.accentHex);
+      s.ringPulse *= Math.pow(0.04, rawDt);
+      ring.scale.setScalar(1 + s.ringPulse * 0.28);
+      ringMat.opacity = 0.52 + s.ringPulse * 0.38;
       void ensureRig(s.fighterCode, s.spec.accentHex);
 
       if (!s.dragging) {
-        s.userYaw += Math.sin(t * 0.7) * dt * 0.08;
+        s.userYaw += Math.sin(t * 0.7) * rawDt * 0.08;
       }
       holder.rotation.y = s.userYaw;
 
-      if (s.activeAction !== 'IDLE' && now > s.actionUntilMs) {
+      // Dynamically frame camera to character boundsHeight (1.18m mascots -> 1.76m tall fighters)
+      const h = rig?.boundsHeight ?? 1.5;
+      const targetLookY = h * 0.52;
+      const targetCamY = h * 0.78;
+      const targetCamZ = 2.65 + h * 0.88;
+      const camLerp = Math.min(1, 6 * rawDt);
+      camera.position.y += (targetCamY - camera.position.y) * camLerp;
+      camera.position.z += (targetCamZ - camera.position.z) * camLerp;
+      camera.lookAt(0, targetLookY, 0);
+
+      if (!hitstopFrozen && s.activeAction !== 'IDLE') {
+        s.actionElapsedMs += dt * 1000;
+      }
+      if (s.activeAction !== 'IDLE' && s.actionElapsedMs > s.actionDurationMs) {
         s.activeAction = 'IDLE';
-      } else if (s.activeAction === 'ATTACK' && now > s.comboNextMs && s.comboStep < 3) {
+        s.actionElapsedMs = 0;
+      } else if (
+        (s.activeAction === 'ATTACK' || s.activeAction === 'AIR_ATTACK')
+        && s.actionElapsedMs > s.comboNextMs
+        && s.comboStep < 3
+      ) {
         s.comboStep += 1;
-        s.comboNextMs = now + 380;
+        s.actionSeq += 1;
+        s.actionTotalTicks = s.comboStep === 3 ? 8 : 7;
+        s.comboNextMs += 380;
       }
 
       const act = s.activeAction;
       const rt = makePreviewRuntime(s.fighterCode);
       let isWinner = false;
+      let isIntro = false;
 
       if (act === 'RUN') {
         rt.action = 'IDLE';
@@ -279,13 +342,26 @@ export function SoloArenaPreview3D({
       } else if (act === 'DASH') {
         rt.action = 'DASH';
         rt.vx = s.spec.moveSpeed * 2.2;
-        rt.actionTicks = 6;
+        rt.actionTicks = 8;
+        rt.actionTotalTicks = s.actionTotalTicks;
+        rt.actionSeq = s.actionSeq;
       } else if (act === 'JUMP') {
         rt.action = 'IDLE';
-        const remaining = Math.max(0, s.actionUntilMs - now);
-        const jp = THREE.MathUtils.clamp(1 - remaining / 760, 0, 1);
+        const jp = THREE.MathUtils.clamp(s.actionElapsedMs / 760, 0, 1);
         rt.y = Math.sin(jp * Math.PI) * 1.15;
         rt.vy = Math.cos(jp * Math.PI) * 0.45;
+      } else if (act === 'AIR_ATTACK') {
+        rt.action = 'ATTACK';
+        rt.comboStep = s.comboStep;
+        rt.actionTicks = s.actionTotalTicks;
+        rt.actionTotalTicks = s.actionTotalTicks;
+        rt.actionSeq = s.actionSeq;
+        const ap = THREE.MathUtils.clamp(s.actionElapsedMs / 1220, 0, 1);
+        rt.y = 0.25 + Math.sin(ap * Math.PI) * 0.85;
+        rt.vy = Math.cos(ap * Math.PI) * 0.28;
+      } else if (act === 'INTRO') {
+        rt.action = 'IDLE';
+        isIntro = true;
       } else if (act === 'CROUCH') {
         rt.action = 'IDLE';
         rt.blocking = true;
@@ -296,7 +372,9 @@ export function SoloArenaPreview3D({
         rt.action = act;
         rt.actionSkillSlot = act === 'IDLE' ? null : act;
         rt.comboStep = act === 'ATTACK' ? s.comboStep : 0;
-        rt.actionTicks = act === 'ULTIMATE' ? 18 : act === 'ATTACK' ? 7 : 10;
+        rt.actionTicks = act === 'ULTIMATE' ? 20 : act === 'ATTACK' ? 7 : 13;
+        rt.actionTotalTicks = s.actionTotalTicks;
+        rt.actionSeq = s.actionSeq;
       }
 
       if (animator) {
@@ -304,20 +382,23 @@ export function SoloArenaPreview3D({
           fighter: rt,
           spec: s.spec,
           dt,
-          nowMs: now,
+          nowMs: simNow,
           elapsedSec: t,
           isWinner,
           isLoser: false,
-          isIntro: false,
+          isIntro,
           reducedMotion: false,
-          hitstopFrozen: false,
+          hitstopFrozen,
         });
 
         holder.position.y = rt.y;
 
         const slash = animator.consumeSlashCue();
         if (slash) {
+          s.ringPulse = 1.0;
+          s.hitstopUntilSimMs = simNow + 24;
           vfx.spawnCrescentSlash(0, rt.y + (slash.yOffset ?? 0.95), 1, slash.style, slash.color ?? s.spec.accentHex, slash.secondary ?? s.spec.secondaryHex, slash.radius ?? 1.25);
+          vfx.spawnShockRing(0, 0.04, s.spec.accentHex, 1.05, true);
         }
         const extraSlash = animator.consumeExtraSlashCue();
         if (extraSlash) {
@@ -325,6 +406,7 @@ export function SoloArenaPreview3D({
         }
         if (s.pendingCastVfx) {
           s.pendingCastVfx = false;
+          s.ringPulse = 1.0;
           vfx.spawnSignatureCastCue(animator.vfxSignature, 0, 0.95, 1, s.spec.accentHex);
           const sk = act === 'SKILL_1' ? s.spec.skill1 : act === 'SKILL_2' ? s.spec.skill2 : act === 'ULTIMATE' ? s.spec.ultimate : null;
           if (sk) {
@@ -342,7 +424,7 @@ export function SoloArenaPreview3D({
               for (let i = 0; i < count; i++) {
                 const entry = vfx.createProjectileVisual(s.spec.accentHex, s.spec.secondaryHex, 0.42, act === 'ULTIMATE', s.spec.vfx);
                 entry.group.position.set(0.35, 0.85 + (i - (count - 1) * 0.5) * 0.25, 0.15);
-                previewProjectiles.push({ entry, vx: 3.8 + i * 0.45, bornAt: now, ttlMs: 640 });
+                previewProjectiles.push({ entry, vx: 3.8 + i * 0.45, bornAt: simNow, ttlMs: 640 });
               }
             }
           }
@@ -357,14 +439,14 @@ export function SoloArenaPreview3D({
 
       for (let i = previewProjectiles.length - 1; i >= 0; i--) {
         const pp = previewProjectiles[i];
-        if (now - pp.bornAt >= pp.ttlMs) {
+        if (simNow - pp.bornAt >= pp.ttlMs) {
           pp.entry.dispose();
           previewProjectiles.splice(i, 1);
           continue;
         }
         pp.entry.group.position.x += pp.vx * dt;
-        pp.entry.halo.rotation.z += 0.34;
-        pp.entry.halo.rotation.x += 0.18;
+        pp.entry.halo.rotation.z += 7.4 * dt;
+        pp.entry.halo.rotation.x += 3.8 * dt;
       }
 
       vfx.update(dt, now);

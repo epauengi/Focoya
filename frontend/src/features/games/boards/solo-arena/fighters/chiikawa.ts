@@ -5,6 +5,7 @@ import {
   buildFrontSnapKickTrack,
   sampleKeyframeTrack,
   setExtraSlash,
+  setOffhandProp,
   setProp,
   setSlash,
   setTrailing,
@@ -14,8 +15,8 @@ import type { CharacterMoveset, PoseKeyframe } from './types';
 
 const COMBO1_SMACK: readonly PoseKeyframe[] = [
   { t: 0.0, propSwingPitch: 0 },
-  { t: 0.14, ease: 'easeInBack', propSwingPitch: -1.18, aim: { rArm: [-0.28, 0.95, 0.14] } },
-  { t: 0.32, ease: 'easeOutQuint', propSwingPitch: 1.54, bodyPitch: 0.32, bodyOffsetZ: 0.26, aim: { rArm: [0, -0.42, 0.91] } },
+  { t: 0.14, ease: 'easeInBack', propSwingPitch: -0.7, aim: { rArm: [-0.28, 0.95, 0.14] } },
+  { t: 0.32, ease: 'easeOutQuint', propSwingPitch: 0.65, bodyPitch: 0.32, bodyOffsetZ: 0.26, aim: { rArm: [0, -0.42, 0.91] } },
   { t: 1.0, ease: 'easeInOutCubic', propSwingPitch: 0, bodyPitch: 0.08, bodyOffsetZ: 0 },
 ];
 
@@ -23,7 +24,7 @@ const COMBO2_POGO_KICK = buildFrontSnapKickTrack(0.28);
 
 const COMBO3_FLIP_SLAM: readonly PoseKeyframe[] = [
   { t: 0.0, bodyPitch: 0, bodyOffsetY: 0, propSwingPitch: 0 },
-  { t: 0.38, ease: 'easeOutQuint', bodyPitch: Math.PI, bodyOffsetY: 0.5, propSwingPitch: 1.68 },
+  { t: 0.38, ease: 'easeOutQuint', bodyPitch: Math.PI, bodyOffsetY: 0.5, propSwingPitch: 0.68 },
   { t: 1.0, ease: 'easeInOutCubic', bodyPitch: Math.PI * 2.0, bodyOffsetY: 0, propSwingPitch: 0 },
 ];
 
@@ -41,7 +42,7 @@ const ULTIMATE_YAHA_STORM: readonly PoseKeyframe[] = [
 
 export const chiikawaMoveset: CharacterMoveset = {
   sourceRef: 'Chiikawa Anime (Usagi / うさぎ)',
-  styleSummary: 'Nhảy kép tăng động, múa gậy chiến đấu Yaha!, đạp thỏ & lộn nhào hỗn loạn',
+  styleSummary: 'Gậy vàng hai đầu kết hợp chĩa thảo phạt Sasumata, cú đạp thỏ Ura! & Đại Thảo Phạt Yaha!!',
   vfxSignature: 'stars',
   idle(ctx, pose) {
     applyIdleBase(ctx, pose, 7.2, 0.055, 0.14);
@@ -78,14 +79,15 @@ export const chiikawaMoveset: CharacterMoveset = {
     pose.blendRate = 42;
   },
   combo2(ctx, pose) {
-    setProp(pose, 'yaha_stick', 'right', { scale: 1.2, swingYaw: -1.45 * ctx.k });
+    setProp(pose, 'sasumata', 'right', { scale: 1.18, swingYaw: -0.9 * ctx.k });
     sampleKeyframeTrack(COMBO2_POGO_KICK, ctx.p, pose);
     setSlash(pose, 'horiz', { radius: 1.52, yOffset: 0.92, triggerAt: 0.22 });
     setTrailing(pose, ctx, 'rFoot', 0.4);
     pose.blendRate = 42;
   },
   combo3(ctx, pose) {
-    setProp(pose, 'yaha_stick', 'right', { scale: 1.38 });
+    setProp(pose, 'yaha_stick', 'right', { scale: 1.28 });
+    setOffhandProp(pose, 'sasumata', 'left', { scale: 1.18 });
     sampleKeyframeTrack(COMBO3_FLIP_SLAM, ctx.p, pose);
     pose.afterimage = ctx.p > 0.14 && ctx.p < 0.58;
     setSlash(pose, 'vert', { radius: 1.72, yOffset: 0.98, triggerAt: 0.24 });
@@ -113,7 +115,8 @@ export const chiikawaMoveset: CharacterMoveset = {
     pose.blendRate = 34;
   },
   ultimate(ctx, pose) {
-    setProp(pose, 'yaha_stick', 'right', { tint: '#fde047', scale: 1.76 });
+    setProp(pose, 'yaha_stick', 'right', { tint: '#fde047', scale: 1.48 });
+    setOffhandProp(pose, 'sasumata', 'left', { tint: '#facc15', scale: 1.35 });
     sampleKeyframeTrack(ULTIMATE_YAHA_STORM, ctx.p, pose);
     pose.afterimage = ctx.p > 0.16 && ctx.p < 0.72;
     setSlash(pose, 'spin', { radius: 2.25, yOffset: 1.05, triggerAt: 0.28 });

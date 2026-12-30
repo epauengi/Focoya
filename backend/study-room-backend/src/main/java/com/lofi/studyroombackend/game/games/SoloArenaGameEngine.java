@@ -72,6 +72,8 @@ public class SoloArenaGameEngine implements GameEngine {
         String action = "IDLE"; // IDLE | DASH | ATTACK | SKILL_1 | SKILL_2 | ULTIMATE | STUN | KO
         String actionSkillSlot; // NORMAL | SKILL_1 | SKILL_2 | ULTIMATE
         int actionTicks;
+        int actionTotalTicks;
+        int actionSeq;
         int actionElapsedTicks;
         boolean actionHitApplied;
         boolean actionEmpowered;
@@ -119,6 +121,7 @@ public class SoloArenaGameEngine implements GameEngine {
             this.action = "IDLE";
             this.actionSkillSlot = null;
             this.actionTicks = 0;
+            this.actionTotalTicks = 0;
             this.actionElapsedTicks = 0;
             this.actionHitApplied = false;
             this.actionEmpowered = false;
@@ -484,6 +487,8 @@ public class SoloArenaGameEngine implements GameEngine {
         me.actionSkillSlot = null;
         me.activeSkill = null;
         me.actionTicks = 5;
+        me.actionTotalTicks = 5;
+        me.actionSeq++;
         me.actionElapsedTicks = 0;
         me.actionHitApplied = false;
         me.actionEmpowered = false;
@@ -622,6 +627,8 @@ public class SoloArenaGameEngine implements GameEngine {
         me.actionSkillSlot = skillSlot;
         me.activeSkill = skill;
         me.actionTicks = Math.max(3, skill.startupTicks() + skill.activeTicks() + skill.recoveryTicks());
+        me.actionTotalTicks = me.actionTicks;
+        me.actionSeq++;
         me.actionElapsedTicks = 0;
         me.actionHitApplied = false;
         me.actionEmpowered = empowered;
@@ -740,6 +747,7 @@ public class SoloArenaGameEngine implements GameEngine {
             f.blocking = false;
             if (f.stunTicks == 0) {
                 f.action = "IDLE";
+                f.actionTotalTicks = 0;
                 tryConsumeBufferedAction(state, f);
             }
         } else if (!"IDLE".equals(f.action) && !"KO".equals(f.action)) {
@@ -759,6 +767,7 @@ public class SoloArenaGameEngine implements GameEngine {
             f.actionTicks--;
             if (f.actionTicks <= 0) {
                 f.action = "IDLE";
+                f.actionTotalTicks = 0;
                 f.activeSkill = null;
                 f.actionSkillSlot = null;
                 f.actionEmpowered = false;
@@ -962,6 +971,8 @@ public class SoloArenaGameEngine implements GameEngine {
             defender.activeSkill = null;
             defender.actionSkillSlot = null;
             defender.actionTicks = 0;
+            defender.actionTotalTicks = defender.stunTicks;
+            defender.actionSeq++;
         }
         attacker.energy = Math.min(MAX_ENERGY, attacker.energy + energyGain);
         defender.energy = Math.min(MAX_ENERGY, defender.energy + 12);
@@ -1042,6 +1053,7 @@ public class SoloArenaGameEngine implements GameEngine {
             pv.put("x", round2(p.x));
             pv.put("y", round2(p.y));
             pv.put("vx", round2(p.vx));
+            pv.put("vy", round2(p.vy));
             pv.put("radius", round2(p.radius));
             pv.put("empowered", p.empowered);
             projViews.add(pv);
@@ -1098,6 +1110,9 @@ public class SoloArenaGameEngine implements GameEngine {
         m.put("action", f.action);
         m.put("actionSkillSlot", f.actionSkillSlot);
         m.put("actionTicks", f.actionTicks);
+        m.put("actionTotalTicks", f.actionTotalTicks);
+        m.put("actionElapsedTicks", f.actionElapsedTicks);
+        m.put("actionSeq", f.actionSeq);
         m.put("comboStep", f.comboStep);
         m.put("comboCount", f.comboCount);
         m.put("stunTicks", f.stunTicks);

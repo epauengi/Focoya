@@ -18,8 +18,8 @@ import type { CharacterMoveset, PoseKeyframe } from './types';
 
 const COMBO1_POKE: readonly PoseKeyframe[] = [
   { t: 0.0, bodyOffsetZ: 0, propSwingPitch: 0 },
-  { t: 0.14, ease: 'easeInBack', bodyOffsetZ: -0.06, bodyYaw: 0.54, propSwingPitch: 0.2, aim: { rArm: [-0.42, -0.14, -0.89] } },
-  { t: 0.3, ease: 'easeOutQuint', bodyOffsetZ: 0.34, bodyPitch: 0.2, bodyYaw: -0.45, propSwingPitch: 1.4, aim: { rArm: [0, 0.08, 0.99], lArm: [0.46, -0.22, -0.86] } },
+  { t: 0.14, ease: 'easeInBack', bodyOffsetZ: -0.06, bodyYaw: 0.54, propSwingPitch: 0.12, aim: { rArm: [-0.42, -0.14, -0.89] } },
+  { t: 0.3, ease: 'easeOutQuint', bodyOffsetZ: 0.34, bodyPitch: 0.2, bodyYaw: -0.45, propSwingPitch: 0.45, aim: { rArm: [0, 0.08, 0.99], lArm: [0.46, -0.22, -0.86] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyOffsetZ: 0, bodyPitch: 0.08, bodyYaw: 0.26, propSwingPitch: 0 },
 ];
 
@@ -27,8 +27,8 @@ const COMBO2_SWEEP = buildLowSweepKickTrack(0.32);
 
 const COMBO3_ANTENNA_SPIN: readonly PoseKeyframe[] = [
   { t: 0.0, bodyYaw: 0, bodyOffsetY: 0, propSwingPitch: 0 },
-  { t: 0.16, ease: 'easeInBack', bodyOffsetY: -0.06, propSwingPitch: -0.78 },
-  { t: 0.38, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.45, bodyOffsetY: 0.26, propSwingPitch: 1.5, aim: { rArm: [0, 0.2, 0.98] } },
+  { t: 0.16, ease: 'easeInBack', bodyOffsetY: -0.06, propSwingPitch: -0.48 },
+  { t: 0.38, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.45, bodyOffsetY: 0.26, propSwingPitch: 0.62, aim: { rArm: [0, 0.2, 0.98] } },
   { t: 1.0, ease: 'easeInOutCubic', bodyYaw: Math.PI * 2.0, bodyOffsetY: 0, propSwingPitch: 0 },
 ];
 

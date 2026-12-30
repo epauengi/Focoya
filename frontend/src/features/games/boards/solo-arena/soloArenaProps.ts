@@ -28,9 +28,31 @@ export type CombatPropKind =
   | 'fire_orb'
   | 'portafilter'
   | 'pomodoro_halo'
-  | 'desk_lamp';
+  | 'desk_lamp'
+  | 'sasumata'
+  | 'baseball_bat'
+  | 'megaphone'
+  | 'shock_gun'
+  | 'small_light'
+  | 'anywhere_door'
+  | 'marker_mic'
+  | 'squirtle_shades'
+  | 'katana_saya'
+  | 'spell_grimoire';
 
 export type PropMountTarget = 'left' | 'right' | 'head' | 'back';
+
+export type PropGripMode =
+  | 'sword'
+  | 'forearm_gun'
+  | 'violin_body'
+  | 'scabbard'
+  | 'hanging_sack'
+  | 'upright_item'
+  | 'head_crown'
+  | 'head_visor'
+  | 'hover_companion'
+  | 'back_halo';
 
 export const ALL_COMBAT_PROP_KINDS: readonly CombatPropKind[] = [
   'piko_hammer',
@@ -61,12 +83,70 @@ export const ALL_COMBAT_PROP_KINDS: readonly CombatPropKind[] = [
   'portafilter',
   'pomodoro_halo',
   'desk_lamp',
+  'sasumata',
+  'baseball_bat',
+  'megaphone',
+  'shock_gun',
+  'small_light',
+  'anywhere_door',
+  'marker_mic',
+  'squirtle_shades',
+  'katana_saya',
+  'spell_grimoire',
 ];
+
+const PROP_GRIP_MODE: Record<CombatPropKind, PropGripMode> = {
+  piko_hammer: 'sword',
+  yaha_stick: 'sword',
+  ruler_blade: 'sword',
+  katana: 'sword',
+  witch_staff: 'sword',
+  root_staff: 'sword',
+  fountain_pen: 'sword',
+  violin_bow: 'sword',
+  sasumata: 'sword',
+  baseball_bat: 'sword',
+
+  air_cannon: 'forearm_gun',
+  plasma_gun: 'forearm_gun',
+  shock_gun: 'forearm_gun',
+  small_light: 'forearm_gun',
+  slingshot: 'forearm_gun',
+  rc_controller: 'forearm_gun',
+  desk_lamp: 'forearm_gun',
+  twin_claw: 'forearm_gun',
+
+  violin: 'violin_body',
+  katana_saya: 'scabbard',
+  gift_sack: 'hanging_sack',
+
+  dorayaki: 'upright_item',
+  microphone: 'upright_item',
+  marker_mic: 'upright_item',
+  megaphone: 'upright_item',
+  book: 'upright_item',
+  snow_bell: 'upright_item',
+  espresso_pitcher: 'upright_item',
+  latte_cup: 'upright_item',
+  portafilter: 'upright_item',
+  one_up_shroom: 'upright_item',
+  fire_orb: 'upright_item',
+
+  take_copter: 'head_crown',
+  squirtle_shades: 'head_visor',
+
+  rc_drone: 'hover_companion',
+  spell_grimoire: 'hover_companion',
+  anywhere_door: 'hover_companion',
+
+  pomodoro_halo: 'back_halo',
+};
 
 type BuiltProp = {
   group: THREE.Group;
   baseLocal: THREE.Vector3;
   tipLocal: THREE.Vector3;
+  gripMode: PropGripMode;
   disposables: Array<{ dispose: () => void }>;
   tintMat?: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial;
   spinParts?: Array<{ obj: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number }>;
@@ -417,15 +497,22 @@ function buildPropMesh(kind: CombatPropKind): BuiltProp {
       break;
     }
     case 'gift_sack': {
-      // Plump red Santa sack tied with gold cord
-      const bag = new THREE.Mesh(track(d, new THREE.SphereGeometry(0.24, 14, 12)), stdMat(d, '#dc2626', { roughness: 0.72 }));
-      bag.scale.set(0.95, 1.15, 0.88);
-      bag.position.y = 0.24;
+      // Plump red Santa sack hanging realistically downward from its gold-cord grip tie
       const tie = new THREE.Mesh(track(d, new THREE.TorusGeometry(0.085, 0.02, 8, 16)), stdMat(d, '#facc15', { metalness: 0.6 }));
       tie.rotation.x = Math.PI / 2;
-      tie.position.y = 0.06;
-      group.add(bag, tie);
-      tipLocal = new THREE.Vector3(0, 0.46, 0);
+      tie.position.y = 0.04;
+      const cinch = new THREE.Mesh(track(d, new THREE.ConeGeometry(0.09, 0.12, 14)), stdMat(d, '#dc2626', { roughness: 0.72 }));
+      cinch.position.y = 0.11;
+      cinch.rotation.x = Math.PI;
+      const bag = new THREE.Mesh(track(d, new THREE.SphereGeometry(0.24, 14, 12)), stdMat(d, '#dc2626', { roughness: 0.72 }));
+      bag.scale.set(0.95, 1.15, 0.88);
+      bag.position.y = 0.3;
+      const trim = new THREE.Mesh(track(d, new THREE.TorusGeometry(0.11, 0.018, 6, 16)), stdMat(d, '#fef2f2', { roughness: 0.9 }));
+      trim.rotation.x = Math.PI / 2;
+      trim.position.y = 0.06;
+      group.add(bag, cinch, tie, trim);
+      baseLocal = new THREE.Vector3(0, 0.05, 0);
+      tipLocal = new THREE.Vector3(0, 0.54, 0);
       break;
     }
     case 'snow_bell': {
@@ -765,9 +852,317 @@ function buildPropMesh(kind: CombatPropKind): BuiltProp {
       tintMat = bulbMat;
       break;
     }
+    case 'sasumata': {
+      // Chiikawa Usagi's iconic pastel-pink & warm-gold U-forked subjugation staff
+      const shaft = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.022, 0.026, 0.72, 12)),
+        stdMat(d, '#f9a8d4', { roughness: 0.34, metalness: 0.18 }),
+      );
+      shaft.position.y = 0.3;
+      const collar = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.042, 0.032, 0.08, 12)),
+        stdMat(d, '#fde047', { metalness: 0.65, roughness: 0.24 }),
+      );
+      collar.position.y = 0.66;
+      const forkCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.15, 0.92, 0),
+        new THREE.Vector3(-0.13, 0.74, 0),
+        new THREE.Vector3(0, 0.67, 0),
+        new THREE.Vector3(0.13, 0.74, 0),
+        new THREE.Vector3(0.15, 0.92, 0),
+      ]);
+      const forkMat = stdMat(d, '#facc15', { metalness: 0.75, roughness: 0.2, emissive: '#eab308', emissiveIntensity: 0.75 });
+      const fork = new THREE.Mesh(track(d, new THREE.TubeGeometry(forkCurve, 18, 0.02, 8, false)), forkMat);
+      const tipGeo = track(d, new THREE.ConeGeometry(0.026, 0.08, 8));
+      const tipL = new THREE.Mesh(tipGeo, forkMat);
+      tipL.position.set(-0.15, 0.95, 0);
+      const tipR = new THREE.Mesh(tipGeo, forkMat);
+      tipR.position.set(0.15, 0.95, 0);
+      group.add(shaft, collar, fork, tipL, tipR);
+      baseLocal = new THREE.Vector3(0, 0.18, 0);
+      tipLocal = new THREE.Vector3(0, 0.96, 0);
+      tintMat = forkMat;
+      break;
+    }
+    case 'baseball_bat': {
+      // Chaien's polished oak Jaian Giants slugger bat with dark grip tape
+      const batPts = [
+        new THREE.Vector2(0.0, -0.08),
+        new THREE.Vector2(0.036, -0.08),
+        new THREE.Vector2(0.028, -0.04),
+        new THREE.Vector2(0.024, 0.18),
+        new THREE.Vector2(0.032, 0.36),
+        new THREE.Vector2(0.056, 0.66),
+        new THREE.Vector2(0.06, 0.86),
+        new THREE.Vector2(0.048, 0.92),
+        new THREE.Vector2(0.0, 0.93),
+      ];
+      const batMat = stdMat(d, '#d97706', { roughness: 0.34, metalness: 0.08 });
+      const bat = new THREE.Mesh(track(d, new THREE.LatheGeometry(batPts, 18)), batMat);
+      const grip = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.027, 0.027, 0.24, 14)),
+        stdMat(d, '#1e293b', { roughness: 0.82 }),
+      );
+      grip.position.y = 0.08;
+      const band = new THREE.Mesh(
+        track(d, new THREE.TorusGeometry(0.058, 0.008, 6, 18)),
+        stdMat(d, '#facc15', { emissive: '#f59e0b', emissiveIntensity: 0.65 }),
+      );
+      band.rotation.x = Math.PI / 2;
+      band.position.y = 0.76;
+      group.add(bat, grip, band);
+      baseLocal = new THREE.Vector3(0, 0.18, 0);
+      tipLocal = new THREE.Vector3(0, 0.92, 0);
+      tintMat = band.material as THREE.MeshStandardMaterial;
+      break;
+    }
+    case 'megaphone': {
+      // Chaien's loud orange-purple acoustic concert megaphone
+      const handle = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.022, 0.026, 0.18, 10)),
+        stdMat(d, '#1e293b', { roughness: 0.5 }),
+      );
+      handle.position.set(0, 0.06, -0.04);
+      const coneMat = stdMat(d, '#fb923c', { roughness: 0.28, metalness: 0.25, emissive: '#ea580c', emissiveIntensity: 0.45 });
+      const horn = new THREE.Mesh(
+        track(d, new THREE.ConeGeometry(0.18, 0.34, 20, 1, true)),
+        coneMat,
+      );
+      horn.rotation.x = -Math.PI / 2;
+      horn.position.set(0, 0.18, 0.12);
+      const rim = new THREE.Mesh(
+        track(d, new THREE.TorusGeometry(0.18, 0.018, 8, 22)),
+        stdMat(d, '#a855f7', { emissive: '#9333ea', emissiveIntensity: 1.1 }),
+      );
+      rim.position.set(0, 0.18, 0.28);
+      const backCap = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.065, 0.055, 0.09, 14)),
+        stdMat(d, '#7e22ce', { roughness: 0.35 }),
+      );
+      backCap.rotation.x = Math.PI / 2;
+      backCap.position.set(0, 0.18, -0.05);
+      group.add(handle, horn, rim, backCap);
+      baseLocal = new THREE.Vector3(0, 0.18, 0.0);
+      tipLocal = new THREE.Vector3(0, 0.18, 0.32);
+      tintMat = rim.material as THREE.MeshStandardMaterial;
+      break;
+    }
+    case 'shock_gun': {
+      // Nobita's classic red-and-chrome futuristic Doraemon Shock Ray Pistol
+      const grip = new THREE.Mesh(
+        track(d, new THREE.BoxGeometry(0.05, 0.14, 0.07)),
+        stdMat(d, '#dc2626', { roughness: 0.35, metalness: 0.22 }),
+      );
+      grip.position.set(0, 0.04, -0.02);
+      grip.rotation.x = -0.2;
+      const receiver = new THREE.Mesh(
+        track(d, new THREE.BoxGeometry(0.085, 0.22, 0.1)),
+        stdMat(d, '#e2e8f0', { metalness: 0.85, roughness: 0.18 }),
+      );
+      receiver.position.set(0, 0.2, 0.02);
+      const barrel = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.022, 0.036, 0.24, 14)),
+        stdMat(d, '#dc2626', { metalness: 0.38, roughness: 0.25 }),
+      );
+      barrel.position.set(0, 0.4, 0.02);
+      const fin = new THREE.Mesh(
+        track(d, new THREE.TorusGeometry(0.044, 0.01, 8, 16)),
+        stdMat(d, '#facc15', { emissive: '#facc15', emissiveIntensity: 1.4 }),
+      );
+      fin.rotation.x = Math.PI / 2;
+      fin.position.set(0, 0.38, 0.02);
+      const tipMat = stdMat(d, '#fef08a', { emissive: '#fde047', emissiveIntensity: 2.1 });
+      const muzzle = new THREE.Mesh(track(d, new THREE.SphereGeometry(0.036, 12, 12)), tipMat);
+      muzzle.position.set(0, 0.53, 0.02);
+      group.add(grip, receiver, barrel, fin, muzzle);
+      baseLocal = new THREE.Vector3(0, 0.2, 0.02);
+      tipLocal = new THREE.Vector3(0, 0.55, 0.02);
+      tintMat = tipMat;
+      break;
+    }
+    case 'small_light': {
+      // Doraemon/Nobita's iconic red-and-silver Small Light flashlight with glowing beam
+      const bodyPts = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.052, 0.0),
+        new THREE.Vector2(0.052, 0.2),
+        new THREE.Vector2(0.068, 0.26),
+        new THREE.Vector2(0.105, 0.34),
+        new THREE.Vector2(0.095, 0.36),
+        new THREE.Vector2(0.0, 0.34),
+      ];
+      const body = new THREE.Mesh(
+        track(d, new THREE.LatheGeometry(bodyPts, 18)),
+        stdMat(d, '#ef4444', { roughness: 0.28, metalness: 0.2 }),
+      );
+      const btn = new THREE.Mesh(
+        track(d, new THREE.BoxGeometry(0.034, 0.065, 0.03)),
+        stdMat(d, '#facc15', { roughness: 0.25 }),
+      );
+      btn.position.set(0, 0.14, 0.056);
+      const lensMat = stdMat(d, '#fef9c3', { emissive: '#fde047', emissiveIntensity: 2.1 });
+      const lens = new THREE.Mesh(track(d, new THREE.CircleGeometry(0.092, 18)), lensMat);
+      lens.rotation.x = -Math.PI / 2;
+      lens.position.y = 0.356;
+      const beamMat = track(
+        d,
+        new THREE.MeshBasicMaterial({
+          color: '#fef08a',
+          transparent: true,
+          opacity: 0.28,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      const beam = new THREE.Mesh(track(d, new THREE.ConeGeometry(0.24, 0.62, 16, 1, true)), beamMat);
+      beam.position.y = 0.66;
+      beam.rotation.x = Math.PI;
+      group.add(body, btn, lens, beam);
+      baseLocal = new THREE.Vector3(0, 0.16, 0);
+      tipLocal = new THREE.Vector3(0, 0.62, 0);
+      tintMat = lensMat;
+      break;
+    }
+    case 'anywhere_door': {
+      // Doraemon's pink Dokodemo Door miniature portal frame floating behind/beside him
+      const frameMat = stdMat(d, '#f472b6', { roughness: 0.32, metalness: 0.12 });
+      const postL = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.08, 1.05, 0.08)), frameMat);
+      postL.position.set(-0.34, 0.0, 0);
+      const postR = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.08, 1.05, 0.08)), frameMat);
+      postR.position.set(0.34, 0.0, 0);
+      const topBar = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.76, 0.08, 0.09)), frameMat);
+      topBar.position.set(0, 0.5, 0);
+      const botBar = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.76, 0.08, 0.09)), frameMat);
+      botBar.position.set(0, -0.5, 0);
+      const portalMat = stdMat(d, '#7dd3fc', { emissive: '#38bdf8', emissiveIntensity: 1.55, roughness: 0.12 });
+      const portal = new THREE.Mesh(track(d, new THREE.PlaneGeometry(0.6, 0.92)), portalMat);
+      portal.material.side = THREE.DoubleSide;
+      const knob = new THREE.Mesh(
+        track(d, new THREE.SphereGeometry(0.036, 10, 10)),
+        stdMat(d, '#facc15', { metalness: 0.85, roughness: 0.18 }),
+      );
+      knob.position.set(0.24, -0.02, 0.05);
+      group.add(postL, postR, topBar, botBar, portal, knob);
+      baseLocal = new THREE.Vector3(0, -0.45, 0);
+      tipLocal = new THREE.Vector3(0, 0.45, 0);
+      tintMat = portalMat;
+      localOffset = new THREE.Vector3(-0.36, 0.14, -0.45);
+      break;
+    }
+    case 'marker_mic': {
+      // Anime Jigglypuff's iconic teal-green capped marker-pen microphone
+      const body = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.028, 0.026, 0.24, 14)),
+        stdMat(d, '#e2e8f0', { roughness: 0.25, metalness: 0.18 }),
+      );
+      body.position.y = 0.12;
+      const capMat = stdMat(d, '#14b8a6', { roughness: 0.24, metalness: 0.2, emissive: '#0d9488', emissiveIntensity: 0.42 });
+      const cap = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.032, 0.03, 0.11, 14)),
+        capMat,
+      );
+      cap.position.y = 0.27;
+      const ring = new THREE.Mesh(
+        track(d, new THREE.CylinderGeometry(0.035, 0.035, 0.02, 14)),
+        stdMat(d, '#f472b6', { emissive: '#ec4899', emissiveIntensity: 0.65 }),
+      );
+      ring.position.y = 0.21;
+      const tip = new THREE.Mesh(
+        track(d, new THREE.ConeGeometry(0.022, 0.055, 12)),
+        stdMat(d, '#0f172a', { roughness: 0.7 }),
+      );
+      tip.position.y = 0.345;
+      group.add(body, cap, ring, tip);
+      baseLocal = new THREE.Vector3(0, 0.04, 0);
+      tipLocal = new THREE.Vector3(0, 0.36, 0);
+      tintMat = capMat;
+      break;
+    }
+    case 'squirtle_shades': {
+      // Iconic sharp V-wing black Squirtle Squad anime sunglasses
+      const lensMat = stdMat(d, '#0f172a', { metalness: 0.92, roughness: 0.08, emissive: '#38bdf8', emissiveIntensity: 0.28 });
+      const rimMat = stdMat(d, '#e2e8f0', { metalness: 0.9, roughness: 0.18 });
+      const mkWing = (side: -1 | 1) => {
+        const shape = new THREE.Shape();
+        shape.moveTo(0, 0.02);
+        shape.lineTo(side * 0.24, 0.11);
+        shape.lineTo(side * 0.15, -0.06);
+        shape.lineTo(side * 0.02, -0.04);
+        shape.closePath();
+        const geo = track(
+          d,
+          new THREE.ExtrudeGeometry(shape, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.005, bevelSegments: 1 }),
+        );
+        return new THREE.Mesh(geo, lensMat);
+      };
+      const leftLens = mkWing(1);
+      const rightLens = mkWing(-1);
+      const bridge = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.08, 0.026, 0.024)), rimMat);
+      bridge.position.set(0, 0.015, 0.01);
+      group.add(leftLens, rightLens, bridge);
+      baseLocal = new THREE.Vector3(0, 0, 0);
+      tipLocal = new THREE.Vector3(0, 0.08, 0.04);
+      tintMat = lensMat;
+      break;
+    }
+    case 'katana_saya': {
+      // Azure-lacquered Iaido scabbard with gold koiguchi collar at left hip
+      const body = new THREE.Mesh(
+        track(d, new THREE.BoxGeometry(0.036, 0.88, 0.056)),
+        stdMat(d, '#1e3a8a', { roughness: 0.24, metalness: 0.32 }),
+      );
+      body.position.y = -0.34;
+      const collarMat = stdMat(d, '#facc15', { metalness: 0.9, roughness: 0.16 });
+      const collar = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.044, 0.06, 0.066)), collarMat);
+      collar.position.y = 0.09;
+      const endCap = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.042, 0.055, 0.064)), collarMat);
+      endCap.position.y = -0.78;
+      group.add(body, collar, endCap);
+      baseLocal = new THREE.Vector3(0, 0.09, 0);
+      tipLocal = new THREE.Vector3(0, -0.78, 0);
+      tintMat = collarMat;
+      localOffset = new THREE.Vector3(0.28, -0.22, -0.1);
+      break;
+    }
+    case 'spell_grimoire': {
+      // Open floating arcane grimoire with glowing violet rune pages
+      const coverMat = stdMat(d, '#3b0764', { roughness: 0.45, metalness: 0.35 });
+      const pageMat = stdMat(d, '#f3e8ff', { emissive: '#a855f7', emissiveIntensity: 1.35, roughness: 0.25 });
+      const coverL = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.18, 0.24, 0.018)), coverMat);
+      coverL.position.set(-0.088, 0, 0);
+      coverL.rotation.y = 0.32;
+      const coverR = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.18, 0.24, 0.018)), coverMat);
+      coverR.position.set(0.088, 0, 0);
+      coverR.rotation.y = -0.32;
+      const pageL = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.155, 0.21, 0.016)), pageMat);
+      pageL.position.set(-0.08, 0, 0.015);
+      pageL.rotation.y = 0.32;
+      const pageR = new THREE.Mesh(track(d, new THREE.BoxGeometry(0.155, 0.21, 0.016)), pageMat);
+      pageR.position.set(0.08, 0, 0.015);
+      pageR.rotation.y = -0.32;
+      const orb = new THREE.Mesh(track(d, new THREE.OctahedronGeometry(0.055, 0)), pageMat);
+      orb.position.set(0, 0.19, 0.04);
+      group.add(coverL, coverR, pageL, pageR, orb);
+      baseLocal = new THREE.Vector3(0, -0.1, 0);
+      tipLocal = new THREE.Vector3(0, 0.22, 0.04);
+      tintMat = pageMat;
+      spinParts = [{ obj: orb, axis: 'y', speed: 4.5 }];
+      localOffset = new THREE.Vector3(0.46, 0.34, 0.18);
+      break;
+    }
   }
 
-  return { group, baseLocal, tipLocal, disposables: d, tintMat, spinParts, localOffset };
+  return {
+    group,
+    baseLocal,
+    tipLocal,
+    gripMode: PROP_GRIP_MODE[kind],
+    disposables: d,
+    tintMat,
+    spinParts,
+    localOffset,
+  };
 }
 
 type PropSlotState = {
@@ -778,6 +1173,12 @@ type PropSlotState = {
   targetScale: number;
   swingPitch: number;
   swingYaw: number;
+  curSwingPitch: number;
+  curSwingYaw: number;
+  wasVisible: boolean;
+  prevPos: THREE.Vector3;
+  swayPitch: number;
+  swayVel: number;
 };
 
 /**
@@ -800,10 +1201,17 @@ export class FighterPropController {
   private wpForeArm = new THREE.Vector3();
   private boneWorldQuat = new THREE.Quaternion();
   private localDir = new THREE.Vector3();
-  private upAxis = new THREE.Vector3(0, 1, 0);
+  private tmpRight = new THREE.Vector3();
+  private tmpFwd = new THREE.Vector3();
+  private tmpUp = new THREE.Vector3();
+  private tmpMat4 = new THREE.Matrix4();
+  private tmpVec = new THREE.Vector3();
+  private tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   private aimQuat = new THREE.Quaternion();
+  private gripQuat = new THREE.Quaternion();
   private swingEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   private swingQuat = new THREE.Quaternion();
+  private elapsedSec = 0;
 
   constructor(rigRoot: THREE.Object3D) {
     this.anchor = new THREE.Group();
@@ -822,6 +1230,12 @@ export class FighterPropController {
       targetScale: 1,
       swingPitch: 0,
       swingYaw: 0,
+      curSwingPitch: 0,
+      curSwingYaw: 0,
+      wasVisible: false,
+      prevPos: new THREE.Vector3(),
+      swayPitch: 0,
+      swayVel: 0,
     };
     this.offhand = {
       anchor: this.anchorOffhand,
@@ -831,6 +1245,12 @@ export class FighterPropController {
       targetScale: 1,
       swingPitch: 0,
       swingYaw: 0,
+      curSwingPitch: 0,
+      curSwingYaw: 0,
+      wasVisible: false,
+      prevPos: new THREE.Vector3(),
+      swayPitch: 0,
+      swayVel: 0,
     };
   }
 
@@ -869,6 +1289,7 @@ export class FighterPropController {
         next.group.visible = true;
         slot.activeScale = 0.12;
         slot.scaleVel = 8.5; // crisp anime summon overshoot pop!
+        slot.wasVisible = false;
       }
     }
     if (kind && tintHex) {
@@ -906,6 +1327,20 @@ export class FighterPropController {
     return this.offhandMount;
   }
 
+  private buildTwistStabilizedBasis(yDir: THREE.Vector3, dorsalRef: THREE.Vector3, outQuat: THREE.Quaternion) {
+    this.tmpUp.copy(yDir);
+    if (this.tmpUp.lengthSq() < 1e-6) this.tmpUp.set(0, 1, 0);
+    else this.tmpUp.normalize();
+    this.tmpRight.crossVectors(dorsalRef, this.tmpUp);
+    if (this.tmpRight.lengthSq() < 1e-4) {
+      this.tmpRight.crossVectors(this.tmpVec.set(1, 0, 0), this.tmpUp);
+    }
+    this.tmpRight.normalize();
+    this.tmpFwd.crossVectors(this.tmpUp, this.tmpRight).normalize();
+    this.tmpMat4.makeBasis(this.tmpRight, this.tmpUp, this.tmpFwd);
+    outQuat.setFromRotationMatrix(this.tmpMat4);
+  }
+
   private updateSlot(
     slot: PropSlotState,
     cache: Map<CombatPropKind, BuiltProp>,
@@ -915,22 +1350,32 @@ export class FighterPropController {
     fallbackOffsetY: number,
     dt: number,
     mountMode: PropMountTarget = 'right',
+    rigBoundsHeight = 1.55,
+    rigModelQuat?: THREE.Quaternion,
   ) {
     if (!slot.activeKind) {
       slot.anchor.visible = false;
+      slot.wasVisible = false;
       return;
     }
 
     const built = cache.get(slot.activeKind);
+    const gripMode: PropGripMode = built?.gripMode ?? 'sword';
     const force = (slot.targetScale - slot.activeScale) * 260;
     slot.scaleVel = (slot.scaleVel + force * dt) * Math.exp(-15 * dt);
     slot.activeScale = Math.max(0.01, slot.activeScale + slot.scaleVel * dt);
     slot.anchor.visible = slot.activeScale > 0.05;
-    if (!slot.anchor.visible) return;
+    if (!slot.anchor.visible) {
+      slot.wasVisible = false;
+      return;
+    }
 
     this.rootWorldMatInv.copy(rigRoot.matrixWorld).invert();
     rigRoot.getWorldQuaternion(this.rootWorldQuatInv).invert();
 
+    const modelYaw = rigModelQuat
+      ? this.tmpEuler.setFromQuaternion(rigModelQuat, 'YXZ').y
+      : 0;
     const isFixedUprightMount = mountMode === 'head' || mountMode === 'back';
 
     if (anchorBone) {
@@ -959,10 +1404,10 @@ export class FighterPropController {
       }
     } else {
       if (mountMode === 'head') {
-        slot.anchor.position.set(0, fallbackOffsetY * 1.55, 0);
+        slot.anchor.position.set(0, fallbackOffsetY * 1.48, 0);
         this.localDir.set(0, 1, 0);
       } else if (mountMode === 'back') {
-        slot.anchor.position.set(0, fallbackOffsetY * 1.15, -0.32);
+        slot.anchor.position.set(0, fallbackOffsetY * 1.15, -0.28);
         this.localDir.set(0, 1, 0);
       } else {
         slot.anchor.position.set(mountMode === 'left' ? 0.22 : -0.22, fallbackOffsetY, 0.42);
@@ -970,8 +1415,61 @@ export class FighterPropController {
       }
     }
 
-    if (built?.localOffset) {
-      slot.anchor.position.add(built.localOffset);
+    // Apply ergonomic grip-mode orientation & position offsets
+    if (gripMode === 'head_crown') {
+      const crownGap = anchorBone ? Math.max(0.24, rigBoundsHeight - this.wpHand.y - 0.08) : 0.22;
+      this.tmpVec.set(0, crownGap, 0);
+      if (rigModelQuat) this.tmpVec.applyQuaternion(rigModelQuat);
+      slot.anchor.position.add(this.tmpVec);
+      if (rigModelQuat) this.aimQuat.copy(rigModelQuat);
+      else this.aimQuat.identity();
+    } else if (gripMode === 'head_visor') {
+      this.tmpVec.set(0, rigBoundsHeight * 0.09, rigBoundsHeight * 0.21);
+      if (rigModelQuat) this.tmpVec.applyQuaternion(rigModelQuat);
+      slot.anchor.position.add(this.tmpVec);
+      if (rigModelQuat) this.aimQuat.copy(rigModelQuat);
+      else this.aimQuat.identity();
+    } else if (gripMode === 'hover_companion') {
+      const hoverBob = Math.sin(this.elapsedSec * 3.4) * 0.06;
+      if (built?.localOffset) {
+        this.tmpVec.copy(built.localOffset);
+        this.tmpVec.y += hoverBob;
+        this.tmpVec.applyAxisAngle(this.tmpUp.set(0, 1, 0), modelYaw);
+        slot.anchor.position.add(this.tmpVec);
+      }
+      this.aimQuat.setFromAxisAngle(this.tmpUp.set(0, 1, 0), modelYaw);
+    } else if (gripMode === 'back_halo') {
+      if (built?.localOffset) {
+        this.tmpVec.copy(built.localOffset).applyAxisAngle(this.tmpUp.set(0, 1, 0), modelYaw);
+        slot.anchor.position.add(this.tmpVec);
+      }
+      this.aimQuat.setFromAxisAngle(this.tmpUp.set(0, 1, 0), modelYaw);
+    } else if (gripMode === 'scabbard') {
+      if (built?.localOffset) {
+        this.tmpVec.copy(built.localOffset).applyAxisAngle(this.tmpUp.set(0, 1, 0), modelYaw);
+        slot.anchor.position.add(this.tmpVec);
+      }
+      this.tmpEuler.set(-1.12, modelYaw + 0.14, 0, 'YXZ');
+      this.aimQuat.setFromEuler(this.tmpEuler);
+    } else if (gripMode === 'hanging_sack') {
+      this.tmpVec.set(this.localDir.x * 0.25, -1, this.localDir.z * 0.25).normalize();
+      this.buildTwistStabilizedBasis(this.tmpVec, this.tmpFwd.set(0, 0, 1), this.aimQuat);
+    } else if (gripMode === 'upright_item') {
+      this.tmpVec.set(0, 1, 0).lerp(this.localDir, 0.2).normalize();
+      this.buildTwistStabilizedBasis(this.tmpVec, this.tmpFwd.set(0, 0, 1), this.aimQuat);
+    } else if (gripMode === 'violin_body') {
+      this.buildTwistStabilizedBasis(this.localDir, this.tmpFwd.set(0, 1, 0), this.aimQuat);
+      this.gripQuat.setFromEuler(this.tmpEuler.set(-0.92, 0.24, 0, 'YXZ'));
+      this.aimQuat.multiply(this.gripQuat);
+    } else if (gripMode === 'sword') {
+      // Twist-stabilized perpendicular fist grip: blades & staves point naturally up-forward
+      // (~70deg from forearm) instead of jutting straight out of the knuckles.
+      this.buildTwistStabilizedBasis(this.localDir, this.tmpFwd.set(0, 1, 0), this.aimQuat);
+      this.gripQuat.setFromEuler(this.tmpEuler.set(-1.18, 0, 0, 'YXZ'));
+      this.aimQuat.multiply(this.gripQuat);
+    } else {
+      // forearm_gun: aligned cleanly along forearm with upright dorsal reference (never upside-down)
+      this.buildTwistStabilizedBasis(this.localDir, this.tmpFwd.set(0, 1, 0), this.aimQuat);
     }
 
     if (built?.spinParts) {
@@ -980,8 +1478,35 @@ export class FighterPropController {
       }
     }
 
-    this.aimQuat.setFromUnitVectors(this.upAxis, this.localDir);
-    this.swingEuler.set(slot.swingPitch, slot.swingYaw, 0, 'YXZ');
+    // Snap swing & sway on first visible frame; smooth wrist-whip thereafter
+    if (!slot.wasVisible) {
+      slot.curSwingPitch = slot.swingPitch;
+      slot.curSwingYaw = slot.swingYaw;
+      slot.prevPos.copy(slot.anchor.position);
+      slot.swayPitch = 0;
+      slot.swayVel = 0;
+      slot.wasVisible = true;
+    } else {
+      const swingAlpha = 1 - Math.exp(-36 * Math.max(0.001, dt));
+      slot.curSwingPitch += (slot.swingPitch - slot.curSwingPitch) * swingAlpha;
+      slot.curSwingYaw += (slot.swingYaw - slot.curSwingYaw) * swingAlpha;
+
+      if (gripMode === 'hanging_sack' || gripMode === 'hover_companion') {
+        const safeDt = Math.max(0.004, Math.min(0.05, dt));
+        const velZ = (slot.anchor.position.z - slot.prevPos.z) / safeDt;
+        const velX = (slot.anchor.position.x - slot.prevPos.x) / safeDt;
+        const targetSway = THREE.MathUtils.clamp(-(velZ + velX * 0.4) * 0.16, -0.28, 0.28);
+        const sForce = (targetSway - slot.swayPitch) * 110;
+        slot.swayVel = (slot.swayVel + sForce * safeDt) * Math.exp(-10 * safeDt);
+        slot.swayPitch = THREE.MathUtils.clamp(slot.swayPitch + slot.swayVel * safeDt, -0.28, 0.28);
+      } else {
+        slot.swayPitch = 0;
+        slot.swayVel = 0;
+      }
+      slot.prevPos.copy(slot.anchor.position);
+    }
+
+    this.swingEuler.set(slot.curSwingPitch + slot.swayPitch, slot.curSwingYaw, 0, 'YXZ');
     this.swingQuat.setFromEuler(this.swingEuler);
     slot.anchor.quaternion.copy(this.aimQuat).multiply(this.swingQuat);
     slot.anchor.scale.setScalar(slot.activeScale);
@@ -994,8 +1519,22 @@ export class FighterPropController {
     fallbackOffsetY: number,
     dt: number,
     mountMode: PropMountTarget = 'right',
+    rigBoundsHeight = 1.55,
+    rigModelQuat?: THREE.Quaternion,
   ) {
-    this.updateSlot(this.main, this.cacheMain, rigRoot, anchorBone, foreArmBone, fallbackOffsetY, dt, mountMode);
+    this.elapsedSec += dt;
+    this.updateSlot(
+      this.main,
+      this.cacheMain,
+      rigRoot,
+      anchorBone,
+      foreArmBone,
+      fallbackOffsetY,
+      dt,
+      mountMode,
+      rigBoundsHeight,
+      rigModelQuat,
+    );
   }
 
   updateOffhand(
@@ -1004,6 +1543,8 @@ export class FighterPropController {
     foreArmBone: THREE.Object3D | null,
     fallbackOffsetY: number,
     dt: number,
+    rigBoundsHeight = 1.55,
+    rigModelQuat?: THREE.Quaternion,
   ) {
     this.updateSlot(
       this.offhand,
@@ -1014,6 +1555,8 @@ export class FighterPropController {
       fallbackOffsetY,
       dt,
       this.offhandMount,
+      rigBoundsHeight,
+      rigModelQuat,
     );
   }
 

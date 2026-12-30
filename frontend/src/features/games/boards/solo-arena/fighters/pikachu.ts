@@ -21,10 +21,10 @@ const COMBO1_NUZZLE: readonly PoseKeyframe[] = [
 
 const COMBO2_TAIL_SWEEP: readonly PoseKeyframe[] = [
   { t: 0.0, bodyYaw: 0, bodyOffsetZ: 0, rot: { tail1: [0, 0, 0] } },
-  { t: 0.14, ease: 'easeInBack', bodyYaw: -0.95, bodyOffsetZ: -0.06, rot: { tail1: [0, -0.95, 0.2], tail2: [0, -0.5, 0] }, aim: { rArm: [-0.88, 0.15, -0.35] } },
-  { t: 0.34, ease: 'easeOutQuint', bodyYaw: 2.35, bodyOffsetZ: 0.32, bodyOffsetY: 0.1, rot: { tail1: [0, 1.15, 0.25], tail2: [0, 0.75, 0] }, aim: { lArm: [0.92, 0.2, -0.2], rArm: [-0.92, 0.2, -0.2] } },
-  { t: 0.7, ease: 'easeOutQuad', bodyYaw: 3.05, bodyOffsetZ: 0.14, rot: { tail1: [0, 0.45, 0.1] } },
-  { t: 1.0, ease: 'easeInOutCubic', bodyYaw: 0, bodyOffsetZ: 0, rot: { tail1: [0, 0, 0] } },
+  { t: 0.14, ease: 'easeInBack', bodyYaw: -0.75, bodyOffsetZ: -0.06, rot: { tail1: [0, -0.85, 0.18], tail2: [0, -0.45, 0] }, aim: { rArm: [-0.88, 0.15, -0.35] } },
+  { t: 0.36, ease: 'easeOutQuint', bodyYaw: Math.PI * 1.15, bodyOffsetZ: 0.32, bodyOffsetY: 0.12, rot: { tail1: [0, 1.15, 0.25], tail2: [0, 0.75, 0] }, aim: { lArm: [0.92, 0.2, -0.2], rArm: [-0.92, 0.2, -0.2] } },
+  { t: 0.72, ease: 'easeOutQuad', bodyYaw: Math.PI * 1.78, bodyOffsetZ: 0.14, rot: { tail1: [0, 0.45, 0.1] } },
+  { t: 1.0, ease: 'easeInOutCubic', bodyYaw: Math.PI * 2.0, bodyOffsetZ: 0, rot: { tail1: [0, 0, 0], tail2: [0, 0, 0] } },
 ];
 
 const COMBO3_IRON_TAIL: readonly PoseKeyframe[] = [
@@ -35,12 +35,12 @@ const COMBO3_IRON_TAIL: readonly PoseKeyframe[] = [
   { t: 1.0, ease: 'easeInOutCubic', bodyPitch: Math.PI * 2.0, bodyOffsetY: 0, bodyOffsetZ: 0, scale: [1, 1, 1], rot: { tail1: [0, 0, 0] } },
 ];
 
-const SKILL1_THUNDERBOLT: readonly PoseKeyframe[] = [
-  { t: 0.0, bodyPitch: 0.1, scale: [1, 1, 1] },
-  { t: 0.18, ease: 'easeInBack', bodyPitch: 0.26, bodyOffsetY: -0.08, scale: [1.16, 0.84, 1.12], aim: { lArm: [0.28, 0.38, 0.88], rArm: [-0.28, 0.38, 0.88] }, rot: { lEar: [0.35, 0, 0.3], rEar: [0.35, 0, -0.3] } },
-  { t: 0.36, ease: 'easeOutQuint', bodyPitch: 0.18, bodyOffsetZ: 0.28, bodyOffsetY: 0.06, scale: [0.94, 1.08, 1.14], aim: { lArm: [0.15, 0.08, 0.98], rArm: [-0.15, 0.08, 0.98], lForeArm: [0, 0.08, 0.99], rForeArm: [0, 0.08, 0.99] }, rot: { lEar: [-0.35, 0, 0.2], rEar: [-0.35, 0, -0.2] } },
-  { t: 0.72, ease: 'easeOutQuad', bodyPitch: 0.2, bodyOffsetZ: 0.12, scale: [1, 1, 1] },
-  { t: 1.0, ease: 'easeInOutCubic', bodyPitch: 0.08, bodyOffsetZ: 0 },
+const SKILL1_ELECTRO_BALL: readonly PoseKeyframe[] = [
+  { t: 0.0, bodyPitch: 0.1, bodyOffsetY: 0, scale: [1, 1, 1], rot: { tail1: [0, 0, 0] } },
+  { t: 0.16, ease: 'easeInBack', bodyPitch: -0.36, bodyOffsetY: 0.28, scale: [1.12, 0.88, 1.08], rot: { tail1: [-0.65, 0, 0.22], tail2: [-0.45, 0, 0], lEar: [0.4, 0, 0.3], rEar: [0.4, 0, -0.3] }, aim: { lArm: [0.35, 0.42, 0.84], rArm: [-0.35, 0.42, 0.84] } },
+  { t: 0.38, ease: 'easeOutQuint', bodyPitch: Math.PI * 1.85, bodyOffsetY: 0.36, bodyOffsetZ: 0.24, scale: [0.94, 1.08, 1.14], rot: { tail1: [0.75, 0, 0], tail2: [0.5, 0, 0], lEar: [-0.35, 0, 0.22], rEar: [-0.35, 0, -0.22] }, aim: { lArm: [0.15, 0.08, 0.98], rArm: [-0.15, 0.08, 0.98] } },
+  { t: 0.72, ease: 'easeOutQuad', bodyPitch: Math.PI * 2.04, bodyOffsetY: 0.06, bodyOffsetZ: 0.12, scale: [1, 1, 1] },
+  { t: 1.0, ease: 'easeInOutCubic', bodyPitch: Math.PI * 2.0, bodyOffsetY: 0, bodyOffsetZ: 0, rot: { tail1: [0, 0, 0], tail2: [0, 0, 0] } },
 ];
 
 const SKILL2_VOLT_TACKLE: readonly PoseKeyframe[] = [
@@ -60,8 +60,8 @@ const ULTIMATE_THUNDER: readonly PoseKeyframe[] = [
 ];
 
 export const pikachuMoveset: CharacterMoveset = {
-  sourceRef: 'Super Smash Bros. Ultimate / Pokkén Tournament',
-  styleSummary: 'Chạy 4 chân Quick Attack, giật tai, lộn dọc Iron Tail & gọi sét Thunder',
+  sourceRef: 'Pokémon Anime (Ash\'s Pikachu) / Super Smash Bros. Ultimate',
+  styleSummary: 'Chạy 4 chân Điện Quang Nhất Thiểm, lộn dọc Đuôi Sắt, quật đuôi phóng Quả Cầu Điện & Điện 10 Vạn Volt',
   vfxSignature: 'lightning',
   idle(ctx, pose) {
     applyIdleBase(ctx, pose, 6.4, 0.045, 0.16);
@@ -145,9 +145,10 @@ export const pikachuMoveset: CharacterMoveset = {
     pose.blendRate = 40;
   },
   skill1(ctx, pose) {
-    sampleKeyframeTrack(SKILL1_THUNDERBOLT, ctx.p, pose);
-    setTrailing(pose, ctx, 'rHand', 0.38);
-    pose.blendRate = 36;
+    sampleKeyframeTrack(SKILL1_ELECTRO_BALL, ctx.p, pose);
+    setSlash(pose, 'spin', { radius: 1.48, yOffset: 0.88, triggerAt: 0.26 });
+    setTrailing(pose, ctx, ctx.hasTail ? 'tail3' : 'rHand', 0.44);
+    pose.blendRate = 38;
   },
   skill2(ctx, pose) {
     sampleKeyframeTrack(SKILL2_VOLT_TACKLE, ctx.p, pose);

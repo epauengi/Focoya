@@ -44,7 +44,7 @@ const ULTIMATE_LIBRARY_RAIN: readonly PoseKeyframe[] = [
 
 export const nobitaMoveset: CharacterMoveset = {
   sourceRef: 'Doraemon Anime (Nobita Nobi)',
-  styleSummary: 'Vung sách giáo khoa, thiện xạ ná cao su, đại bác đèn bàn học & Mưa Bão Thư Viện',
+  styleSummary: 'Sách giáo khoa phản đòn, súng tia chớp 0.1s Thiện Xạ Bách Phát & Đèn Pin Thu Nhỏ',
   vfxSignature: 'study_pages',
   idle(ctx, pose) {
     applyIdleBase(ctx, pose, 4.4, 0.03, 0.24);
@@ -79,28 +79,29 @@ export const nobitaMoveset: CharacterMoveset = {
     pose.blendRate = 40;
   },
   skill1(ctx, pose) {
-    setProp(pose, 'slingshot', 'left', { scale: 1.32 });
+    setProp(pose, 'shock_gun', 'right', { scale: 1.32 });
     sampleKeyframeTrack(SKILL1_SNIPER_SLINGSHOT, ctx.p, pose);
-    setTrailing(pose, ctx, 'prop_tip', 0.34);
-    pose.blendRate = 36;
+    setSlash(pose, 'thrust', { radius: 1.44, yOffset: 1.1, triggerAt: 0.24 });
+    setTrailing(pose, ctx, 'prop_tip', 0.36);
+    pose.blendRate = 40;
   },
   skill2(ctx, pose) {
-    setProp(pose, 'desk_lamp', 'right', { scale: 1.26 });
+    setProp(pose, 'small_light', 'right', { scale: 1.3 });
     sampleKeyframeTrack(SKILL2_LAMP_CANNON, ctx.p, pose);
-    setSlash(pose, 'thrust', { radius: 1.48, yOffset: 1.1, triggerAt: 0.24 });
-    setTrailing(pose, ctx, 'prop_tip', 0.38);
+    setSlash(pose, 'thrust', { radius: 1.52, yOffset: 1.1, triggerAt: 0.24 });
+    setTrailing(pose, ctx, 'prop_tip', 0.4);
     pose.blendRate = 34;
   },
   ultimate(ctx, pose) {
-    setProp(pose, 'slingshot', 'right', { scale: 1.48 });
-    setOffhandProp(pose, 'book', 'left', { scale: 1.28 });
+    setProp(pose, 'shock_gun', 'right', { scale: 1.48 });
+    setOffhandProp(pose, 'small_light', 'left', { scale: 1.28 });
     sampleKeyframeTrack(ULTIMATE_LIBRARY_RAIN, ctx.p, pose);
     setExtraSlash(pose, 'spin', { radius: 1.95, yOffset: 1.05, triggerAt: 0.28 });
     setTrailing(pose, ctx, 'prop_tip', 0.5);
     pose.blendRate = 30;
   },
   victory(ctx, pose) {
-    setProp(pose, 'slingshot', 'right', { scale: 1.18 });
+    setProp(pose, 'shock_gun', 'right', { scale: 1.18 });
     applyStandardVictory(ctx, pose);
   },
 };

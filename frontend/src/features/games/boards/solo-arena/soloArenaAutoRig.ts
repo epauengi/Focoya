@@ -163,7 +163,9 @@ function computeSkinAttributes(
 
   const w = Math.max(0.01, max.x - min.x);
   const h = Math.max(0.01, max.y - min.y);
+  const d = Math.max(0.01, max.z - min.z);
   const cx = (min.x + max.x) * 0.5;
+  const cz = (min.z + max.z) * 0.5;
   const v = new THREE.Vector3();
 
   const count = posAttr.count;
@@ -265,12 +267,17 @@ function computeSkinAttributes(
     }
 
     // Snorlax (wide sumo build) & generic fallback static meshes
+    const nz = (v.z - cz) / Math.max(0.01, d * 0.5); // -1 (back) .. +1 (front)
+    const bellyProtect = isSnorlax ? smoothstep(0.12, 0.35, nz) * (1 - smoothstep(0.32, 0.56, ax)) : 0;
     const armHeightBand = isSnorlax
       ? smoothstep(0.32, 0.46, ny) * (1 - smoothstep(0.74, 0.88, ny))
       : smoothstep(0.42, 0.58, ny) * (1 - smoothstep(0.8, 0.94, ny));
-    const armReach = smoothstep(isSnorlax ? 0.5 : 0.44, isSnorlax ? 0.72 : 0.66, ax) * armHeightBand;
-    const foreArmReach = smoothstep(0.7, 0.88, ax) * armHeightBand;
-    const handReach = smoothstep(0.84, 0.97, ax) * armHeightBand;
+    const armReach =
+      smoothstep(isSnorlax ? 0.5 : 0.44, isSnorlax ? 0.72 : 0.66, ax) *
+      armHeightBand *
+      (1 - bellyProtect * 0.85);
+    const foreArmReach = smoothstep(0.7, 0.88, ax) * armHeightBand * (1 - bellyProtect * 0.85);
+    const handReach = smoothstep(0.84, 0.97, ax) * armHeightBand * (1 - bellyProtect * 0.85);
 
     const legBand = (1 - smoothstep(isSnorlax ? 0.28 : 0.38, isSnorlax ? 0.42 : 0.5, ny)) * (1 - armReach);
     const kneeBand = 1 - smoothstep(0.14, 0.28, ny);

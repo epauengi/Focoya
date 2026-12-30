@@ -184,4 +184,5 @@ export type CharacterMoveset = {
   skill2: (ctx: PoseBuilderContext, pose: PoseTarget) => void;
   ultimate: (ctx: PoseBuilderContext, pose: PoseTarget) => void;
   victory: (ctx: PoseBuilderContext, pose: PoseTarget) => void;
+  intro?: (ctx: PoseBuilderContext, pose: PoseTarget) => void;
 };
