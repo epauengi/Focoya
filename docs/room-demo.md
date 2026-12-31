@@ -2,7 +2,9 @@
 
 Tân phụ trách Explore (TSK-11), hiệu năng phòng (TSK-32) và demo trên nhiều trình duyệt (TSK-36). Kịch bản dùng giao diện production, API Spring Boot, PostgreSQL và WebSocket STOMP của dự án.
 
-[Báo cáo UI/UX và hướng dẫn sử dụng tệp cá nhân](room-ui.md) · [Slide phòng học kèm lời dẫn](room-demo/Focoya-Tan.pptx)
+[Bài trình bày của Tân](room-demo/Focoya-Bao-cao-Tan.pptx) · [Bản PDF để trình chiếu dự phòng](room-demo/Focoya-Bao-cao-Tan.pdf) · [Báo cáo UI/UX](room-ui.md)
+
+Bài trình bày có 12 trang kèm lời dẫn. Trang 11 tóm tắt kịch bản hai phút cho hai cửa sổ trình duyệt. Nếu cần ghép nhanh vào bài chung, nhóm có thể dùng [bản rút gọn 5 trang](room-demo/Focoya-Tan.pptx).
 
 ![Hai thành viên trong Cozy Café khi một người bắt đầu Pomodoro](room-demo/pomodoro.jpg)
 
@@ -120,3 +122,19 @@ Môi trường Windows, Node 24.15.0, Playwright 1.66.1, Java 21, Spring Boot 3.
 **Đo 180 giây ở Cozy Café** trên Chrome headless 1366 × 768, chế độ đồng hồ, cảnh mưa, âm thanh đã tạm dừng. Có lượt vào và rời phòng từ trình duyệt khác trong lúc đo. Trung bình 59,9 callback mỗi giây. Heap JS sau thu gom rác thay đổi từ 10,32 xuống 10,04 MiB. Số listener giữ ở 222, số nút DOM từ 404 lên 415. Mẫu ngắn này chưa đủ để kết luận về rò rỉ bộ nhớ sau nhiều giờ.
 
 Số đo 180 giây cùng kiểm thử Firefox và WebKit thuộc bản trước khi thêm tệp cá nhân (`8dad2e1`). Kiểm thử kết thúc Pomodoro sớm để kiểm tra luồng trạng thái qua WebSocket. Chưa kiểm tra XP cho phiên hoàn thành đủ thời gian hoặc dịch vụ production.
+
+### Đo lại trên bản có tệp cá nhân ngày 31/12/2026
+
+Tại `41c6ba6`, cả 273 bài kiểm thử frontend đều đạt, gồm 160 bài phòng học. ESLint đạt trên các tệp thuộc phạm vi phòng học và bản build mặc định thành công. Vite vẫn cảnh báo một số gói JavaScript vượt 500 kB sau khi thu gọn.
+
+Nhóm chạy `npm run test:room-personal` lần lượt trên Chrome 159 và Edge 159 với PostgreSQL 19 cục bộ riêng, Java 25, Node 24 và bản build bật cấu hình Cloudinary thử nghiệm. Mỗi lượt dùng ba tài khoản mẫu. Cả hai trình duyệt đều qua các bước lọc phòng, đổi cảnh, kiểm tra tệp riêng từng tài khoản, tải lại khi mất mạng, đồng bộ Pomodoro, trò chuyện và rời phòng. Playwright giả lập phản hồi Cloudinary. Năm kích thước màn hình đều là mô phỏng.
+
+Riêng Chrome chạy thêm với `ROOM_SOAK_SECONDS=180` tại Cozy Café ở 1366 × 768. Trong 3 phút, trình duyệt gọi `requestAnimationFrame` trung bình 60 lần mỗi giây. Đây là tần suất gọi hàm, không đo trực tiếp số khung hình hiển thị.
+
+| Chỉ số | Lúc bắt đầu | Sau 180 giây |
+| --- | ---: | ---: |
+| Bộ nhớ JavaScript sau thu gom rác | 10,79 MiB | 10,36 MiB |
+| Số nút DOM | 386 | 386 |
+| Số trình lắng nghe sự kiện | 223 | 223 |
+
+Kết quả này là số đo trên trang 9 của bài trình bày. Cần theo dõi lâu hơn để đánh giá bộ nhớ trong cả buổi học.

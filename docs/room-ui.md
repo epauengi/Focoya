@@ -1,6 +1,6 @@
 # Focoya · Giao diện phòng học
 
-Tân phụ trách trải nghiệm phòng học. Phần này mô tả cách người học tìm phòng, điều chỉnh không gian cá nhân và theo dõi bạn học. [Bộ slide trình bày](room-demo/Focoya-Tan.pptx) có ghi chú cho từng trang. [Kịch bản demo](room-demo.md) gồm hướng dẫn khởi động, tạo tài khoản thử và đo hiệu năng.
+Tân phụ trách trải nghiệm phòng học. Phần này mô tả cách người học tìm phòng, điều chỉnh không gian cá nhân và theo dõi bạn học. [Bài trình bày](room-demo/Focoya-Bao-cao-Tan.pptx) có ghi chú cho từng trang và [bản PDF dự phòng](room-demo/Focoya-Bao-cao-Tan.pdf). [Kịch bản demo](room-demo.md) gồm hướng dẫn khởi động, tạo tài khoản thử và đo hiệu năng.
 
 ## Luồng sử dụng
 
@@ -83,7 +83,7 @@ Các bước dưới đây chạy trên bản production cục bộ bằng `npm 
 
 ## Checklist trước buổi trình bày
 
-- [ ] Mở PowerPoint và ghép năm slide vào bài chung. Dùng ghi chú để chia phần nói trong khoảng hai phút.
+- [ ] Chọn các trang phù hợp từ bài trình bày 12 trang hoặc ghép bản rút gọn 5 trang vào bài chung. Dùng ghi chú để chia phần nói.
 - [ ] Chạy backend và frontend với cơ sở dữ liệu demo riêng. Kiểm tra hai tài khoản cùng vào Cozy Café bằng `npm run demo:rooms`.
 - [ ] Thử trước âm lượng máy chiếu và chuẩn bị một tệp được phép sử dụng. Có thể dùng tiếng mưa tích hợp nếu không cần demo bộ cá nhân.
 - [ ] Kiểm tra trạng thái **Đang học** ở cửa sổ thứ hai, tạm dừng, tiếp tục rồi kết thúc phiên và gửi một tin nhắn.
