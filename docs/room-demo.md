@@ -2,6 +2,8 @@
 
 Tân phụ trách Explore (TSK-11), hiệu năng phòng (TSK-32) và demo trên nhiều trình duyệt (TSK-36). Kịch bản dùng giao diện production, API Spring Boot, PostgreSQL và WebSocket STOMP của dự án.
 
+[Báo cáo UI/UX và hướng dẫn sử dụng tệp cá nhân](room-ui.md) · [Slide phòng học kèm lời dẫn](room-demo/Focoya-Tan.pptx)
+
 ![Hai thành viên trong Cozy Café khi một người bắt đầu Pomodoro](room-demo/pomodoro.jpg)
 
 ## Chuẩn bị trên Windows
@@ -59,7 +61,7 @@ Giữ hai máy chủ và biến môi trường như trên. Chạy từng trình 
 ```powershell
 npm run test:rooms
 node --test "src/**/*.test.mjs"
-npx eslint src/features/rooms scripts/room-demo.mjs src/routes/index.tsx
+npx eslint src/features/rooms scripts/*.mjs src/routes/index.tsx src/routes/landing/FocoyaRoomPreview.tsx src/main.tsx public/room-worker.js
 npx playwright install firefox webkit
 foreach ($browser in "chrome", "firefox", "webkit") {
   $env:ROOM_BROWSER = $browser
@@ -68,7 +70,20 @@ foreach ($browser in "chrome", "firefox", "webkit") {
 }
 ```
 
-Để đo hiệu năng, chạy riêng trên Chrome hoặc Chromium. Script đo tốc độ callback `requestAnimationFrame` và chụp số liệu heap JavaScript, nút DOM, trình lắng nghe sự kiện qua Chrome DevTools Protocol trước và sau khi thu gom rác ở hai đầu khoảng đo. Có thể tăng thời lượng để theo dõi cả buổi học.
+### Tệp cá nhân, thao tác chạm và phục hồi sau lỗi
+
+Dùng Chrome hoặc Edge trên bản build production. Lệnh sau kiểm tra cả kịch bản phòng học chính và phần mở rộng. Script tạo thêm tài khoản Khánh Linh ở tab khác trong cùng ngữ cảnh trình duyệt với Minh Anh để kiểm tra tách dữ liệu. Video WebM và WAV im lặng được tạo trong lúc chạy. Mọi yêu cầu gửi tới Cloudinary đều được Playwright chặn và trả phản hồi giả lập.
+
+```powershell
+$env:ROOM_BROWSER = "chrome"
+npm run test:room-personal
+```
+
+Nếu để trống cấu hình Cloudinary, script bỏ qua nút sao lưu. Để chạy cả bước này, đặt `VITE_CLOUDINARY_CLOUD_NAME=focoya-test-only` và `VITE_CLOUDINARY_SCENE_PRESET=test-only` trong môi trường build dành riêng cho kiểm thử rồi chạy lại bước 2. Bỏ hai biến này khi build để sử dụng bình thường.
+
+### Đo hiệu năng
+
+Chạy riêng trên Chrome hoặc Chromium. Script đo tốc độ callback `requestAnimationFrame` và chụp số liệu heap JavaScript, nút DOM, trình lắng nghe sự kiện qua Chrome DevTools Protocol sau khi thu gom rác ở hai đầu khoảng đo. Có thể tăng thời lượng để theo dõi cả buổi học.
 
 ```powershell
 $env:ROOM_BROWSER = "chrome"
@@ -82,7 +97,7 @@ Remove-Item Env:ROOM_SOAK_SECONDS
 | Chỉ số | Trước | Sau |
 | --- | ---: | ---: |
 | Tổng dung lượng 7 ảnh dùng làm hình thu nhỏ | 4.597.274 byte | 155.850 byte |
-| Tệp JavaScript chính do Vite tạo | 2.094,64 kB | 672,56 kB |
+| Tệp JavaScript chính do Vite tạo | 2.094,64 kB | 679,73 kB mặc định, 681,45 kB khi bật sao lưu thử nghiệm |
 | Số giọt mưa ở chiều rộng tối đa 640 px | 18 | 10 |
 | Tần suất cập nhật đồng hồ giờ và phút | Mỗi giây | Đầu mỗi phút khi hiển thị |
 
@@ -99,8 +114,9 @@ Môi trường Windows, Node 24.15.0, Playwright 1.66.1, Java 21, Spring Boot 3.
 | Chrome 159 và Firefox 162 | Đăng nhập, lọc, tìm kiếm, trạng thái rỗng, preview, đổi bảy cảnh, giảm chuyển động, phát và điều chỉnh âm thanh, Pomodoro, chat và rời phòng đều đạt. |
 | WebKit 27.2 trên Windows | Đạt cùng luồng. Bản WebKit này không cung cấp `AudioContext`, nên chỉ kiểm tra thông báo lỗi và nút thử lại ở bước âm thanh. |
 | Hiển thị và bàn phím | Bảng âm thanh từng lệch trái 43 px ở 768 px. Sau sửa, bảng âm thanh, chọn cảnh và thông báo nằm trong viewport. Escape trả tiêu điểm về nút âm thanh. Thanh công cụ có hai hàng ở 320 px. |
-| Kiểm thử tự động | 155 bài phần phòng học đạt, nằm trong 268 bài frontend đạt. ESLint các tệp phòng học, router và script demo đạt. Lint toàn dự án còn lỗi ở Draco, Monopoly và kiểm thử lịch sử học. |
+| Chrome 159 và Edge 159, bản có tệp cá nhân | Đạt `test:room-personal` với ba tài khoản. Đã kiểm tra vuốt, bàn phím, các trạng thái khi tải phòng, đổi và xóa tệp, giảm chuyển động, kiểm tra tách tài khoản và phục hồi sau mất mạng. Cloudinary dùng phản hồi giả lập. |
+| Kiểm thử tự động | 160 bài phần phòng học đạt, nằm trong 273 bài frontend đạt. ESLint các tệp phòng học, router, xem trước, service worker và script demo đạt. Lint toàn dự án còn lỗi ở Draco, Monopoly và kiểm thử lịch sử học. |
 
 **Đo 180 giây ở Cozy Café** trên Chrome headless 1366 × 768, chế độ đồng hồ, cảnh mưa, âm thanh đã tạm dừng. Có lượt vào và rời phòng từ trình duyệt khác trong lúc đo. Trung bình 59,9 callback mỗi giây. Heap JS sau thu gom rác thay đổi từ 10,32 xuống 10,04 MiB. Số listener giữ ở 222, số nút DOM từ 404 lên 415. Mẫu ngắn này chưa đủ để kết luận về rò rỉ bộ nhớ sau nhiều giờ.
 
-Kiểm thử kết thúc Pomodoro sớm để kiểm tra luồng trạng thái qua WebSocket. Chưa kiểm tra XP cho phiên hoàn thành đủ thời gian hoặc dịch vụ production.
+Số đo 180 giây cùng kiểm thử Firefox và WebKit thuộc bản trước khi thêm tệp cá nhân (`8dad2e1`). Kiểm thử kết thúc Pomodoro sớm để kiểm tra luồng trạng thái qua WebSocket. Chưa kiểm tra XP cho phiên hoàn thành đủ thời gian hoặc dịch vụ production.
