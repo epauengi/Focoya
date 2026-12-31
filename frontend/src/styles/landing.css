@@ -1372,6 +1372,7 @@ html.anim .nw-card:not(.in) {
 
 /* Left: Clean Cinematic Room Stage */
 .nw-preview-stage {
+  touch-action: pan-y pinch-zoom;
   position: relative;
   min-height: calc(536 * var(--u));
   border-radius: calc(20 * var(--u));

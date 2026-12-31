@@ -1,3 +1,5 @@
+import { RoomThumbnail } from './RoomThumbnail';
+import { PersonalScenePicker, type SceneLibrary } from './PersonalScene';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -57,6 +59,7 @@ const TAB_HEADER: Record<SettingsTab, { title: string; desc: string }> = {
 };
 
 export function RoomSettings(props: {
+  library: SceneLibrary;
   initialTab: SettingsTab;
   wallpaper: string;
   onWallpaperChange: (src: string) => boolean | void;
@@ -244,6 +247,7 @@ export function RoomSettings(props: {
   };
 
   const isWallpaperSelected = (opt: WallpaperOption) => {
+    if (props.library.scene?.enabled) return false;
     if (!wallpaper) {
       return opt.src === '';
     }
@@ -406,11 +410,10 @@ export function RoomSettings(props: {
                               }}
                             >
                               {item.preview ? (
-                                <img
+                                <RoomThumbnail
                                   src={item.preview}
                                   alt=""
                                   className="room-settings-wall-img"
-                                  loading="lazy"
                                 />
                               ) : (
                                 <div className="room-settings-wall-auto" aria-hidden="true">
@@ -430,6 +433,10 @@ export function RoomSettings(props: {
                       </div>
                     </div>
 
+                    <div className="room-settings-section">
+                      {authenticated ? <PersonalScenePicker library={props.library} /> :
+                        <p>Đăng nhập để lưu hình nền cá nhân trên thiết bị này.</p>}
+                    </div>
                     <div className="room-settings-section">
                       <h4 className="room-settings-section-title">Tùy chọn phiên học</h4>
                       <div className="room-settings-row-list">

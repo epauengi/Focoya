@@ -9,8 +9,8 @@
   --room-surface-elevated: rgba(255, 255, 255, 0.06);
   --room-border: rgba(255, 255, 255, 0.14);
   --room-border-strong: rgba(255, 255, 255, 0.28);
-  --room-accent: #5b6ef5;
-  --room-accent-hover: #4b5ee8;
+  --room-accent: #96a6ff;
+  --room-accent-hover: #8195ff;
   --room-accent-soft: rgba(91, 110, 245, 0.22);
   --room-halo-rgb: 91, 110, 245;
   --room-scrim-edge: rgba(7, 9, 16, 0.52);
@@ -24,6 +24,7 @@
   position: relative;
   width: 100%;
   min-height: 100svh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -137,6 +138,14 @@
   object-fit: cover;
   transform-origin: center center;
   animation: room-kenburns 48s ease-in-out infinite alternate;
+}
+
+.focus-scene video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 .focus-scene--compact img {
@@ -709,6 +718,7 @@
 }
 
 .focus-toggle-btn--primary {
+  color: #0b101b;
   background: var(--room-accent);
   border-color: rgba(255, 255, 255, 0.22);
 }
@@ -807,7 +817,7 @@
   padding: 0 6px;
   border-radius: 9999px;
   background: var(--room-accent);
-  color: #ffffff;
+  color: #0b101b;
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -984,7 +994,7 @@
   border-radius: 12px;
   border: none;
   background: var(--room-accent);
-  color: #ffffff;
+  color: #0b101b;
   cursor: pointer;
   transition: background 0.15s ease;
 }
@@ -1147,6 +1157,15 @@
   gap: 8px;
 }
 
+.focus-scene-picker__custom {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--room-glass);
+  border-radius: 12px;
+  border: 1px dashed var(--room-border-strong);
+}
+
 .focus-scene-picker__item {
   position: relative;
   display: flex;
@@ -1209,16 +1228,6 @@
   color: #0b101b;
 }
 
-@media (max-width: 640px) {
-  .focus-scene-picker__panel {
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-    width: auto;
-  }
-}
-
 /* Not-found state */
 .focus-room--not-found {
   justify-content: center;
@@ -1261,7 +1270,7 @@
   padding: 10px 24px;
   border-radius: 9999px;
   background: var(--room-accent);
-  color: #ffffff;
+  color: #0b101b;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -1286,18 +1295,71 @@
 }
 
 /* Responsive adjustments */
+@media (pointer: coarse) {
+  .focus-room :is(.focus-timer__mode-btn, .focus-view-switch__btn, .focus-scene-picker__mood button) {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .focus-room[data-focusing='true'] :is(.focus-room__top, .focus-room__bottom, .focus-view-switch) {
+    opacity: 1;
+  }
+}
+@media (max-width: 860px), (max-height: 520px) {
+  .focus-room__bottom {
+    --dock-top: calc(84px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Anchor popovers to the viewport. Their buttons may be near the left edge. */
+  .focus-room__bottom :is(.focus-audio__panel, .focus-scene-picker__panel, .focus-wish-popover,
+    .focus-sticker-popover, .focus-chat__panel, .focus-media__surface[data-minimized='false'], .focus-tasks__panel) {
+    position: fixed;
+    inset: auto 12px var(--dock-top) auto;
+    width: min(360px, calc(100vw - 24px));
+    max-height: calc(100dvh - var(--dock-top) - 12px - env(safe-area-inset-top, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .focus-room .focus-room__bottom :is(.focus-audio__panel, .focus-tasks__panel) {
+    left: 12px;
+    right: auto;
+  }
+}
+
 @media (max-width: 768px) {
   .focus-room__top {
     padding: 20px 20px 0;
   }
 
   .focus-room__bottom {
-    padding: 0 20px 20px;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
   }
 
   .focus-tasks__panel {
     left: 0;
     width: min(340px, calc(100vw - 40px));
+  }
+}
+
+@media (max-width: 719px) {
+  .focus-room__bottom {
+    --dock-top: calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .focus-tools__dock {
+    display: grid;
+    grid-template-columns: repeat(5, 44px);
+    border-radius: 22px;
+    padding: 4px;
+    gap: 2px;
+  }
+
+  /* The logo already links back to Explore. Keep ten controls in two rows. */
+  .focus-tool--explore,
+  .focus-tools__divider {
+    display: none;
   }
 }
 
@@ -1326,16 +1388,21 @@
     margin-left: auto;
   }
 
-  .focus-tools__dock {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    border-radius: 22px;
-    padding: 4px;
-    gap: 2px;
+  .focus-room__center {
+    padding: 16px 12px;
+    gap: 12px;
   }
 
-  .focus-tools__divider {
-    display: none;
+  .focus-room .focus-seats {
+    --seat-gap: 5px;
+    margin-top: 0;
+  }
+
+  .focus-room__bottom :is(.focus-audio__panel, .focus-scene-picker__panel, .focus-wish-popover,
+    .focus-sticker-popover, .focus-chat__panel, .focus-media__surface[data-minimized='false'], .focus-tasks__panel) {
+    margin-inline: auto;
+    left: 12px;
+    right: 12px;
   }
 
   .focus-timer__help,
@@ -1388,6 +1455,12 @@
     display: none;
   }
 
+  .focus-tasks__badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+  }
+
   .focus-tools__dock {
     gap: 0;
     padding: 4px;
@@ -1403,18 +1476,17 @@
   }
 }
 
-@media (max-width: 380px) {
-  .focus-room__bottom {
-    flex-wrap: wrap;
-  }
-
-  .focus-tools {
-    margin-left: auto;
-  }
-}
-
 @media (max-height: 520px) {
   .focus-room__center {
-    padding-block: 24px;
+    padding-block: 12px;
+    gap: 10px;
+  }
+
+  .focus-room__top {
+    padding-top: 10px;
+  }
+
+  .focus-live__digits {
+    font-size: 64px;
   }
 }

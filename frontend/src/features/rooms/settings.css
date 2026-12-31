@@ -1,5 +1,36 @@
 /* Scoped CSS for RoomSettings — Sanctuary Control Sheet */
 
+.personal-scene {
+  display: grid;
+  gap: 12px;
+  background: var(--rs-elevated);
+  border: 1px solid var(--rs-border-strong);
+  border-radius: 16px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.personal-scene h5 { margin: 0 0 4px; font-weight: 700; font-size: 15px; }
+.personal-scene p { font-size: 13px; line-height: 1.55; color: #c4cee0; }
+.personal-scene [role="alert"] { color: #fca5a5; }
+.personal-scene summary, .personal-scene a { color: #b1d4ff; font-size: 13px; text-decoration: underline; }
+.personal-scene__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.personal-scene button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  background: var(--rs-hover);
+  border: 1px solid var(--rs-border-strong);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.personal-scene__actions button:first-child { background: var(--rs-accent-solid); color: white; }
+.personal-scene button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 3px; }
+
 dialog.room-settings {
   --rs-canvas: #10141d;
   --rs-rail: #0c0f17;

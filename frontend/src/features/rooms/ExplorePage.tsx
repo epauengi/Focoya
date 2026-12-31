@@ -5,6 +5,8 @@ import { ArrowRight, Compass, Search } from "lucide-react";
 import { THEMES, type Room, type RoomTheme } from "./rooms";
 import { roomsQuery } from "./roomQueries";
 import { RoomQueryState } from "./RoomQueryState";
+import { RoomThumbnail } from "./RoomThumbnail";
+import { resolveRoomScene } from "./roomScene";
 
 const THEME_LABELS: Record<RoomTheme, string> = {
   "All Rooms": "Tất cả",
@@ -20,7 +22,22 @@ function translateTheme(theme: string): string {
 }
 
 function formatRoomOccupancy(room: Room): string {
-  return room.online > 0 ? `${room.online}/${room.maxSlots} người` : `${room.maxSlots} chỗ`;
+  return `${room.online}/${room.maxSlots} người`;
+}
+
+function ExploreArtwork({ room, featured = false }: { room: Room; featured?: boolean }) {
+  const { image, fallback } = resolveRoomScene(room, "");
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = [image, fallback, "/room-assets/bg.png"].find((url) => !failed.includes(url));
+  if (!src) return null;
+  const props = {
+    src,
+    alt: "",
+    onError: () => setFailed((previous) => [...previous, src]),
+  };
+  return featured
+    ? <img {...props} width="1280" height="560" decoding="async" fetchPriority="high" />
+    : <RoomThumbnail {...props} width="640" height="360" />;
 }
 
 function FeaturedRoomCard({ room }: { room: Room }) {
@@ -28,14 +45,7 @@ function FeaturedRoomCard({ room }: { room: Room }) {
   const themeLabel = translateTheme(room.theme);
   return (
     <Link className="rooms-featured" to={`/rooms/${room.id}/preview`}>
-      <img
-        src={room.image}
-        alt={`Không gian ${room.name}`}
-        width="1280"
-        height="560"
-        decoding="async"
-        fetchPriority="high"
-      />
+      <ExploreArtwork room={room} featured />
       <div className="rooms-featured-scrim" aria-hidden="true" />
       <div className="rooms-featured-content">
         <div className="rooms-featured-text">
@@ -65,7 +75,7 @@ function RoomCard({ room }: { room: Room }) {
   return (
     <Link className="rooms-card" to={`/rooms/${room.id}/preview`}>
       <div className="rooms-thumb">
-        <img src={room.image} alt={`Không gian ${room.name}`} width="640" height="400" decoding="async" />
+        <ExploreArtwork room={room} />
       </div>
       <div className="rooms-card-body">
         <h2>{room.name}</h2>

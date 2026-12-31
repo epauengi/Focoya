@@ -1,5 +1,13 @@
 # Focus Room - TSK-18
 
+## TSK-11, TSK-32 và TSK-36
+
+Xem [kịch bản hai tài khoản, kết quả kiểm thử và số đo hiệu năng](../../../../docs/room-demo.md).
+Chạy `npm run test:rooms` trong `frontend` để kiểm tra toàn bộ module phòng học.
+Hướng dẫn này thay thế ghi chú cũ về số online tạm thời ở TSK-13 và TSK-14.
+Explore và Preview hiển thị số người theo lần đọc API. Khi vào phòng, số người
+và trạng thái từng thành viên được lấy từ snapshot WebSocket.
+
 ## TSK-29 · Cài đặt phòng (Room Settings)
 
 - Modal `<dialog>` tối màu (`Manrope`), 4 mục: **Chủ đề**, **Hẹn giờ**, **Tài khoản**, **Trợ giúp** (loại bỏ thống kê giả và âm thanh chuông thông báo chưa hỗ trợ).

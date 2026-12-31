@@ -5,6 +5,12 @@
 - **Lịch thực hiện theo tab quản lý:** 28/09/2026–20/12/2026. Các backlog dự kiến sau nghiệm thu.
 - **Quy ước:** "Trạng thái trên sheet" phản ánh kế hoạch được cập nhật trong bảng, không khẳng định tính năng đã vận hành hay qua kiểm thử.
 
+### Phần bàn giao của Tân
+
+[Đối chiếu nhiệm vụ và báo cáo UI/UX](docs/room-ui.md) · [Kịch bản demo và kiểm thử](docs/room-demo.md) · [Slide phòng học](docs/room-demo/Focoya-Tan.pptx)
+
+Nhánh `feature/room-performance-demo` có mã và tài liệu cho TSK-05, 11, 18, 19, 21, 32 và 36. Các mục BKL-02, 04 và phần hỗ trợ BKL-07 có hướng dẫn sử dụng, phạm vi kiểm thử và giới hạn trong báo cáo. Mốc nghiệm thu do nhóm xác nhận sau khi review.
+
 ## A. 40 task chính theo Sprint
 
 ## Sprint 0
@@ -261,7 +267,7 @@
 - **Deadline:** 2026-10-26
 - **Loại công việc:** Feature
 - **Đầu ra bàn giao:** Study room scene
-- **Trạng thái trên sheet:** Chưa bắt đầu (0%)
+- **Trạng thái trên sheet:** Đã hoàn thành (100%)
 - **Phụ thuộc:** TSK-05, TSK-14
 - **Ghi chú/kỹ thuật:** Dùng CSS transform/opacity, tránh hiệu ứng nặng
 
@@ -275,7 +281,7 @@
 - **Deadline:** 2026-11-01
 - **Loại công việc:** Feature
 - **Đầu ra bàn giao:** Realtime presence UI
-- **Trạng thái trên sheet:** Chưa bắt đầu (0%)
+- **Trạng thái trên sheet:** Đã hoàn thành (100%)
 - **Phụ thuộc:** TSK-17, TSK-18
 - **Ghi chú/kỹ thuật:** State phải khớp snapshot từ server
 
@@ -303,7 +309,7 @@
 - **Deadline:** 2026-11-01
 - **Loại công việc:** Feature
 - **Đầu ra bàn giao:** Pomodoro end-to-end UI
-- **Trạng thái trên sheet:** Chưa bắt đầu (0%)
+- **Trạng thái trên sheet:** Đã hoàn thành (100%)
 - **Phụ thuộc:** TSK-18, TSK-20
 - **Ghi chú/kỹ thuật:** Không gửi tick mỗi giây qua WebSocket
 

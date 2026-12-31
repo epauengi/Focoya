@@ -20,7 +20,7 @@
   padding: 0 5px;
   border-radius: 9999px;
   background: var(--room-accent, #5b6ef5);
-  color: #ffffff;
+  color: #0b101b;
   font-size: 10px;
   font-weight: 700;
   line-height: 18px;
@@ -224,7 +224,7 @@
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 9999px;
   background: var(--room-accent, #5b6ef5);
-  color: #ffffff;
+  color: #0b101b;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -283,7 +283,7 @@
   border: none;
   border-radius: 12px;
   background: var(--room-accent, #5b6ef5);
-  color: #ffffff;
+  color: #0b101b;
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;

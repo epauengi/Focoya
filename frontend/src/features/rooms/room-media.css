@@ -14,7 +14,7 @@
 
 .focus-media__toggle[aria-expanded='true'] {
   background: var(--room-accent, #5b6ef5);
-  color: #ffffff;
+  color: #0b101b;
 }
 
 .focus-media__live-dot {
@@ -339,7 +339,7 @@
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 10px;
   background: var(--room-accent, #5b6ef5);
-  color: #ffffff;
+  color: #0b101b;
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -566,6 +566,7 @@
 }
 
 .focus-media__btn--primary {
+  color: #0b101b;
   background: var(--room-accent, #5b6ef5);
   border-color: rgba(255, 255, 255, 0.22);
 }

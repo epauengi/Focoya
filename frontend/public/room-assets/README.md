@@ -1,5 +1,17 @@
 # Room assets
 
+## Gallery previews
+
+Each artwork has a 640 × 360 WebP in `thumbs/` with the same basename.
+Cards and wallpaper pickers load those files on demand. The featured banner,
+room preview and live background retain the original artwork. If a thumbnail
+request fails, the component retries the original. The small `bg.png` fallback
+is reused directly. Only original paths are stored in preferences or sent to the API.
+
+When replacing an illustration, regenerate its thumbnail from the original
+at 640 px wide (WebP quality 80, effort 5), then run `npm run test:rooms`
+from `frontend`. The asset test checks for a bundled WebP under 50 KiB per scene.
+
 | Focus Room | Artwork | Fallback API theme | Ambience |
 | --- | --- | --- | --- |
 | Cozy Café | `rainy.jpg` | `Café`, `Study` | Rain |

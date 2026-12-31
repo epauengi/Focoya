@@ -4,19 +4,11 @@ import { RoomsLayout } from "@/features/rooms/RoomsLayout";
 import { ExplorePage } from "@/features/rooms/ExplorePage";
 import { MyRoomsPage } from "@/features/rooms/MyRoomsPage";
 import { RoomPreviewPage } from "@/features/rooms/RoomPreviewPage";
-import { FocusRoomPage } from "@/features/rooms/FocusRoomPage";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import { LeaderboardPage } from "@/features/dashboard/LeaderboardPage";
-import { StudyHistoryPage } from "@/features/history/StudyHistoryPage";
-import { GamesHubPage } from "@/features/games/GamesHubPage";
-import { GameLobbyPage } from "@/features/games/GameLobbyPage";
-import { GameRoomPage } from "@/features/games/GameRoomPage";
-import { CaroRoomPage } from "@/features/games/CaroRoomPage";
-import { CharacterWardrobePage } from "@/features/character/CharacterWardrobePage";
-import { WishingTreePage } from "@/features/wishes/WishingTreePage";
-import { ProfilePage } from "@/features/profile/ProfilePage";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AdminRoute } from "@/auth/AdminRoute";
+
+// Keep the room list independent of live controls, charts and game engines.
+const FocusRoomPage = lazy(() => import("@/features/rooms/FocusRoomPage").then(m => ({ default: m.FocusRoomPage })));
 
 const AdminLayout = lazy(() => import("@/features/admin/AdminLayout").then((m) => ({ default: m.AdminLayout })));
 const AdminOverviewPage = lazy(() => import("@/features/admin/AdminOverviewPage").then((m) => ({ default: m.AdminOverviewPage })));
@@ -45,24 +37,28 @@ import { NotFoundPage } from "./NotFoundPage";
 export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
+    hydrateFallbackElement: <p role="status">Đang tải trang…</p>,
     children: [
       {
         element: <RoomsLayout />,
         children: [
-          { path: "/dashboard", element: <DashboardPage /> },
-          { path: "/leaderboard", element: <LeaderboardPage /> },
+          { path: "/dashboard", lazy: async () => ({ Component: (await import("@/features/dashboard/DashboardPage")).DashboardPage }) },
+          { path: "/leaderboard", lazy: async () => ({ Component: (await import("@/features/dashboard/LeaderboardPage")).LeaderboardPage }) },
           { path: "/rooms", element: <ExplorePage /> },
           { path: "/rooms/:roomId/preview", element: <RoomPreviewPage /> },
-          { path: "/rooms/:roomId", element: <FocusRoomPage /> },
+          {
+            path: "/rooms/:roomId",
+            element: <Suspense fallback={<p role="status" className="rooms-empty">Đang mở phòng…</p>}><FocusRoomPage /></Suspense>,
+          },
           { path: "/my-rooms", element: <MyRoomsPage /> },
-          { path: "/history", element: <StudyHistoryPage /> },
-          { path: "/games", element: <GamesHubPage /> },
-          { path: "/games/caro/:roomId", element: <CaroRoomPage /> },
-          { path: "/games/:gameType", element: <GameLobbyPage /> },
-          { path: "/games/:gameType/:roomId", element: <GameRoomPage /> },
-          { path: "/character", element: <CharacterWardrobePage /> },
-          { path: "/wishing-tree", element: <WishingTreePage /> },
-          { path: "/profile", element: <ProfilePage /> },
+          { path: "/history", lazy: async () => ({ Component: (await import("@/features/history/StudyHistoryPage")).StudyHistoryPage }) },
+          { path: "/games", lazy: async () => ({ Component: (await import("@/features/games/GamesHubPage")).GamesHubPage }) },
+          { path: "/games/caro/:roomId", lazy: async () => ({ Component: (await import("@/features/games/CaroRoomPage")).CaroRoomPage }) },
+          { path: "/games/:gameType", lazy: async () => ({ Component: (await import("@/features/games/GameLobbyPage")).GameLobbyPage }) },
+          { path: "/games/:gameType/:roomId", lazy: async () => ({ Component: (await import("@/features/games/GameRoomPage")).GameRoomPage }) },
+          { path: "/character", lazy: async () => ({ Component: (await import("@/features/character/CharacterWardrobePage")).CharacterWardrobePage }) },
+          { path: "/wishing-tree", lazy: async () => ({ Component: (await import("@/features/wishes/WishingTreePage")).WishingTreePage }) },
+          { path: "/profile", lazy: async () => ({ Component: (await import("@/features/profile/ProfilePage")).ProfilePage }) },
         ],
       },
       {

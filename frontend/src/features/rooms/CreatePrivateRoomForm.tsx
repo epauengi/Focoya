@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, getSession, getSessionGeneration, subscribeSession } from "@/auth/session";
 import type { Room } from "./rooms";
+import { RoomThumbnail } from "./RoomThumbnail";
 import {
   ROOM_IMAGES,
   ROOM_THEMES,
@@ -484,7 +485,7 @@ export function CreatePrivateRoomForm({
                     if (serverError) setServerError("");
                   }}
                 />
-                <img src={imagePath} alt="" width="320" height="200" loading="lazy" />
+                <RoomThumbnail src={imagePath} alt="" width="320" height="180" />
                 <span>{imageLabel(imagePath)}</span>
               </label>
             ))}

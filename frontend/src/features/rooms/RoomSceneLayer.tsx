@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { RainOverlay } from '../../components/ambient/RainOverlay';
 import { LeavesOverlay } from '../../components/ambient/LeavesOverlay';
 import type { resolveRoomScene } from './roomScene';
@@ -34,10 +34,59 @@ const SPACE_STARS = [
 
 type RoomSceneProps = ReturnType<typeof resolveRoomScene> & {
   compact?: boolean;
+  custom?: File;
 };
 
-export const RoomScene = memo(function RoomScene({ image, fallback, effect, compact = false }: RoomSceneProps) {
+function watchScene(change: () => void) {
+  const narrow = matchMedia('(max-width: 640px)');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  narrow.addEventListener('change', change);
+  reduced.addEventListener('change', change);
+  document.addEventListener('visibilitychange', change);
+  return () => {
+    narrow.removeEventListener('change', change);
+    reduced.removeEventListener('change', change);
+    document.removeEventListener('visibilitychange', change);
+  };
+}
+
+function sceneMotion() {
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off';
+  return matchMedia('(max-width: 640px)').matches ? 'light' : 'full';
+}
+
+function PersonalBackdrop({ file, still, onError }: { file: File; still: boolean; onError: () => void }) {
+  const [source, setSource] = useState('');
+  const player = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSource(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  useEffect(() => {
+    const media = player.current;
+    if (!media) return;
+    if (still) media.pause();
+    else void media.play().catch(() => { /* The first frame is the fallback for blocked autoplay. */ });
+  }, [source, still]);
+  if (!source) return null;
+  return file.type === 'video/webm'
+    ? <video ref={player} src={source} playsInline muted loop preload="auto" onError={onError} />
+    : <img src={source} alt="" draggable={false} decoding="async" onError={onError} />;
+}
+
+export const RoomScene = memo(function RoomScene({ image, fallback, effect, custom, compact: preview = false }: RoomSceneProps) {
+  const motion = useSyncExternalStore(watchScene, sceneMotion, () => 'off');
+  const compact = preview || motion !== 'full';
   const [failed, setFailed] = useState<string[]>([]);
+  const [failedFile, setFailedFile] = useState<File>();
+  if (custom && custom !== failedFile) {
+    return (
+      <div className="focus-scene focus-scene--compact" aria-hidden="true">
+        <PersonalBackdrop key={custom.name + custom.lastModified} file={custom} still={motion === 'off'} onError={() => setFailedFile(custom)} />
+      </div>
+    );
+  }
   const source = [image, fallback, '/room-assets/bg.png'].find((url) => !failed.includes(url));
 
   return (
@@ -48,10 +97,19 @@ export const RoomScene = memo(function RoomScene({ image, fallback, effect, comp
           alt=""
           draggable={false}
           decoding="async"
-          fetchPriority={compact ? 'high' : undefined}
+          fetchPriority="high"
           onError={() => setFailed((old) => [...old, source])}
         />
       )}
+      {motion !== 'off' && effect && source && source !== '/room-assets/bg.png' && (
+        <SceneEffects effect={effect} compact={compact} />
+      )}
+    </div>
+  );
+});
+
+function SceneEffects({ effect, compact }: Pick<RoomSceneProps, 'effect' | 'compact'>) {
+  return (
       <div className="focus-scene__effect" data-effect={effect}>
         {effect === 'rain' && <RainOverlay count={compact ? 10 : 18} />}
         {effect === 'forest' && <LeavesOverlay count={compact ? 5 : 8} />}
@@ -105,6 +163,5 @@ export const RoomScene = memo(function RoomScene({ image, fallback, effect, comp
           </div>
         )}
       </div>
-    </div>
   );
-});
+}

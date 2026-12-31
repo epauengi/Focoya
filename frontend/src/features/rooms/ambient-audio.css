@@ -17,7 +17,7 @@
 
 .focus-audio__toggle[aria-expanded='true'] {
   background: var(--room-accent, #5b6ef5);
-  color: #ffffff;
+  color: #0b101b;
 }
 
 .focus-audio__live-dot {
@@ -99,10 +99,23 @@
 }
 
 .focus-audio__panel select {
+  min-width: 0;
+  text-overflow: ellipsis;
   width: 100%;
   background: rgba(15, 18, 28, 0.96);
   color-scheme: dark;
 }
+
+.focus-audio__panel > * { min-width: 0; }
+.focus-audio__pack { display: flex; gap: 8px; }
+.focus-audio__pack button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 44px;
+  gap: 6px;
+}
+.focus-audio__pack button:first-of-type { flex: 1; }
 
 .focus-audio__volume > span {
   display: flex;
@@ -140,6 +153,7 @@
 
 .focus-audio__actions button:first-child,
 .focus-audio__actions button[aria-pressed='true'] {
+  color: #0b101b;
   background: var(--room-accent, #5b6ef5);
   border-color: rgba(255, 255, 255, 0.22);
 }

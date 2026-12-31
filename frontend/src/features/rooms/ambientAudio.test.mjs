@@ -94,6 +94,27 @@ test('only explicit play starts one graph; presets retune it, mute and pause sil
   assert.ok(nodes.every((entry) => entry.disconnected));
 });
 
+test('mute and zero volume suspend processing without overriding manual pause', async () => {
+  const { context, nodes } = fakeAudio();
+  const states = [];
+  const audio = createAmbientAudio(state => states.push(state), () => context);
+  await audio.play('rain');
+  for (const [volume, mute] of [[0, false], [35, true]]) {
+    audio.setVolume(volume, mute);
+    assert.equal(context.state, 'suspended');
+    assert.equal(states.at(-1), 'playing');
+    audio.setVolume(35, false);
+    assert.equal(context.state, 'running');
+    assert.equal(nodes[0].starts, 1);
+  }
+  audio.setVolume(0, false);
+  audio.pause();
+  audio.setVolume(35, false);
+  assert.equal(context.state, 'suspended');
+  audio.dispose();
+  assert.equal(context.state, 'closed');
+});
+
 test('failed initialization and rejected resume report error and allow retry', async () => {
   const first = fakeAudio();
   const retry = fakeAudio();
