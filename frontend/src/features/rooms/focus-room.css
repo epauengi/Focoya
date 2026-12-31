@@ -9,8 +9,8 @@
   --room-surface-elevated: rgba(255, 255, 255, 0.06);
   --room-border: rgba(255, 255, 255, 0.14);
   --room-border-strong: rgba(255, 255, 255, 0.28);
-  --room-accent: #5b6ef5;
-  --room-accent-hover: #4b5ee8;
+  --room-accent: #96a6ff;
+  --room-accent-hover: #8195ff;
   --room-accent-soft: rgba(91, 110, 245, 0.22);
   --room-halo-rgb: 91, 110, 245;
   --room-scrim-edge: rgba(7, 9, 16, 0.52);
@@ -138,6 +138,14 @@
   object-fit: cover;
   transform-origin: center center;
   animation: room-kenburns 48s ease-in-out infinite alternate;
+}
+
+.focus-scene video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 .focus-scene--compact img {
@@ -710,6 +718,7 @@
 }
 
 .focus-toggle-btn--primary {
+  color: #0b101b;
   background: var(--room-accent);
   border-color: rgba(255, 255, 255, 0.22);
 }
@@ -808,7 +817,7 @@
   padding: 0 6px;
   border-radius: 9999px;
   background: var(--room-accent);
-  color: #ffffff;
+  color: #0b101b;
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -985,7 +994,7 @@
   border-radius: 12px;
   border: none;
   background: var(--room-accent);
-  color: #ffffff;
+  color: #0b101b;
   cursor: pointer;
   transition: background 0.15s ease;
 }
@@ -1148,6 +1157,15 @@
   gap: 8px;
 }
 
+.focus-scene-picker__custom {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--room-glass);
+  border-radius: 12px;
+  border: 1px dashed var(--room-border-strong);
+}
+
 .focus-scene-picker__item {
   position: relative;
   display: flex;
@@ -1252,7 +1270,7 @@
   padding: 10px 24px;
   border-radius: 9999px;
   background: var(--room-accent);
-  color: #ffffff;
+  color: #0b101b;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -1277,6 +1295,15 @@
 }
 
 /* Responsive adjustments */
+@media (pointer: coarse) {
+  .focus-room :is(.focus-timer__mode-btn, .focus-view-switch__btn, .focus-scene-picker__mood button) {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+  .focus-room[data-focusing='true'] :is(.focus-room__top, .focus-room__bottom, .focus-view-switch) {
+    opacity: 1;
+  }
+}
 @media (max-width: 860px), (max-height: 520px) {
   .focus-room__bottom {
     --dock-top: calc(84px + env(safe-area-inset-bottom, 0px));

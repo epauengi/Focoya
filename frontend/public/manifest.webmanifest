@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Focoya · Phòng học trực tuyến",
+  "short_name": "Focoya",
+  "lang": "vi",
+  "start_url": "/rooms",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10141d",
+  "theme_color": "#10141d",
+  "icons": [
+    { "src": "/focoya-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/focoya-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

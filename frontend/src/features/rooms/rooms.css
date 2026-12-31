@@ -331,7 +331,7 @@
 .rooms-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--rooms-line); background: var(--rooms-surface); font-size: 14px; font-weight: 650; transition: border-color .16s ease, background-color .16s ease; }
 .rooms-back:hover { border-color: #b7c5dd; }
 .rooms-back svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 2; fill: none; }
-.rooms-back + .rooms-empty .rooms-text-link { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-inline: auto; }
+.rooms-empty .rooms-text-link { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-inline: auto; }
 
 /* Preview Page: Window Threshold */
 .rooms-preview {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import {
@@ -10,6 +10,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import type { AmbientPreset, Playback } from "@/features/rooms/ambientAudio";
+import { RoomThumbnail } from "@/features/rooms/RoomThumbnail";
 import { getUnicodeInitials } from "@/data/homeData";
 import {
   PREVIEW_ROOMS,
@@ -49,6 +50,7 @@ export function FocoyaRoomPreview({
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const swipe = useRef<{ x: number; y: number } | null>(null);
 
   const activeRoom =
     PREVIEW_ROOMS.find((room) => room.id === activeRoomId) ?? PREVIEW_ROOMS[0];
@@ -135,7 +137,29 @@ export function FocoyaRoomPreview({
         </div>
 
         <div className="nw-preview-shell">
-          <div className="nw-preview-stage">
+          <div
+            className="nw-preview-stage"
+            role="tabpanel"
+            id="landing-scene"
+            aria-labelledby={'landing-scene-' + activeRoom.id}
+            onTouchStart={event => {
+              const touch = event.touches[0];
+              swipe.current = event.touches.length === 1 && !(event.target as Element).closest('a,button,input')
+                ? { x: touch.clientX, y: touch.clientY } : null;
+            }}
+            onTouchCancel={() => { swipe.current = null; }}
+            onTouchEnd={event => {
+              const start = swipe.current;
+              swipe.current = null;
+              if (!start || event.touches.length) return;
+              const dx = event.changedTouches[0].clientX - start.x;
+              const dy = event.changedTouches[0].clientY - start.y;
+              if (Math.abs(dx) < 56 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+              const index = PREVIEW_ROOMS.indexOf(activeRoom);
+              const count = PREVIEW_ROOMS.length;
+              onSelectRoom(PREVIEW_ROOMS[(index + (dx < 0 ? 1 : -1) + count) % count].id);
+            }}
+          >
             <AnimatePresence mode="sync" initial={false}>
               <motion.img
                 key={activeRoom.id}
@@ -258,7 +282,7 @@ export function FocoyaRoomPreview({
               role="tablist"
               aria-label={copy.tablistAria}
             >
-              {PREVIEW_ROOMS.map((room) => {
+              {PREVIEW_ROOMS.map((room, index) => {
                 const selected = room.id === activeRoom.id;
                 const sceneAmbience = copy.rooms[room.id].ambienceLabel;
                 return (
@@ -266,17 +290,30 @@ export function FocoyaRoomPreview({
                     key={room.id}
                     type="button"
                     role="tab"
+                    id={'landing-scene-' + room.id}
+                    aria-controls="landing-scene"
+                    tabIndex={selected ? 0 : -1}
+                    onKeyDown={event => {
+                      const count = PREVIEW_ROOMS.length;
+                      const next = ({
+                        ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count,
+                        ArrowUp: (index + count - 1) % count, ArrowDown: (index + 1) % count,
+                        Home: 0, End: count - 1,
+                      } as Record<string, number>)[event.key];
+                      if (next === undefined) return;
+                      event.preventDefault();
+                      onSelectRoom(PREVIEW_ROOMS[next].id);
+                      event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+                    }}
                     aria-selected={selected}
                     className={`nw-preview-scene-btn${selected ? " is-active" : ""}`}
                     onClick={() => onSelectRoom(room.id)}
                   >
-                    <img
+                    <RoomThumbnail
                       src={room.image}
                       alt=""
                       width={108}
                       height={76}
-                      loading="lazy"
-                      decoding="async"
                       className="nw-preview-scene-thumb"
                       aria-hidden="true"
                     />

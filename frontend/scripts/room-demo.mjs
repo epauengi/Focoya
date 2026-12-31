@@ -7,9 +7,11 @@ import { once } from 'node:events';
 import process from 'node:process';
 import { URL } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
+import { checkLanding, checkOffline, checkPersonalRoom, checkRecovery } from './personal-room.mjs';
 /* global document, window, innerWidth, performance, requestAnimationFrame */
 
 const demo = process.argv.includes('--demo');
+const personal = process.argv.includes('--personal');
 const engine = process.env.ROOM_BROWSER || 'chromium';
 const soak = Number(process.env.ROOM_SOAK_SECONDS || 0);
 const output = 'coverage/room-demo/' + engine;
@@ -29,7 +31,7 @@ const browser = await browserType.launch({
 const errors = [];
 const run = randomUUID().slice(0, 10);
 
-async function openAccount(displayName, key, viewport) {
+async function openAccount(displayName, key, viewport, sharedContext) {
   const email = 'room-' + key + '-' + run + '@example.test';
   const password = 'Focoya1-' + randomUUID();
   const result = await globalThis.fetch(api.href.replace(/\/$/, '') + '/auth/register', {
@@ -38,18 +40,20 @@ async function openAccount(displayName, key, viewport) {
   });
   assert.equal(result.ok, true, 'Đăng ký local thất bại, HTTP ' + result.status);
   await result.body?.cancel();
-  const page = await browser.newPage({
-    viewport, hasTouch: viewport.width < 800,
+  const context = sharedContext ?? await browser.newContext({
+    viewport, hasTouch: personal || viewport.width < 800,
     isMobile: browserType !== firefox && viewport.width < 600,
   });
+  const page = await context.newPage();
   page.setDefaultTimeout(18000);
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(error.stack ?? error.message));
   // Keep the two demo credentials on the intended local server.
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if ([site.origin, api.origin].includes(url.origin)) return route.continue();
     return route.abort();
   });
+  if (personal && key === 'a') await checkLanding(page, site);
   await page.goto(site.origin + '/login');
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
@@ -81,6 +85,7 @@ async function checkExplore(page) {
     item.loading === 'lazy' && item.src.includes('/room-assets/thumbs/'))));
   await page.evaluate(() => window.scrollTo(0, 0));
   await capture(page, 'explore');
+  if (personal) await checkRecovery(page, api, capture);
   await button(page, 'Thiên nhiên').click();
   await page.waitForURL(url => url.searchParams.get('theme') === 'Nature');
   await page.getByRole('button', { name: 'Thiên nhiên', pressed: true }).waitFor();
@@ -89,6 +94,10 @@ async function checkExplore(page) {
   const themes = await page.locator('.rooms-card-theme').allTextContents();
   assert.ok(themes.length && themes.every(t => t === 'Thiên nhiên'));
   await page.getByRole('searchbox').fill('missing-' + run);
+  if (personal) {
+    await page.locator('#rooms-empty-title').waitFor();
+    await capture(page, 'empty');
+  }
   await button(page, 'Xem tất cả phòng').click();
   await page.locator('.rooms-featured').waitFor();
   await page.getByRole('searchbox').fill('Cozy');
@@ -140,6 +149,18 @@ async function checkTools(page) {
     await button(page, label).click();
     const image = page.locator('.focus-room[data-scene=' + scene + '] .focus-scene img');
     await image.evaluate(element => element.decode());
+    if (personal) {
+      const contrast = await image.evaluate(node => {
+        const lum = hex => hex.trim().slice(1).match(/../g)
+          .map(pair => parseInt(pair, 16) / 255)
+          .map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+          .reduce((sum, x, i) => sum + x * [0.2126, 0.7152, 0.0722][i], 0);
+        const style = window.getComputedStyle(node);
+        return Math.min(...['--room-accent', '--room-accent-hover'].map(prop =>
+          (lum(style.getPropertyValue(prop)) + 0.05) / (lum('#0b101b') + 0.05)));
+      });
+      assert.ok(contrast >= 4.5, scene + ' contrast ' + contrast);
+    }
     if (scene !== 'default') assert.ok(!(await image.getAttribute('src')).endsWith('bg.png'));
   }
   await page.keyboard.press('Escape');
@@ -180,6 +201,26 @@ try {
   const a = await openAccount('Minh Anh', 'a', { width: 1366, height: 768 });
   if (!demo) await checkExplore(a);
   await enterCafe(a);
+  if (personal) {
+    await checkPersonalRoom(a, capture, async () => {
+      // Same IndexedDB, different sessionStorage. The other user sees only room defaults.
+      const guest = await openAccount('Khánh Linh', 'c', a.viewportSize(), a.context());
+      try {
+        await enterCafe(guest);
+        await guest.locator('.focus-audio__toggle').click();
+        await button(guest, 'Thêm âm thanh từ máy').waitFor();
+        await guest.keyboard.press('Escape');
+        await button(guest, 'Cài đặt phòng').click();
+        await button(guest, 'Chọn từ máy').waitFor();
+        assert.equal(await guest.locator('.focus-scene img[src^="blob:"]').count(), 0);
+        assert.equal(await guest.getByText(/sunset.jpg|silence.wav/).count(), 0);
+      } finally {
+        await guest.close();
+        await a.bringToFront();
+      }
+    });
+    await checkOffline(a);
+  }
   const b = await openAccount('Gia Huy', 'b', { width: 375, height: 812 });
   await enterCafe(b);
   await a.getByTitle('Gia Huy', { exact: true }).first().waitFor();

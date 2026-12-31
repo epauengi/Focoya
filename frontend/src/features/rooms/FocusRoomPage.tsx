@@ -74,7 +74,7 @@ export function FocusRoomPage() {
 }
 
 function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: ReactNode; seats: ReactNode }) {
-  const { wallpaper, setWallpaper, displayName, notifications, autoStart, durations, setTimerPending, openSettings, notify, celebrateFocus, announceBadges, registerBeforeSignOut } = useRoomPreferences();
+  const { personalScene, wallpaper, setWallpaper, displayName, notifications, autoStart, durations, setTimerPending, openSettings, notify, celebrateFocus, announceBadges, registerBeforeSignOut } = useRoomPreferences();
   const [stageMood, setStageMood] = useState<'vivid' | 'calm'>('vivid');
   const [isZenHud, setIsZenHud] = useState(false);
   const [isScenePickerOpen, setIsScenePickerOpen] = useState(false);
@@ -294,12 +294,13 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
     <main
       className="focus-room"
       id="room-main"
+      tabIndex={-1}
       data-scene={scene.effect ?? 'default'}
       data-stage-mood={stageMood}
       data-zen={isZenHud ? 'true' : undefined}
       data-focusing={isRunning && timerMode === 'focus' ? 'true' : undefined}
     >
-      <RoomScene {...scene} />
+      <RoomScene {...scene} custom={personalScene?.enabled ? personalScene.file : undefined} />
       <div className="focus-room__overlay" aria-hidden="true" />
       <RoomStickerStage hidden={isZenHud} />
       <RoomPinnedWishNote hidden={isZenHud} />
@@ -721,7 +722,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
                   </div>
                   <div className="focus-scene-picker__grid">
                     {BUNDLED_WALLPAPERS.map((option) => {
-                      const active = wallpaper === option.src;
+                      const active = !personalScene?.enabled && wallpaper === option.src;
                       const previewSrc = option.preview || room.image;
                       return (
                         <button
@@ -745,6 +746,10 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
                       );
                     })}
                   </div>
+                  <button type="button" className="focus-scene-picker__custom" onClick={() => {
+                    setIsScenePickerOpen(false);
+                    openSettings('theme');
+                  }}>{personalScene?.enabled ? 'Đang dùng nền cá nhân' : 'Chọn ảnh hoặc video từ máy'}</button>
                 </section>
               )}
             </div>

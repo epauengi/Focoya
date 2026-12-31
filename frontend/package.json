@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test:rooms": "node --test \"src/features/rooms/*.test.mjs\"",
     "test:room-browser": "node scripts/room-demo.mjs",
+    "test:room-personal": "node scripts/room-demo.mjs --personal",
     "demo:rooms": "node scripts/room-demo.mjs --demo",
     "test:realtime": "node --test src/features/rooms/realtime.test.mjs",
     "test:games": "node --test src/features/games/caro.test.mjs src/features/games/gameEngine.test.mjs src/features/games/boards/solo-arena/soloArena.test.mjs",

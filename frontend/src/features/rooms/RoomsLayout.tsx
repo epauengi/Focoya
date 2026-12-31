@@ -11,6 +11,7 @@ import { ProfileAvatar } from "../profile/ProfileAvatar";
 import { profileQuery } from "../profile/profileQueries";
 import { BadgeUnlockOverlay } from "./BadgeUnlockOverlay";
 import { RoomSettings, type SettingsTab } from "./RoomSettings";
+import { usePersonalScene, type SceneLibrary } from "./PersonalScene";
 import type { UnlockedBadge } from "./studySession";
 import {
   readPomodoroPreferences,
@@ -32,6 +33,7 @@ import "./rooms.css";
 import { retainPrivateRoomAccessForPath } from './privateRoomAccess';
 
 export type RoomPreferences = {
+  personalScene: SceneLibrary['scene'];
   wallpaper: string;
   setWallpaper: (src: string) => boolean;
   ambientVolume: number;
@@ -86,7 +88,17 @@ function playCompletionChime() {
   }
 }
 
+function listenForNetwork(change: () => void) {
+  window.addEventListener('online', change);
+  window.addEventListener('offline', change);
+  return () => {
+    window.removeEventListener('online', change);
+    window.removeEventListener('offline', change);
+  };
+}
+
 export function RoomsLayout() {
+  const online = useSyncExternalStore(listenForNetwork, () => navigator.onLine);
   const { pathname } = useLocation();
   useEffect(() => {
     retainPrivateRoomAccessForPath(pathname);
@@ -103,6 +115,8 @@ export function RoomsLayout() {
   const [wallpaper, setWallpaperState] = useState<string>(initialRoomPrefs.wallpaper);
   const [ambientVolume, setAmbientVolumeState] = useState<number>(initialRoomPrefs.ambientVolume);
   const { user } = useSyncExternalStore(subscribeSession, getSession);
+  const library = usePersonalScene(user?.id);
+  const disablePersonalScene = library.disable;
   // Observe saved profile changes without adding a profile request to room routes.
   const { data: profile } = useQuery({ ...profileQuery(user?.id), enabled: false });
   const displayName = profile?.displayName ?? user?.displayName ?? "";
@@ -122,10 +136,11 @@ export function RoomsLayout() {
   const authenticated = user !== null;
 
   const setWallpaper = useCallback((next: string) => {
+    disablePersonalScene();
     const safe = validateWallpaper(next);
     setWallpaperState(safe);
     return writeWallpaperPreference(safe);
-  }, []);
+  }, [disablePersonalScene]);
 
   const setAmbientVolume = useCallback((next: number) => {
     const safe = readAmbientVolume(next);
@@ -156,6 +171,7 @@ export function RoomsLayout() {
   }, []);
 
   const resetLocalSettings = useCallback(() => {
+    disablePersonalScene();
     const roomReset = resetRoomPreferences();
     setWallpaperState(roomReset.preferences.wallpaper);
     setAmbientVolumeState(roomReset.preferences.ambientVolume);
@@ -171,7 +187,7 @@ export function RoomsLayout() {
       setAutoStart(pomodoroReset.preferences.autoStart);
     }
     return { ok: roomReset.ok && pomodoroReset.ok, preservedActive: timerPending };
-  }, [timerPending]);
+  }, [timerPending, disablePersonalScene]);
 
   const notify = useCallback((message: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -412,7 +428,7 @@ export function RoomsLayout() {
           </header>
         </div>
       )}
-      <Outlet context={{ wallpaper, setWallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, celebrateFocus, announceBadges, registerBeforeSignOut } satisfies RoomPreferences} />
+      <Outlet context={{ personalScene: library.scene, wallpaper, setWallpaper, ambientVolume, setAmbientVolume, displayName, notifications, autoStart, durations, timerPending, setTimerPending, openSettings, notify, celebrateFocus, announceBadges, registerBeforeSignOut } satisfies RoomPreferences} />
       {badgeQueue.length > 0 && (
         <BadgeUnlockOverlay
           badge={badgeQueue[0]}
@@ -424,6 +440,7 @@ export function RoomsLayout() {
         />
       )}
       {settings !== null && <RoomSettings
+        library={library}
         initialTab={settings}
         wallpaper={wallpaper}
         onWallpaperChange={setWallpaper}
@@ -447,7 +464,7 @@ export function RoomsLayout() {
         notify={notify}
       />}
       <AnimatePresence>
-        {toast && (
+        {(!online || toast) && (
           <motion.div
             key="rooms-toast"
             className="rooms-toast"
@@ -459,7 +476,7 @@ export function RoomsLayout() {
             transition={{ type: "spring", stiffness: 420, damping: 30 }}
           >
             <Sparkles size={15} strokeWidth={2} className="rooms-toast-icon" aria-hidden="true" />
-            <span>{toast}</span>
+            <span>{online ? toast : 'Bạn đang ngoại tuyến. Dữ liệu phòng có thể chưa cập nhật.'}</span>
           </motion.div>
         )}
       </AnimatePresence>

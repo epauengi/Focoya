@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10141d">
+  <title>Mất kết nối · Focoya</title>
+  <style>
+    body { margin:0; display:grid; place-items:center; min-height:100svh; background:#10141d; color:white; font:16px/1.6 system-ui,sans-serif }
+    main { max-width:26rem; padding:2rem }
+    h1 { line-height:1.25; font-size:clamp(1.5rem,6vw,2rem) }
+    p { color:#c5cfe0 }
+    button { background:#e5ad71; color:#10141d; font:inherit; font-weight:700; padding:.75rem 1.5rem; border-radius:2rem; border:0; cursor:pointer }
+    button:focus-visible { outline:3px solid white; outline-offset:4px }
+  </style>
+</head>
+<body>
+  <main>
+    <strong>Focoya</strong>
+    <h1>Bạn đang ngoại tuyến</h1>
+    <p>Kiểm tra kết nối mạng rồi mở lại trang để tiếp tục. Phòng học, tin nhắn và phiên Pomodoro cần kết nối với máy chủ.</p>
+    <button type="button" onclick="location.reload()">Thử lại</button>
+  </main>
+</body>
+</html>
