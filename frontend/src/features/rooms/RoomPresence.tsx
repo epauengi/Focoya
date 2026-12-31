@@ -324,6 +324,8 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
     if (paused || session.status !== 'authenticated') return;
     let active = true;
     let client: ReturnType<typeof createRoomPresence>;
+    const timers = reactionTimers.current;
+    const seen = seenReactionIds.current;
     let previous: PresencePresentation | null = null;
     const selfId = session.user?.id.toLowerCase();
     try {
@@ -397,13 +399,13 @@ export function RoomPresence({ roomId, maxSlots, initialInviteCode, children }: 
       active = false;
       controller.current = null;
       client?.disconnect();
-      for (const timerId of reactionTimers.current.values()) clearTimeout(timerId);
-      reactionTimers.current.clear();
-      seenReactionIds.current.clear();
+      for (const timerId of timers.values()) clearTimeout(timerId);
+      timers.clear();
+      seen.clear();
       setReactions([]);
     };
     // Authentication publishes a new session on token refresh; replace the old socket.
-  }, [roomId, submittedCode, initialInviteCode, attempt, paused, session]);
+  }, [roomId, submittedCode, initialInviteCode, attempt, paused, session, pushReaction]);
 
   const presence = connection.session === session ? connection.presence : initialState;
   const chat = !paused && chatConnection.session === session ? chatConnection.chat : defaultChatState;

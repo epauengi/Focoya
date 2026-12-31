@@ -287,10 +287,11 @@ const roomQueryStateUrl = transpileModule("./RoomQueryState.tsx", [
 ]);
 
 const profileUrl = transpileModule("../profile/profile.ts");
-const profileAvatarUrl = transpileModule("../profile/ProfileAvatar.tsx", [
-  [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
-  [/(from\s+["'])\.\/profile(["'])/g, profileUrl],
-]);
+const stubSimpleSource = (body) => `data:text/javascript;base64,${Buffer.from(body).toString("base64")}`;
+// Keep real access, subscription and reconnect logic, without the 3D renderer or wardrobe API.
+const characterStub = stubSimpleSource('export const DEFAULT_CHARACTER_APPEARANCE = {}; export const decodeCharacterAvatarKey = () => null, makePresetAppearance = () => ({}), normalizeFrameCode = () => null, presetToAppearance = () => ({});');
+const avatarStub = stubSimpleSource('export const ProfileAvatar = () => null, CharacterAvatarImage = () => null, AvatarFrameOverlay = () => null;');
+const wardrobeStub = stubSimpleSource('export const applyPresetMutation = () => ({}), characterHubQuery = () => ({ queryKey: ["wardrobe"], enabled: false }), updateLoadoutMutation = () => ({}), characterKey = id => ["character", id];');
 const presencePresentationUrl = transpileModule("./presencePresentation.ts");
 const roomChatUrl = transpileModule("./roomChat.ts");
 
@@ -319,12 +320,18 @@ export function createRoomPresence(options) {
 const realtimeStubUrl = `data:text/javascript;base64,${Buffer.from(realtimeStubSource).toString("base64")}`;
 
 const roomPresenceUrl = transpileModule("./RoomPresence.tsx", [
+  [/(from\s+["'])@tanstack\/react-query(["'])/g, reactQueryUrl],
+  [/(from\s+["'])\.\.\/profile\/profile(["'])/g, profileUrl],
+  [/(from\s+["'])\.\.\/profile\/AvatarFrameOverlay(["'])/g, avatarStub],
+  [/(from\s+["'])\.\.\/character\/CharacterAvatarImage(["'])/g, avatarStub],
+  [/(from\s+["'])\.\.\/character\/characterModel(["'])/g, characterStub],
+  [/(from\s+["'])\.\.\/character\/characterQueries(["'])/g, wardrobeStub],
   [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
   [/(from\s+["'])react(["'])/g, reactShimUrl],
   [/(from\s+["'])\.\.\/\.\.\/auth\/session(["'])/g, sessionStubUrl],
   [/(from\s+["'])react-router(["'])/g, reactRouterUrl],
   [/(from\s+["'])\.\/privateRoomAccess(["'])/g, privateRoomAccessUrl],
-  [/(from\s+["'])\.\.\/profile\/ProfileAvatar(["'])/g, profileAvatarUrl],
+  [/(from\s+["'])\.\.\/profile\/ProfileAvatar(["'])/g, avatarStub],
   [/(from\s+["'])\.\/realtime(["'])/g, realtimeStubUrl],
   [/(from\s+["'])\.\/presencePresentation(["'])/g, presencePresentationUrl],
   [/(from\s+["'])\.\/roomChat(["'])/g, roomChatUrl],
@@ -348,7 +355,6 @@ export function RoomPresence(props) {
 `;
 const roomPresenceSpyUrl = `data:text/javascript;base64,${Buffer.from(roomPresenceSpySource).toString("base64")}`;
 
-const stubSimpleSource = (body) => `data:text/javascript;base64,${Buffer.from(body).toString("base64")}`;
 const usePomodoroStubUrl = stubSimpleSource(`
 export function usePomodoro() {
   return {
@@ -396,6 +402,14 @@ export function resolveRoomScene(room) { return { image: room.image, fallback: r
 `);
 
 const focusRoomPageUrl = transpileModule("./FocusRoomPage.tsx", [
+  [/(from\s+["'])lucide-react(["'])/g, import.meta.resolve("lucide-react")],
+  [/(from\s+["'])\.\.\/dashboard\/dashboardQueries(["'])/g, stubSimpleSource("export const dashboardKeys = {};")],
+  [/(from\s+["'])\.\.\/character\/characterQueries(["'])/g, wardrobeStub],
+  [/(from\s+["'])\.\/roomPreferences(["'])/g, stubSimpleSource("export const BUNDLED_WALLPAPERS = [];")],
+  [/(from\s+["'])\.\/RoomThumbnail(["'])/g, stubSimpleSource("export const RoomThumbnail = () => null;")],
+  [/(from\s+["'])\.\/RoomMediaControls(["'])/g, stubSimpleSource("export const RoomMediaControls = () => null;")],
+  [/(from\s+["'])\.\/RoomStickerControls(["'])/g, stubSimpleSource("export const RoomStickerControls = () => null, RoomStickerStage = () => null;")],
+  [/(from\s+["'])\.\/RoomWishControls(["'])/g, stubSimpleSource("export const RoomPinnedWishNote = () => null, RoomWishControls = () => null;")],
   [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
   [/(from\s+["'])react(["'])/g, reactShimUrl],
   [/(from\s+["'])react-router(["'])/g, reactRouterUrl],

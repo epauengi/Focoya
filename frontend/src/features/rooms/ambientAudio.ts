@@ -34,13 +34,26 @@ export function createAmbientAudio(
   let disposed = false;
   let volume = DEFAULT_AMBIENT_VOLUME;
   let muted = false;
+  let suspendedForSilence = false;
 
   function setOutput() {
-    graph?.output.gain.setTargetAtTime(muted || !playing ? 0 : (volume / 100) ** 2, context!.currentTime, 0.02);
+    if (!graph || !context) return;
+    const silent = muted || volume === 0;
+    graph.output.gain.setTargetAtTime(silent || !playing ? 0 : (volume / 100) ** 2, context.currentTime, 0.02);
+    // A zero gain alone keeps noise generation and both filters running.
+    if (!playing || silent === suspendedForSilence) return;
+    suspendedForSilence = silent;
+    const request = version;
+    const change = silent ? context.suspend() : context.resume();
+    void change.catch(() => {
+      if (request !== version || silent !== suspendedForSilence) return;
+      release();
+      onPlayback('error');
+    });
   }
 
   function release() {
-    wantsPlayback = playing = false;
+    wantsPlayback = playing = suspendedForSilence = false;
     if (!context) return;
     context.onstatechange = null;
     graph?.disconnect();
@@ -68,7 +81,7 @@ export function createAmbientAudio(
           context = createContext();
           graph = makeGraph(context);
           context.onstatechange = () => {
-            if (playing && context?.state !== 'running') {
+            if (playing && !suspendedForSilence && context?.state !== 'running') {
               wantsPlayback = playing = false;
               setOutput();
               onPlayback('paused');
@@ -91,7 +104,7 @@ export function createAmbientAudio(
     },
     pause() {
       ++version;
-      wantsPlayback = playing = false;
+      wantsPlayback = playing = suspendedForSilence = false;
       setOutput();
       void context?.suspend().catch(() => {});
       onPlayback('paused');

@@ -232,6 +232,12 @@ function transpileModule(relPath, replacements = []) {
 }
 
 const roomsUrl = transpileModule("./rooms.ts");
+const sceneUrl = transpileModule("./roomScene.ts");
+const thumbnailUrl = transpileModule("./RoomThumbnail.tsx", [
+  [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
+  [/(from\s+["'])react(["'])/g, reactShimUrl],
+  [/(from\s+["'])\.\/roomScene(["'])/g, sceneUrl],
+]);
 const privateRoomsUrl = transpileModule("./privateRooms.ts", [
   [/(from\s+["'])\.\.\/\.\.\/auth\/session(["'])/g, sessionStubUrl],
   [/(from\s+["'])\.\/rooms(["'])/g, roomsUrl],
@@ -252,6 +258,7 @@ const inviteCodeShareUrl = transpileModule("./InviteCodeShare.tsx", [
   [/(from\s+["'])react(["'])/g, reactShimUrl],
 ]);
 const createPrivateRoomFormUrl = transpileModule("./CreatePrivateRoomForm.tsx", [
+  [/(from\s+["'])\.\/RoomThumbnail(["'])/g, thumbnailUrl],
   [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
   [/(from\s+["'])react(["'])/g, reactShimUrl],
   [/(from\s+["'])react-router(["'])/g, reactRouterUrl],
@@ -273,6 +280,7 @@ const joinByCodeFormUrl = transpileModule("./JoinByCodeForm.tsx", [
   [/(from\s+["'])\.\/privateRoomAccess(["'])/g, privateRoomAccessUrl],
 ]);
 const myRoomsPageUrl = transpileModule("./MyRoomsPage.tsx", [
+  [/(from\s+["'])\.\/RoomThumbnail(["'])/g, thumbnailUrl],
   [/(from\s+["'])react\/jsx-runtime(["'])/g, reactJsxRuntimeUrl],
   [/(from\s+["'])react(["'])/g, reactShimUrl],
   [/(from\s+["'])react-router(["'])/g, reactRouterUrl],

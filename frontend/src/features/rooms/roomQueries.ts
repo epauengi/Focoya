@@ -12,6 +12,8 @@ export function roomsQuery(theme: RoomTheme = "All Rooms", q = "") {
   const search = q.trim();
   return queryOptions({
     queryKey: roomKeys.list(theme, search),
+    // A short visit to a room can change occupancy before the default cache expires.
+    refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const params = new URLSearchParams();
       if (theme !== "All Rooms") params.set("theme", theme);

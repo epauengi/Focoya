@@ -1,3 +1,4 @@
+import { RoomThumbnail } from './RoomThumbnail';
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -406,11 +407,10 @@ export function RoomSettings(props: {
                               }}
                             >
                               {item.preview ? (
-                                <img
+                                <RoomThumbnail
                                   src={item.preview}
                                   alt=""
                                   className="room-settings-wall-img"
-                                  loading="lazy"
                                 />
                               ) : (
                                 <div className="room-settings-wall-auto" aria-hidden="true">

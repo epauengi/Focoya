@@ -25,6 +25,11 @@ const sceneByImage = new Map<string, SceneMeta>(
   SCENE_CATALOG.map((entry) => [entry.image, entry]),
 );
 
+export function roomThumbnail(image: string) {
+  if (!sceneByImage.has(image)) return image;
+  return image.replace('/room-assets/', '/room-assets/thumbs/').replace(/\.\w+$/, '.webp');
+}
+
 const fallbackByTheme = new Map<string, SceneMeta>([
   ['café', SCENE_CATALOG[0]],
   ['cafe', SCENE_CATALOG[0]],

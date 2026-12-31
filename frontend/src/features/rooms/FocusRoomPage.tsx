@@ -22,6 +22,7 @@ import { RoomQueryState } from './RoomQueryState';
 import { RoomPresence, useTimerPresence } from './RoomPresence';
 import { RoomChat } from './RoomChatPanel';
 import { RoomScene } from './RoomSceneLayer';
+import { RoomThumbnail } from './RoomThumbnail';
 import { AmbientAudioControls } from './AmbientAudioControls';
 import { RoomMediaControls } from './RoomMediaControls';
 import { RoomStickerControls, RoomStickerStage } from './RoomStickerControls';
@@ -150,12 +151,16 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
   const [taskError, setTaskError] = useState<string>('');
   const taskInputId = useId();
 
-  // Live time ticker
+  // The clock displays minutes. Pomodoro owns its own deadline and stays independent.
   useEffect(() => {
+    if (activeView !== 'live') return;
     const trimmedName = displayName.trim();
     const nameSuffix = trimmedName ? `, ${trimmedName}` : '';
+    let wakeUp: number | undefined;
 
     function updateClock() {
+      window.clearTimeout(wakeUp);
+      if (document.hidden) return;
       const now = new Date();
       const hours = now.getHours();
       const minutes = String(now.getMinutes()).padStart(2, '0');
@@ -174,12 +179,16 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
         setGreetingText(`Chào buổi tối${nameSuffix}`);
         setGreetingSubtext('Không gian yên tĩnh đã sẵn sàng.');
       }
+      wakeUp = window.setTimeout(updateClock, 60_000 - now.getTime() % 60_000);
     }
 
     updateClock();
-    const interval = setInterval(updateClock, 1000);
-    return () => clearInterval(interval);
-  }, [displayName]);
+    document.addEventListener('visibilitychange', updateClock);
+    return () => {
+      window.clearTimeout(wakeUp);
+      document.removeEventListener('visibilitychange', updateClock);
+    };
+  }, [activeView, displayName]);
 
   // Tasks actions
   const handleAddTask = (e: React.FormEvent) => {
@@ -654,7 +663,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
             <RoomChat key={`chat-${room.id}`} />
             <Link
               to="/rooms"
-              className="focus-tool"
+              className="focus-tool focus-tool--explore"
               aria-label="Khám phá phòng khác"
               title="Khám phá phòng"
             >
@@ -725,7 +734,7 @@ function FocusRoomExperience({ room, presence, seats }: { room: Room; presence: 
                             notify(`Đã chuyển không gian: ${option.name}`);
                           }}
                         >
-                          <img src={previewSrc} alt="" loading="lazy" />
+                          <RoomThumbnail src={previewSrc} alt="" />
                           <span className="focus-scene-picker__label">{option.name}</span>
                           {active && (
                             <span className="focus-scene-picker__check" aria-hidden="true">

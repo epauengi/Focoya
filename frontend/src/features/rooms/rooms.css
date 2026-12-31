@@ -423,8 +423,10 @@
 .rooms-toast {
   position: fixed;
   bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
+  margin-inline: auto;
+  pointer-events: none;
+  overflow-wrap: anywhere;
   z-index: 100;
   display: inline-flex;
   align-items: center;
@@ -444,7 +446,21 @@
 }
 .rooms-toast-icon { color: #93c5fd; flex-shrink: 0; }
 
+.focus-room ~ .rooms-toast {
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 719px) {
+  .focus-room ~ .rooms-toast {
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 13px;
+  }
+}
+
 .rooms-skip { position: fixed; top: -100px; left: 20px; background: white; color: #102a60; z-index: 101; padding: 12px; border-radius: 8px; }
+.rooms-skip:not(:focus) { clip-path: inset(100%); }
 .rooms-skip:focus { top: 10px; }
 .rooms-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 

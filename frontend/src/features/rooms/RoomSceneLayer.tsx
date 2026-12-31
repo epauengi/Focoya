@@ -1,4 +1,4 @@
-import { memo, useState } from 'react';
+import { memo, useState, useSyncExternalStore } from 'react';
 import { RainOverlay } from '../../components/ambient/RainOverlay';
 import { LeavesOverlay } from '../../components/ambient/LeavesOverlay';
 import type { resolveRoomScene } from './roomScene';
@@ -36,7 +36,27 @@ type RoomSceneProps = ReturnType<typeof resolveRoomScene> & {
   compact?: boolean;
 };
 
-export const RoomScene = memo(function RoomScene({ image, fallback, effect, compact = false }: RoomSceneProps) {
+function watchScene(change: () => void) {
+  const narrow = matchMedia('(max-width: 640px)');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  narrow.addEventListener('change', change);
+  reduced.addEventListener('change', change);
+  document.addEventListener('visibilitychange', change);
+  return () => {
+    narrow.removeEventListener('change', change);
+    reduced.removeEventListener('change', change);
+    document.removeEventListener('visibilitychange', change);
+  };
+}
+
+function sceneMotion() {
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off';
+  return matchMedia('(max-width: 640px)').matches ? 'light' : 'full';
+}
+
+export const RoomScene = memo(function RoomScene({ image, fallback, effect, compact: preview = false }: RoomSceneProps) {
+  const motion = useSyncExternalStore(watchScene, sceneMotion, () => 'off');
+  const compact = preview || motion !== 'full';
   const [failed, setFailed] = useState<string[]>([]);
   const source = [image, fallback, '/room-assets/bg.png'].find((url) => !failed.includes(url));
 
@@ -48,10 +68,19 @@ export const RoomScene = memo(function RoomScene({ image, fallback, effect, comp
           alt=""
           draggable={false}
           decoding="async"
-          fetchPriority={compact ? 'high' : undefined}
+          fetchPriority="high"
           onError={() => setFailed((old) => [...old, source])}
         />
       )}
+      {motion !== 'off' && effect && source && source !== '/room-assets/bg.png' && (
+        <SceneEffects effect={effect} compact={compact} />
+      )}
+    </div>
+  );
+});
+
+function SceneEffects({ effect, compact }: Pick<RoomSceneProps, 'effect' | 'compact'>) {
+  return (
       <div className="focus-scene__effect" data-effect={effect}>
         {effect === 'rain' && <RainOverlay count={compact ? 10 : 18} />}
         {effect === 'forest' && <LeavesOverlay count={compact ? 5 : 8} />}
@@ -105,6 +134,5 @@ export const RoomScene = memo(function RoomScene({ image, fallback, effect, comp
           </div>
         )}
       </div>
-    </div>
   );
-});
+}

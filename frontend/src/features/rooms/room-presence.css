@@ -520,6 +520,10 @@
 }
 
 @media (max-width: 640px) {
+  .focus-seat__chibi {
+    animation: none;
+  }
+
   .focus-presence__panel {
     width: min(352px, calc(100vw - 32px));
   }

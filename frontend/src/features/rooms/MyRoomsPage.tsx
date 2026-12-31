@@ -9,6 +9,7 @@ import { CreatePrivateRoomForm } from "./CreatePrivateRoomForm";
 import { JoinByCodeForm } from "./JoinByCodeForm";
 import { InviteCodeShare } from "./InviteCodeShare";
 import "./private-rooms.css";
+import { RoomThumbnail } from "./RoomThumbnail";
 
 const MAX_OWNED_ROOMS = 2;
 
@@ -24,12 +25,11 @@ function OwnedRoomCard({ room }: { room: Room }) {
             Không tải được ảnh phòng.
           </p>
         ) : (
-          <img
+          <RoomThumbnail
             src={room.image}
             alt={`Không gian ${room.name}`}
             width="640"
             height="360"
-            loading="lazy"
             onError={() => setFailedSrc(room.image)}
           />
         )}

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveRoomScene } from './roomScene.ts';
+import { readFileSync } from 'node:fs';
+import { URL } from 'node:url';
+import { resolveRoomScene, roomThumbnail } from './roomScene.ts';
 
 const scenes = [
   ['rainy.jpg', 'Study', 'rain'],
@@ -18,6 +20,18 @@ const allArtworks = [
   ['autumn.png', 'forest', 'forest'],
   ['sunset.jpg', 'ocean', 'ocean'],
 ];
+
+test('gallery uses bundled WebP previews and leaves the static fallback and unknown paths alone', () => {
+  for (const [file] of allArtworks) {
+    const path = roomThumbnail('/room-assets/' + file);
+    const preview = readFileSync(new URL('../../../public' + path, import.meta.url));
+    assert.equal(preview.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(preview.length < 50 * 1024, path);
+  }
+  for (const path of ['/room-assets/bg.png', '/room-assets/custom.jpg']) {
+    assert.equal(roomThumbnail(path), path);
+  }
+});
 
 test('resolve seven presets by artwork, even when API theme differs', () => {
   for (const [file, effect, preset] of allArtworks) {
